@@ -1,0 +1,279 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { Bell, CalendarClock, CheckCheck, CircleDollarSign, ClipboardCheck, FileText, GraduationCap, MessageCircle, Star, Video } from "lucide-react"
+import { createPortal } from "react-dom"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
+
+import type { LearningNotification, NotificationKind } from "@/lib/course-notifications"
+
+type NotificationsResponse = {
+  notifications: LearningNotification[]
+  unreadCount: number
+  emailWarning: string
+  emailConfigured: boolean
+}
+
+function NotificationIcon({ kind }: { kind: NotificationKind }) {
+  const className = "h-4 w-4"
+  if (kind === "video") return <Video className={className} />
+  if (kind === "live" || kind === "deadline") return <CalendarClock className={className} />
+  if (kind === "quiz" || kind === "result") return <ClipboardCheck className={className} />
+  if (kind === "assignment" || kind === "submission" || kind === "grade") return <FileText className={className} />
+  if (kind === "lesson_question") return <MessageCircle className={className} />
+  if (kind === "review") return <Star className={className} />
+  if (kind === "payment") return <CircleDollarSign className={className} />
+  return <GraduationCap className={className} />
+}
+
+function formatNotificationDate(value: string) {
+  return new Date(value).toLocaleString("en-BD", {
+    timeZone: "Asia/Dhaka",
+    dateStyle: "medium",
+    timeStyle: "short",
+  })
+}
+
+export function NotificationBell() {
+  const pathname = usePathname()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  const [portalReady, setPortalReady] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [notifications, setNotifications] = useState<LearningNotification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [emailConfigured, setEmailConfigured] = useState(false)
+  const [warning, setWarning] = useState("")
+  const [error, setError] = useState("")
+  const [accessMessage, setAccessMessage] = useState("")
+  const seenApprovedPayments = useRef<Set<string> | null>(null)
+  const seenLearningAlerts = useRef<Set<string> | null>(null)
+
+  useEffect(() => setPortalReady(true), [])
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("pointerdown", closeOnOutsidePointer)
+    document.addEventListener("keydown", closeOnEscape)
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer)
+      document.removeEventListener("keydown", closeOnEscape)
+    }
+  }, [open])
+
+  const refresh = useCallback(async () => {
+    const response = await fetch("/api/student/notifications", { cache: "no-store" })
+    if (response.status === 401 || response.status === 403) {
+      setNotifications([])
+      setUnreadCount(0)
+      setAccessMessage(response.status === 401 ? "Sign in to view your notifications." : "This account cannot access notifications.")
+      return
+    }
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.error || "Unable to load notifications.")
+    const data = result as NotificationsResponse
+    const seenAlerts = seenLearningAlerts.current ?? new Set<string>()
+    if (seenLearningAlerts.current === null) {
+      try {
+        const storedIds: unknown = JSON.parse(sessionStorage.getItem("student_seen_learning_alert_ids") ?? "[]")
+        if (Array.isArray(storedIds)) {
+          storedIds.filter((id): id is string => typeof id === "string").forEach((id) => seenAlerts.add(id))
+        }
+      } catch {
+        // Keep working without browser session storage.
+      }
+    }
+    seenLearningAlerts.current = seenAlerts
+    const newLearningAlerts = data.notifications.filter((notification) =>
+      (notification.kind === "review" || notification.id.startsWith("lesson-question-answer:")) &&
+      !notification.isRead &&
+      !seenAlerts.has(notification.id),
+    )
+    for (const notification of newLearningAlerts) {
+      toast(notification.kind === "review" ? "কোর্সের review এখন খোলা" : "স্যার আপনার প্রশ্নের উত্তর দিয়েছেন", {
+        description: `${notification.courseTitle} · ${notification.message}`,
+        duration: 10_000,
+        action: {
+          label: notification.kind === "review" ? "Review দিন" : "উত্তর দেখুন",
+          onClick: () => window.location.assign(notification.href),
+        },
+      })
+      seenAlerts.add(notification.id)
+    }
+    if (seenAlerts.size > 500) {
+      const olderIds = Array.from(seenAlerts).slice(0, seenAlerts.size - 300)
+      olderIds.forEach((id) => seenAlerts.delete(id))
+    }
+    try {
+      sessionStorage.setItem("student_seen_learning_alert_ids", JSON.stringify(Array.from(seenAlerts)))
+    } catch {
+      // The in-memory set still prevents duplicate alerts during this visit.
+    }
+
+    const seenApprovals = seenApprovedPayments.current ?? new Set<string>()
+    if (seenApprovedPayments.current === null) {
+      try {
+        const storedIds: unknown = JSON.parse(sessionStorage.getItem("student_seen_payment_approval_ids") ?? "[]")
+        if (Array.isArray(storedIds)) {
+          storedIds.filter((id): id is string => typeof id === "string").forEach((id) => seenApprovals.add(id))
+        }
+      } catch {
+        // Keep working without browser session storage.
+      }
+    }
+    seenApprovedPayments.current = seenApprovals
+    const newApprovals = data.notifications.filter((notification) =>
+      notification.kind === "payment" &&
+      notification.id.startsWith("payment:") &&
+      notification.id.endsWith(":approved") &&
+      !notification.isRead &&
+      !seenApprovals.has(notification.id),
+    )
+    if (newApprovals.length) {
+      newApprovals.forEach((notification) => seenApprovals.add(notification.id))
+      const latestApproval = newApprovals[0]
+      const courseNames = newApprovals.slice(0, 3).map((notification) => notification.courseTitle)
+      const additionalCount = newApprovals.length - courseNames.length
+      toast.success("অভিনন্দন! আপনার পেমেন্ট অনুমোদিত হয়েছে।", {
+        description: `${courseNames.join(", ")} কোর্সে access চালু হয়েছে.${additionalCount > 0 ? ` আরও ${additionalCount}টি course অনুমোদিত হয়েছে।` : ""}`,
+        duration: 10_000,
+        action: {
+          label: "কোর্সে যান",
+          onClick: () => window.location.assign(latestApproval.href),
+        },
+      })
+      if (seenApprovals.size > 500) {
+        const olderIds = Array.from(seenApprovals).slice(0, seenApprovals.size - 300)
+        olderIds.forEach((id) => seenApprovals.delete(id))
+      }
+      try {
+        sessionStorage.setItem("student_seen_payment_approval_ids", JSON.stringify(Array.from(seenApprovals)))
+      } catch {
+        // The in-memory set still prevents duplicate alerts during this visit.
+      }
+    }
+    setAccessMessage("")
+    setNotifications(data.notifications)
+    setUnreadCount(data.unreadCount)
+    setEmailConfigured(data.emailConfigured)
+    setWarning(data.emailWarning)
+    setError("")
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const update = () => {
+      if (active) void refresh().catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Unable to load notifications.")
+      }).finally(() => {
+        if (active) setLoading(false)
+      })
+    }
+    update()
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") update()
+    }, 120_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") update()
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  }, [pathname, refresh])
+
+  async function markRead(notificationId: string) {
+    setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item))
+    setUnreadCount((current) => Math.max(0, current - Number(notifications.some((item) => item.id === notificationId && !item.isRead))))
+    try {
+      const response = await fetch("/api/student/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "read", notificationId }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "Unable to update notification.")
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update notification.")
+      void refresh().catch((refreshCause: unknown) => {
+        setError(refreshCause instanceof Error ? refreshCause.message : "Unable to refresh notifications.")
+      })
+    }
+  }
+
+  async function markAllRead() {
+    try {
+      const response = await fetch("/api/student/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "readAll" }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "Unable to update notifications.")
+      setNotifications((current) => current.map((item) => ({ ...item, isRead: true })))
+      setUnreadCount(0)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update notifications.")
+    }
+  }
+
+  const notificationPanel = open && portalReady ? createPortal(
+    <section ref={panelRef} aria-label="Notifications" className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] z-[100] mx-auto flex max-h-[calc(100dvh-6rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:right-4 sm:top-20 sm:mx-0 sm:w-96">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="min-w-0"><h2 className="font-bold text-slate-950">Notifications</h2><p className="text-xs text-slate-500">{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</p></div>
+        {unreadCount ? <button type="button" onClick={() => void markAllRead()} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-800 hover:text-cyan-950"><CheckCheck className="h-4 w-4" />Mark all read</button> : null}
+      </header>
+      {error ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
+      {warning ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{warning}</p> : null}
+      {accessMessage ? <div className="px-4 py-8 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{accessMessage}</p><Link href="/login" onClick={() => setOpen(false)} className="mt-3 inline-flex rounded-full bg-cyan-700 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-800">Sign in</Link></div> : null}
+      {!accessMessage && !emailConfigured && !warning ? <p className="shrink-0 border-b border-slate-100 bg-amber-50 px-4 py-2 text-xs text-amber-900">In-app alerts are active. Email alerts need server SMTP settings.</p> : null}
+      {!accessMessage && notifications.length ? <ul className="min-h-0 overflow-y-auto overscroll-contain p-2">
+        {notifications.slice(0, 60).map((notification) => (
+          <li key={notification.id}>
+            <Link
+              href={notification.href}
+              onClick={() => { setOpen(false); if (!notification.isRead) void markRead(notification.id) }}
+              className={`flex gap-3 rounded-xl px-3 py-3 transition hover:bg-cyan-50 ${notification.isRead ? "bg-white" : "bg-cyan-50/60"}`}
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-cyan-800 shadow-sm"><NotificationIcon kind={notification.kind} /></span>
+              <span className="min-w-0 flex-1">
+                <strong className="block break-words text-sm text-slate-900">{notification.title}</strong>
+                <span className="mt-0.5 block break-words text-xs leading-5 text-slate-600">{notification.message}</span>
+                <span className="mt-1 block break-words text-[11px] text-slate-500">{notification.courseTitle} · {formatNotificationDate(notification.availableAt)}</span>
+              </span>
+              {!notification.isRead ? <span aria-label="Unread" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-cyan-600" /> : null}
+            </Link>
+          </li>
+        ))}
+      </ul> : !accessMessage ? <div className="px-4 py-10 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{loading ? "Loading notifications..." : "No notifications yet"}</p><p className="mt-1 text-xs text-slate-500">Course updates, lesson answers, review reminders, quizzes, assignments, and marks will appear here.</p></div> : null}
+    </section>, document.body) : null
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50"
+      >
+        <Bell aria-hidden="true" className="pointer-events-none block h-5 w-5 shrink-0" />
+        {unreadCount ? <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-5 text-white">{unreadCount > 99 ? "99+" : unreadCount}</span> : null}
+      </button>
+      {notificationPanel}
+    </div>
+  )
+}

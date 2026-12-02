@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server"
+import { z } from "zod"
+
+import { getCurrentUser } from "@/lib/auth"
+import { completeCourseLesson, getCourseLessons } from "@/lib/learning"
+import { revalidatePath } from "next/cache"
+
+const progressSchema = z.object({ lessonId: z.string().min(1) })
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ courseId: string }> },
+) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Sign in to save your progress." }, { status: 401 })
+  if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
+
+  const { courseId } = await params
+  const parsed = progressSchema.safeParse(await request.json())
+  if (!parsed.success || !(await getCourseLessons(courseId)).some((lesson) => lesson.id === parsed.data.lessonId)) {
+    return NextResponse.json({ error: "Choose a valid lesson." }, { status: 400 })
+  }
+
+  const enrollment = await completeCourseLesson(user.id, courseId, parsed.data.lessonId)
+  if (!enrollment) {
+    return NextResponse.json({ error: "Enroll in this course to save lesson progress." }, { status: 403 })
+  }
+  revalidatePath(`/learn/${courseId}`)
+  revalidatePath(`/courses/${courseId}`)
+
+  return NextResponse.json({ success: true, completedLessonIds: enrollment.completedLessonIds })
+}

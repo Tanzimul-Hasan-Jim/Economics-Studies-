@@ -1,0 +1,27 @@
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // Keep dev access available from the local network without baking a DHCP IP
+  // into the production configuration.
+  allowedDevOrigins: process.env.NODE_ENV === "development"
+    ? ["10.96.154.122", "192.168.0.252", "localhost", "127.0.0.1"]
+    : [],
+  // Keep deployment tracing scoped to this app rather than parent directories.
+  outputFileTracingRoot: process.cwd(),
+  images: {
+    unoptimized: true,
+  },
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      ],
+    }]
+  },
+}
+
+export default nextConfig

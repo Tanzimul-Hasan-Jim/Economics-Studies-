@@ -1,0 +1,69 @@
+import Link from 'next/link';
+import { ArrowUpRight, BookOpen } from 'lucide-react';
+
+const footerLinks = [
+  ['Courses', '/courses'],
+  ['Students', '/dashboard'],
+  ['Admin', '/admin'],
+  ['Login', '/login'],
+];
+
+export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
+  return (
+    <footer className="site-footer relative mt-20 overflow-hidden border-t border-slate-800 bg-[var(--site-hero)] text-slate-200">
+      <div aria-hidden="true" className="landing-hero-glow pointer-events-none absolute inset-0" />
+      <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.8fr] lg:px-8">
+        <div className="max-w-sm">
+          <div className="mb-4 flex items-center gap-3">
+            {logoUrl ? <img src={logoUrl} alt="Economics Studies" className="h-10 max-w-48 object-contain" /> : <>
+              <span className="site-brand-gradient flex h-10 w-10 items-center justify-center rounded-xl text-white"><BookOpen className="h-5 w-5" /></span>
+              <span className="text-lg font-black tracking-tight text-white">Economics Studies</span>
+            </>}
+          </div>
+          <p className="text-sm leading-6 text-slate-400">A clearer path to practical skills in economics, research, and analytics.</p>
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
+            Learn at your own pace
+          </div>
+          <Link href="/courses" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 transition hover:text-white">
+            Explore learning paths <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div>
+          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Explore</h3>
+          <ul className="space-y-3 text-sm text-slate-300">
+            {footerLinks.map(([label, href]) => (
+              <li key={href}><Link href={href} className="transition hover:text-white">{label}</Link></li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Your learning</h3>
+          <ul className="space-y-3 text-sm text-slate-300">
+            <li><Link href="/dashboard/my-courses" className="transition hover:text-white">My courses</Link></li>
+            <li><Link href="/dashboard/assignments" className="transition hover:text-white">Assignments & grades</Link></li>
+            <li><Link href="/dashboard" className="transition hover:text-white">Student dashboard</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Account</h3>
+          <ul className="space-y-3 text-sm text-slate-300">
+            <li><Link href="/login" className="transition hover:text-white">Student sign in</Link></li>
+            <li><Link href="/signup" className="transition hover:text-white">Create account</Link></li>
+            <li><Link href="/login?role=ADMIN" className="transition hover:text-white">Admin sign in</Link></li>
+          </ul>
+        </div>
+      </div>
+      <div className="relative border-t border-white/10 py-5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <span>© 2026 Economics Studies. All rights reserved.</span>
+          <span>Learn with purpose. Grow with confidence.</span>
+          <span>Developer: Md Tanzimul Hasan</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

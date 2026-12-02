@@ -1,0 +1,604 @@
+import { getAssignments } from "@/lib/assignment-store"
+import { readUsers } from "@/lib/auth"
+import { getCourses, type ManagedCourse, type ManagedLesson } from "@/lib/course-store"
+import { formatDhakaDateTime, getDeadlineTimestamp, getQuizDeadline } from "@/lib/grading"
+import { getAllEnrollments } from "@/lib/learning"
+import { getPaymentRequests } from "@/lib/payment-store"
+import { getQuizAttempts } from "@/lib/quiz-store"
+import { sendLearningEmail, smtpConfigured } from "@/lib/email"
+import { prisma } from "@/lib/prisma"
+
+let operationQueue: Promise<void> = Promise.resolve()
+
+export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review"
+
+export type LearningNotification = {
+  id: string
+  kind: NotificationKind
+  courseId: string
+  courseTitle: string
+  title: string
+  message: string
+  availableAt: string
+  href: string
+  isRead: boolean
+}
+
+type NotificationEvent = Omit<LearningNotification, "isRead"> & {
+  recipientId: string
+  emailSubject: string
+  emailBody: string
+  emailAfterActivation?: boolean
+}
+
+type DeliveryRecord = {
+  sent: string[]
+  read: Record<string, string[]>
+  activatedAt?: string
+}
+
+function serialize<T>(operation: () => Promise<T>): Promise<T> {
+  const result = operationQueue.then(operation, operation)
+  operationQueue = result.then(() => undefined, () => undefined)
+  return result
+}
+
+async function readDeliveries(): Promise<DeliveryRecord> {
+  const [sentRows, readRows, activation] = await Promise.all([
+    prisma.emailDelivery.findMany({ select: { eventKey: true } }),
+    prisma.notificationDelivery.findMany({ where: { readAt: { not: null } }, select: { eventKey: true, recipientId: true } }),
+    prisma.siteSetting.findUnique({ where: { key: "learning-notification-activation" } }),
+  ])
+  const read: Record<string, string[]> = {}
+  for (const row of readRows) {
+    const notificationId = row.eventKey.slice(0, -(row.recipientId.length + 1))
+    ;(read[row.recipientId] ??= []).push(notificationId)
+  }
+  const activationValue = activation?.value as { activatedAt?: string } | undefined
+  return { sent: sentRows.map((row) => row.eventKey), read, activatedAt: activationValue?.activatedAt }
+}
+
+async function writeDeliveries(record: DeliveryRecord) {
+  await prisma.$transaction(async (tx) => {
+    for (const eventKey of record.sent) await tx.emailDelivery.upsert({ where: { eventKey }, create: { eventKey }, update: {} })
+    for (const [recipientId, ids] of Object.entries(record.read)) for (const id of ids) {
+      const eventKey = `${id}:${recipientId}`
+      await tx.notificationDelivery.upsert({ where: { eventKey }, create: {
+        eventKey, recipientId, eventType: id.split(":", 1)[0].slice(0, 30), activatedAt: new Date(record.activatedAt ?? Date.now()), readAt: new Date(),
+      }, update: { readAt: new Date() } })
+    }
+    if (record.activatedAt) await tx.siteSetting.upsert({ where: { key: "learning-notification-activation" }, create: { key: "learning-notification-activation", value: { activatedAt: record.activatedAt } }, update: { value: { activatedAt: record.activatedAt } } })
+  })
+}
+
+function validDate(value?: string) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) ? date : null
+}
+
+function dateOnlyAtDhakaStart(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return validDate(value)
+  const date = new Date(`${value}T00:00:00+06:00`)
+  return Number.isFinite(date.getTime()) ? date : null
+}
+
+function lessonReleaseAt(course: ManagedCourse, weekIndex: number, moduleStartAt?: string, lesson?: ManagedLesson, parentReleaseAt?: string) {
+  const releaseAt = lesson?.releaseAt || parentReleaseAt || moduleStartAt
+  if (releaseAt) return validDate(releaseAt)
+  if (!course.kickoffAt) return null
+  const kickoff = validDate(course.kickoffAt)
+  if (!kickoff) return null
+  kickoff.setUTCDate(kickoff.getUTCDate() + weekIndex * 7)
+  return kickoff
+}
+
+function visibleAt(course: ManagedCourse, scheduledAt: Date) {
+  if (!course.publishAt) return scheduledAt
+  const publishedAt = validDate(course.publishAt)
+  if (!publishedAt) return null
+  return publishedAt > scheduledAt ? publishedAt : scheduledAt
+}
+
+function notificationEvent(input: Omit<NotificationEvent, "recipientId">, recipientId: string): NotificationEvent {
+  return { ...input, recipientId }
+}
+
+async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> {
+  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews] = await Promise.all([
+    readUsers(),
+    getCourses(),
+    getAssignments(),
+    getQuizAttempts(),
+    getPaymentRequests(),
+    getAllEnrollments(),
+    prisma.lessonQuestion.findMany({
+      where: { answeredAt: { not: null }, expiresAt: { gt: now } },
+      select: { id: true, courseId: true, studentId: true, lessonTitle: true, answeredAt: true },
+    }),
+    prisma.courseReview.findMany({ select: { userId: true, courseId: true } }),
+  ])
+  const students = new Set(users.filter((user) => user.role === "STUDENT").map((user) => user.id))
+  const courseById = new Map(courses.map((course) => [course.id, course]))
+  const enrolledByCourse = new Map<string, string[]>()
+  const reviewedEnrollments = new Set(existingReviews.map((review) => `${review.userId}:${review.courseId}`))
+  for (const enrollment of enrollments) {
+    if (!students.has(enrollment.userId)) continue
+    const enrolled = enrolledByCourse.get(enrollment.courseId) ?? []
+    enrolled.push(enrollment.userId)
+    enrolledByCourse.set(enrollment.courseId, enrolled)
+  }
+  const events: NotificationEvent[] = []
+  const addForCourse = (event: Omit<NotificationEvent, "recipientId">, courseId: string) => {
+    for (const recipientId of enrolledByCourse.get(courseId) ?? []) {
+      events.push(notificationEvent(event, recipientId))
+    }
+  }
+
+  for (const course of courses) {
+    if (course.published === false) continue
+    const courseHref = `/learn/${encodeURIComponent(course.id)}`
+    for (const [weekIndex, week] of (course.content ?? []).entries()) {
+      for (const [lessonIndex, lesson] of week.lessons.entries()) {
+        const releaseAt = lessonReleaseAt(course, weekIndex, week.startAt, lesson)
+        const availableAt = releaseAt && visibleAt(course, releaseAt)
+        if (lesson.videoUrl && availableAt) {
+          addForCourse({
+            id: `video:${course.id}:${weekIndex}:${lessonIndex}`,
+            kind: "video",
+            courseId: course.id,
+            courseTitle: course.title,
+            title: lesson.title,
+            message: `নতুন ভিডিও ক্লাস “${lesson.title}” এখন চালু হয়েছে।`,
+            availableAt: availableAt.toISOString(),
+            href: courseHref,
+            emailSubject: `New lesson available: ${lesson.title}`,
+            emailBody: `A new lesson, “${lesson.title}”, is now available in ${course.title}.`,
+            emailAfterActivation: true,
+          }, course.id)
+        }
+
+        for (const [submoduleIndex, submodule] of (lesson.submodules ?? []).entries()) {
+          const submoduleReleaseAt = lessonReleaseAt(course, weekIndex, week.startAt, submodule, lesson.releaseAt)
+          const submoduleAvailableAt = submoduleReleaseAt && visibleAt(course, submoduleReleaseAt)
+          if (!submodule.videoUrl || !submoduleAvailableAt) continue
+          addForCourse({
+            id: `video:${course.id}:${weekIndex}:${lessonIndex}:${submoduleIndex}`,
+            kind: "video",
+            courseId: course.id,
+            courseTitle: course.title,
+            title: submodule.title,
+            message: `নতুন ভিডিও ক্লাস “${submodule.title}” এখন চালু হয়েছে।`,
+            availableAt: submoduleAvailableAt.toISOString(),
+            href: courseHref,
+            emailSubject: `New lesson available: ${submodule.title}`,
+            emailBody: `A new lesson, “${submodule.title}”, is now available in ${course.title}.`,
+            emailAfterActivation: true,
+          }, course.id)
+        }
+      }
+
+      for (const [liveIndex, liveClass] of (week.liveClasses ?? []).entries()) {
+        const startAt = validDate(liveClass.startAt)
+        const availableAt = startAt && visibleAt(course, startAt)
+        if (!liveClass.url || !availableAt) continue
+        addForCourse({
+          id: `live:${course.id}:${weekIndex}:${liveIndex}`,
+          kind: "live",
+          courseId: course.id,
+          courseTitle: course.title,
+          title: liveClass.title,
+          message: `“${liveClass.title}” লাইভ ক্লাসের লিংক এখন পাওয়া যাচ্ছে।`,
+          availableAt: availableAt.toISOString(),
+          href: courseHref,
+          emailSubject: `Your live class link is ready: ${liveClass.title}`,
+          emailBody: `The meeting link for “${liveClass.title}” in ${course.title} is now available.`,
+          emailAfterActivation: true,
+        }, course.id)
+      }
+
+      const quiz = week.quiz
+      if (!quiz || quiz.practice) continue
+      const quizAvailableAt = dateOnlyAtDhakaStart(quiz.availableOn)
+      const availableAt = quizAvailableAt && visibleAt(course, quizAvailableAt)
+      const quizHref = `/quizzes/${encodeURIComponent(course.id)}/${weekIndex}`
+      if (availableAt) {
+        addForCourse({
+          id: `quiz:${course.id}:${weekIndex}:available`,
+          kind: "quiz",
+          courseId: course.id,
+          courseTitle: course.title,
+          title: quiz.title,
+          message: `“${quiz.title}” কুইজটি এখন চালু হয়েছে।`,
+          availableAt: availableAt.toISOString(),
+          href: quizHref,
+          emailSubject: `Quiz now available: ${quiz.title}`,
+          emailBody: `The quiz “${quiz.title}” for ${course.title} is now open.`,
+        }, course.id)
+      }
+      const deadlineAt = getDeadlineTimestamp(getQuizDeadline(quiz))
+      if (deadlineAt && deadlineAt > now.getTime()) {
+        const reminderAt = Math.max(availableAt?.getTime() ?? 0, deadlineAt - 24 * 60 * 60 * 1000)
+        addForCourse({
+          id: `quiz:${course.id}:${weekIndex}:deadline-reminder:${deadlineAt}`,
+          kind: "deadline",
+          courseId: course.id,
+          courseTitle: course.title,
+          title: `${quiz.title} · deadline reminder`,
+          message: `“${quiz.title}” কুইজের deadline ${formatDhakaDateTime(new Date(deadlineAt).toISOString())}।`,
+          availableAt: new Date(reminderAt).toISOString(),
+          href: quizHref,
+          emailSubject: `Reminder: ${quiz.title} deadline`,
+          emailBody: `The deadline for “${quiz.title}” in ${course.title} is ${formatDhakaDateTime(new Date(deadlineAt).toISOString())} (Dhaka time).`,
+          emailAfterActivation: true,
+        }, course.id)
+      }
+    }
+  }
+
+  for (const assignment of assignmentsData.assignments) {
+    const course = courseById.get(assignment.courseId)
+    if (!course || course.published === false) continue
+    const assignmentHref = "/dashboard/assignments"
+    const createdAt = validDate(assignment.createdAt)
+    if (createdAt) {
+      addForCourse({
+        id: `assignment:${assignment.id}:created`,
+        kind: "assignment",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: assignment.title,
+        message: `“${assignment.title}” assignment প্রকাশিত হয়েছে। জমা দেওয়ার শেষ সময়: ${formatDhakaDateTime(assignment.dueDate)}।`,
+        availableAt: createdAt.toISOString(),
+        href: assignmentHref,
+        emailSubject: `New assignment: ${assignment.title}`,
+        emailBody: `A new assignment, “${assignment.title}”, is available for ${course.title}. Deadline: ${formatDhakaDateTime(assignment.dueDate)}.`,
+      }, assignment.courseId)
+    }
+    const dueAt = getDeadlineTimestamp(assignment.dueDate)
+    if (dueAt && dueAt > now.getTime()) {
+      const reminderAt = Math.max(Date.parse(assignment.createdAt) || 0, dueAt - 24 * 60 * 60 * 1000)
+      if (reminderAt < dueAt) {
+        addForCourse({
+          id: `assignment:${assignment.id}:deadline-reminder:${dueAt}`,
+          kind: "deadline",
+          courseId: course.id,
+          courseTitle: course.title,
+          title: `${assignment.title} · deadline reminder`,
+          message: `“${assignment.title}” assignment-এর শেষ সময় ${formatDhakaDateTime(assignment.dueDate)}।`,
+          availableAt: new Date(reminderAt).toISOString(),
+          href: assignmentHref,
+          emailSubject: `Reminder: ${assignment.title} deadline`,
+          emailBody: `The deadline for “${assignment.title}” in ${course.title} is ${formatDhakaDateTime(assignment.dueDate)} (Dhaka time).`,
+          emailAfterActivation: true,
+        }, assignment.courseId)
+      }
+    }
+    const updatedAt = validDate(assignment.updatedAt)
+    if (updatedAt && createdAt && updatedAt.getTime() > createdAt.getTime()) {
+      addForCourse({
+        id: `assignment:${assignment.id}:updated:${updatedAt.toISOString()}`,
+        kind: "assignment",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `${assignment.title} · updated`,
+        message: `“${assignment.title}” assignment-এর তথ্য বা deadline আপডেট হয়েছে।`,
+        availableAt: updatedAt.toISOString(),
+        href: assignmentHref,
+        emailSubject: `Assignment updated: ${assignment.title}`,
+        emailBody: `The details or deadline for “${assignment.title}” in ${course.title} have been updated.`,
+      }, assignment.courseId)
+    }
+  }
+
+  for (const submission of assignmentsData.submissions) {
+    const assignment = assignmentsData.assignments.find((item) => item.id === submission.assignmentId)
+    const course = assignment && courseById.get(assignment.courseId)
+    if (!assignment || !course || course.published === false || !students.has(submission.studentId)) continue
+    const submittedAt = validDate(submission.submittedAt)
+    if (submittedAt) {
+      events.push(notificationEvent({
+        id: `assignment-submission:${submission.id}`,
+        kind: "submission",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `${assignment.title} · submitted`,
+        message: `আপনার “${assignment.title}” assignment জমা হয়েছে।`,
+        availableAt: submittedAt.toISOString(),
+        href: "/dashboard/assignments",
+        emailSubject: `Assignment received: ${assignment.title}`,
+        emailBody: `Your assignment “${assignment.title}” for ${course.title} was received successfully.`,
+      }, submission.studentId))
+    }
+    const evaluatedAt = validDate(submission.evaluatedAt ?? undefined)
+    if (evaluatedAt && submission.marks !== null) {
+      const feedback = submission.feedback ? `Teacher feedback: ${submission.feedback}` : "Your teacher has evaluated this assignment."
+      events.push(notificationEvent({
+        id: `assignment-grade:${submission.id}:${evaluatedAt.toISOString()}`,
+        kind: "grade",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `${assignment.title} · marks published`,
+        message: `আপনার নম্বর ${submission.marks} / ${assignment.maxMarks}। ${submission.feedback || "শিক্ষকের feedback দেখুন।"}`,
+        availableAt: evaluatedAt.toISOString(),
+        href: "/dashboard/assignments",
+        emailSubject: `Your marks are ready: ${assignment.title}`,
+        emailBody: `Your result for “${assignment.title}” in ${course.title} is ${submission.marks} / ${assignment.maxMarks}. ${feedback}`,
+      }, submission.studentId))
+    }
+  }
+
+  for (const attempt of attempts) {
+    if (!attempt.submittedAt || !students.has(attempt.userId)) continue
+    const course = courseById.get(attempt.courseId)
+    if (!course) continue
+    const submittedAt = validDate(attempt.submittedAt)
+    const quiz = course.content?.[attempt.weekIndex]?.quiz ?? attempt.quizSnapshot
+    if (!submittedAt || !quiz) continue
+    events.push(notificationEvent({
+      id: `quiz-result:${attempt.courseId}:${attempt.weekIndex}:${attempt.userId}:${submittedAt.toISOString()}`,
+      kind: "result",
+      courseId: course.id,
+      courseTitle: course.title,
+      title: `${quiz.title} · result ready`,
+      message: `আপনার কুইজের ফলাফল ${attempt.score ?? 0} / ${attempt.totalQuestions}।`,
+      availableAt: submittedAt.toISOString(),
+      href: `/quizzes/${encodeURIComponent(course.id)}/${attempt.weekIndex}`,
+      emailSubject: `Quiz result: ${quiz.title}`,
+      emailBody: `Your result for “${quiz.title}” in ${course.title} is ${attempt.score ?? 0} / ${attempt.totalQuestions}.`,
+    }, attempt.userId))
+  }
+
+  for (const question of answeredLessonQuestions) {
+    const course = courseById.get(question.courseId)
+    if (!course || course.published === false || !students.has(question.studentId) || !question.answeredAt) continue
+    events.push(notificationEvent({
+      id: `lesson-question-answer:${question.id}`,
+      kind: "lesson_question",
+      courseId: course.id,
+      courseTitle: course.title,
+      title: `স্যারের উত্তর · ${question.lessonTitle}`,
+      message: `আপনার lesson-এর প্রশ্নের উত্তর এসেছে।`,
+      availableAt: question.answeredAt.toISOString(),
+      href: `/learn/${encodeURIComponent(course.id)}`,
+      emailSubject: `Your lesson question was answered: ${course.title}`,
+      emailBody: `Your instructor answered your question about “${question.lessonTitle}” in ${course.title}. Sign in to view the answer.`,
+    }, question.studentId))
+  }
+
+  for (const enrollment of enrollments) {
+    if (!students.has(enrollment.userId)) continue
+    const course = courseById.get(enrollment.courseId)
+    if (!course) continue
+    const completedAt = validDate(enrollment.completedAt ?? undefined)
+    if (completedAt) {
+      events.push(notificationEvent({
+        id: `course-complete:${enrollment.userId}:${course.id}:${completedAt.toISOString()}`,
+        kind: "course",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `${course.title} · course completed`,
+        message: `অভিনন্দন! আপনি ${course.title} কোর্সটি সম্পন্ন করেছেন।`,
+        availableAt: completedAt.toISOString(),
+        href: `/certificates/${encodeURIComponent(course.id)}`,
+        emailSubject: `Congratulations on completing ${course.title}`,
+        emailBody: `Congratulations! You completed ${course.title}. Your completion certificate is ready.`,
+      }, enrollment.userId))
+    }
+
+    const reviewOpenAt = validDate(course.reviewOpenAt)
+    const reviewAvailableAt = completedAt && reviewOpenAt
+      ? completedAt < reviewOpenAt ? completedAt : reviewOpenAt
+      : completedAt ?? reviewOpenAt
+    const reviewNotificationAt = reviewAvailableAt && visibleAt(course, reviewAvailableAt)
+    if (reviewNotificationAt && course.published !== false && !reviewedEnrollments.has(`${enrollment.userId}:${course.id}`)) {
+      events.push(notificationEvent({
+        id: `course-review-open:${enrollment.userId}:${course.id}:${reviewNotificationAt.toISOString()}`,
+        kind: "review",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `${course.title} · review open`,
+        message: `কোর্সের অভিজ্ঞতা শেয়ার করতে এখন review দিতে পারেন।`,
+        availableAt: reviewNotificationAt.toISOString(),
+        href: `/courses/${encodeURIComponent(course.id)}#course-reviews-heading`,
+        emailSubject: `Course review is open: ${course.title}`,
+        emailBody: `You can now share your experience and review ${course.title}.`,
+      }, enrollment.userId))
+    }
+  }
+
+  for (const payment of paymentRequests) {
+    if (!payment.studentId || !students.has(payment.studentId)) continue
+    const course = courseById.get(payment.courseId)
+    const reviewedAt = validDate(payment.reviewedAt)
+    const submittedAt = validDate(payment.submittedAt)
+    if (!course) continue
+    if (payment.status === "pending" && submittedAt) {
+      events.push(notificationEvent({
+        id: `payment:${payment.id}:pending`,
+        kind: "payment",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: `Payment · ${course.title}`,
+        message: `আপনার payment details জমা হয়েছে। Admin যাচাই করছেন।`,
+        availableAt: submittedAt.toISOString(),
+        href: `/courses/${encodeURIComponent(course.id)}/enroll`,
+        emailSubject: `Payment received: ${course.title}`,
+        emailBody: `Your payment details for ${course.title} were received and are awaiting administrator verification.`,
+      }, payment.studentId))
+    } else if (reviewedAt) {
+      const approved = payment.status === "approved"
+      events.push(notificationEvent({
+        id: `payment:${payment.id}:${payment.status}`,
+        kind: "payment",
+        courseId: course.id,
+        courseTitle: course.title,
+        title: approved ? `Payment approved · ${course.title}` : `Payment update · ${course.title}`,
+        message: approved
+          ? `অভিনন্দন! আপনার payment approve হয়েছে এবং course access চালু।`
+          : `আপনার payment request approve হয়নি। TrxID ও Reference যাচাই করে Admin-এর সঙ্গে যোগাযোগ করুন।`,
+        availableAt: reviewedAt.toISOString(),
+        href: approved ? `/learn/${encodeURIComponent(course.id)}` : `/courses/${encodeURIComponent(course.id)}/enroll`,
+        emailSubject: approved ? `Payment approved: ${course.title}` : `Payment update: ${course.title}`,
+        emailBody: approved
+          ? `Your payment for ${course.title} has been manually verified. You can now access your course and its WhatsApp group.`
+          : `Your payment request for ${course.title} was not approved. Please check your TrxID and Reference, then contact the administrator.`,
+      }, payment.studentId))
+    }
+  }
+
+  return events.filter((event) => Date.parse(event.availableAt) <= now.getTime())
+}
+
+async function ensureActivationTime(record: DeliveryRecord) {
+  if (record.activatedAt) return
+  record.activatedAt = new Date().toISOString()
+  await writeDeliveries(record)
+}
+
+function deliveryKey(event: NotificationEvent) {
+  return `${event.id}:${event.recipientId}`
+}
+
+export function getStudentLearningNotifications(userId: string) {
+  return serialize(async () => {
+    const now = new Date()
+    const events = await buildNotificationEvents(now)
+    const deliveries = await readDeliveries()
+    await ensureActivationTime(deliveries)
+    const readIds = new Set(deliveries.read[userId] ?? [])
+    return events
+      .filter((event) => event.recipientId === userId)
+      .map(({ recipientId: _recipientId, emailSubject: _emailSubject, emailBody: _emailBody, emailAfterActivation: _emailAfterActivation, ...event }) => ({
+        ...event,
+        isRead: readIds.has(event.id),
+      }))
+      .sort((a, b) => b.availableAt.localeCompare(a.availableAt))
+  })
+}
+
+export function markStudentLearningNotificationsRead(userId: string, notificationIds: string[]) {
+  return serialize(async () => {
+    const record = await readDeliveries()
+    await ensureActivationTime(record)
+    const readIds = new Set(record.read[userId] ?? [])
+    for (const id of notificationIds) readIds.add(id)
+    record.read[userId] = [...readIds]
+    await writeDeliveries(record)
+  })
+}
+
+export function getAdminLearningNotifications(adminId: string) {
+  return serialize(async () => {
+    const now = new Date()
+    const [paymentRequests, assignmentsData, users, courses, deliveries, lessonQuestions] = await Promise.all([
+      getPaymentRequests(),
+      getAssignments(),
+      readUsers(),
+      getCourses(),
+      readDeliveries(),
+      prisma.lessonQuestion.findMany({
+        where: { answeredAt: null, expiresAt: { gt: now } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, courseId: true, studentId: true, lessonTitle: true, question: true, createdAt: true },
+      }),
+    ])
+    const userById = new Map(users.map((user) => [user.id, user]))
+    const courseById = new Map(courses.map((course) => [course.id, course]))
+    const readIds = new Set(deliveries.read[adminId] ?? [])
+    const notifications: LearningNotification[] = []
+
+    for (const request of paymentRequests) {
+      if (!request.studentId) continue
+      if (request.status !== "pending") continue
+      const student = userById.get(request.studentId)
+      const course = courseById.get(request.courseId)
+      notifications.push({
+        id: `admin-payment:${request.id}`,
+        kind: "payment",
+        courseId: request.courseId,
+        courseTitle: course?.title ?? "Deleted course",
+        title: "Payment request needs review",
+        message: `${student?.name ?? "A student"} submitted a ${request.provider} payment request for ৳${request.amount}.`,
+        availableAt: request.submittedAt,
+        href: "/admin",
+        isRead: readIds.has(`admin-payment:${request.id}`),
+      })
+    }
+
+    for (const submission of assignmentsData.submissions) {
+      if (submission.marks !== null) continue
+      const assignment = assignmentsData.assignments.find((item) => item.id === submission.assignmentId)
+      if (!assignment) continue
+      const student = userById.get(submission.studentId)
+      const course = courseById.get(assignment.courseId)
+      notifications.push({
+        id: `admin-submission:${submission.id}`,
+        kind: "submission",
+        courseId: assignment.courseId,
+        courseTitle: course?.title ?? "Deleted course",
+        title: "Assignment submission needs review",
+        message: `${student?.name ?? "A student"} submitted ${assignment.title} for grading.`,
+        availableAt: submission.submittedAt,
+        href: "/admin",
+        isRead: readIds.has(`admin-submission:${submission.id}`),
+      })
+    }
+
+    for (const question of lessonQuestions) {
+      const student = userById.get(question.studentId)
+      const course = courseById.get(question.courseId)
+      notifications.push({
+        id: `admin-lesson-question:${question.id}`,
+        kind: "lesson_question",
+        courseId: question.courseId,
+        courseTitle: course?.title ?? "Deleted course",
+        title: "Student lesson question needs an answer",
+        message: `${student?.name ?? "A student"} asked about ${question.lessonTitle}: ${question.question}`,
+        availableAt: question.createdAt.toISOString(),
+        href: "/admin?tab=questions",
+        isRead: readIds.has(`admin-lesson-question:${question.id}`),
+      })
+    }
+
+    return notifications.sort((a, b) => b.availableAt.localeCompare(a.availableAt))
+  })
+}
+
+export function dispatchDueLearningNotifications(courseId?: string) {
+  return serialize(async () => {
+    const now = new Date()
+    const events = await buildNotificationEvents(now)
+    const record = await readDeliveries()
+    await ensureActivationTime(record)
+    if (!smtpConfigured()) return { sent: 0, configured: false }
+
+    const users = await readUsers()
+    const userById = new Map(users.map((user) => [user.id, user]))
+    let sent = 0
+    const failures: string[] = []
+    for (const event of events) {
+      if (courseId && event.courseId !== courseId) continue
+      const recipient = userById.get(event.recipientId)
+      if (!recipient || record.sent.includes(deliveryKey(event))) continue
+      if (!event.emailAfterActivation && Date.parse(event.availableAt) < Date.parse(record.activatedAt ?? now.toISOString())) continue
+      try {
+        const baseUrl = process.env.SITE_URL || "http://localhost:3000"
+        const actionUrl = new URL(event.href, baseUrl).toString()
+        const delivered = await sendLearningEmail(recipient.email, event.emailSubject, event.emailBody, actionUrl)
+        if (!delivered) {
+          failures.push(event.id)
+          continue
+        }
+        record.sent.push(deliveryKey(event))
+        await writeDeliveries(record)
+        sent += 1
+      } catch (error) {
+        console.error(`Unable to deliver learning notification ${event.id}.`, error)
+        failures.push(event.id)
+      }
+    }
+    if (failures.length) throw new Error(`Some learning notification emails could not be sent (${failures.length}). Check the SMTP configuration and server logs.`)
+    return { sent, configured: true }
+  })
+}

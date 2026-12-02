@@ -1,0 +1,66 @@
+import type { Metadata } from 'next';
+import '../styles/globals.css';
+import { SiteHeader } from '@/components/site-header';
+import { SiteFooter } from '@/components/site-footer';
+import { AmbientEffects } from '@/components/ambient-effects';
+import { WhatsAppSupport } from '@/components/whatsapp-support';
+import { Toaster } from 'sonner';
+import { ThemeProvider } from '@/components/theme-provider';
+import { getLandingPageSettings } from '@/lib/landing-page-store';
+import { readableTextColor } from '@/lib/landing-page';
+import type { CSSProperties } from 'react';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Economics Studies',
+    template: '%s | Economics Studies',
+  },
+  description: 'Build practical skills in economics, policy, research, and analytics with expert-led learning.',
+  metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
+}
+
+export const dynamic = 'force-dynamic';
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { colors, logoUrl } = await getLandingPageSettings();
+  const themeStyle = {
+    '--site-primary': colors.primary,
+    '--site-primary-soft': `color-mix(in srgb, ${colors.primary} 10%, white)`,
+    '--site-primary-light': `color-mix(in srgb, ${colors.primary} 32%, white)`,
+    '--site-primary-dark': `color-mix(in srgb, ${colors.primary} 72%, black)`,
+    '--site-primary-contrast': readableTextColor(colors.primary),
+    '--site-accent': colors.accent,
+    '--site-accent-soft': `color-mix(in srgb, ${colors.accent} 10%, white)`,
+    '--site-accent-dark': `color-mix(in srgb, ${colors.accent} 72%, black)`,
+    '--site-accent-contrast': readableTextColor(colors.accent),
+    '--site-page-light': colors.background,
+    '--site-page-dark': `color-mix(in srgb, ${colors.background} 12%, #0b1220)`,
+    '--site-page-contrast-light': readableTextColor(colors.background),
+    '--site-page-contrast-dark': '#f8fafc',
+    '--site-surface-light': colors.surface,
+    '--site-surface-dark': `color-mix(in srgb, ${colors.surface} 12%, #172033)`,
+    '--site-surface-contrast-light': readableTextColor(colors.surface),
+    '--site-surface-contrast-dark': '#f8fafc',
+    '--site-hero-light': colors.hero,
+    '--site-hero-dark': `color-mix(in srgb, ${colors.hero} 78%, black)`,
+    '--site-hero-contrast-light': readableTextColor(colors.hero),
+    '--site-hero-contrast-dark': '#f8fafc',
+  } as CSSProperties;
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body style={themeStyle} className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="economics-studies-theme">
+          <div className="relative min-h-screen overflow-x-clip">
+            <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
+            <SiteHeader logoUrl={logoUrl} />
+            <main>{children}</main>
+            <SiteFooter logoUrl={logoUrl} />
+            <AmbientEffects />
+          </div>
+          <WhatsAppSupport />
+          <Toaster position="top-center" richColors closeButton />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

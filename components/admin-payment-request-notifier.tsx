@@ -1,0 +1,64 @@
+"use client"
+
+import { useEffect } from "react"
+import { toast } from "sonner"
+
+type NewPaymentRequest = { id: string; studentName: string; courseTitle: string; amount: number }
+
+export function AdminPaymentRequestNotifier() {
+  useEffect(() => {
+    let active = true
+    let checking = false
+    const seen = new Set<string>()
+    try {
+      const storedIds = JSON.parse(sessionStorage.getItem("admin_seen_payment_request_ids") ?? "[]") as unknown
+      if (Array.isArray(storedIds)) storedIds.filter((id): id is string => typeof id === "string").forEach((id) => seen.add(id))
+    } catch {
+      // Keep working without browser session storage.
+    }
+
+    async function checkForRequests() {
+      if (!active || checking) return
+      checking = true
+      try {
+        const response = await fetch("/api/admin/payment-requests/notifications", { cache: "no-store" })
+        if (!response.ok) return
+        const data = await response.json() as { requests: NewPaymentRequest[] }
+        if (!active) return
+        const freshRequests = data.requests.filter((payment) => !seen.has(payment.id))
+        if (freshRequests.length) {
+          const latestRequest = freshRequests[0]
+          toast(freshRequests.length === 1 ? "New payment request" : "New payment requests", {
+            description: freshRequests.length === 1
+              ? `${latestRequest.studentName} · ${latestRequest.courseTitle} · ৳ ${latestRequest.amount.toLocaleString()}`
+              : `${freshRequests.length} new requests. Latest: ${latestRequest.studentName} · ${latestRequest.courseTitle} · ৳ ${latestRequest.amount.toLocaleString()}`,
+            duration: 12_000,
+            action: {
+              label: "Review",
+              onClick: () => window.location.assign("/admin?tab=payments"),
+            },
+          })
+          freshRequests.forEach((payment) => seen.add(payment.id))
+        }
+        if (seen.size > 500) {
+          const oldestIds = Array.from(seen).slice(0, seen.size - 300)
+          oldestIds.forEach((id) => seen.delete(id))
+        }
+        sessionStorage.setItem("admin_seen_payment_request_ids", JSON.stringify(Array.from(seen)))
+      } catch {
+        // Poll again on the next interval if the admin dashboard is temporarily offline.
+      } finally {
+        checking = false
+      }
+    }
+
+    void checkForRequests()
+    const interval = window.setInterval(() => void checkForRequests(), 5_000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  return null
+}

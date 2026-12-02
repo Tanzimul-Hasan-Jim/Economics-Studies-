@@ -1,0 +1,723 @@
+"use client"
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { LandingPageEditor } from "@/components/landing-page-editor"
+import { ProfileEditor } from "@/components/admin-profile-editor"
+import { CourseScheduleEditor } from "@/components/course-schedule-editor"
+import { PaymentAdminPanel } from "@/components/payment-admin-panel"
+import { SessionPolicyPanel } from "@/components/session-policy-panel"
+import { AdminLessonQuestions } from "@/components/admin-lesson-questions"
+import type { ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
+import { getCoursePaymentCode } from "@/lib/course-payment"
+import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
+import { prepareThumbnailImage } from "@/lib/thumbnail-image"
+import {
+  courseWeekdays,
+  getCourseCalendarDayGap,
+  getCourseDurationWeeks,
+  getCourseDurationWeeksBetween,
+  getCourseEndDateForWeeks,
+  getCourseScheduleEndDay,
+  getDhakaDayKey,
+} from "@/lib/course-schedule"
+
+type Student = { id: string; name: string; email: string; createdAt: string; profileImage?: string | null; accountStatus: "PENDING" | "APPROVED" | "REJECTED" }
+type Assignment = { id: string; title: string; description: string; courseId: string; courseTitle: string; dueDate: string; maxMarks: number; latePenaltyPercent: number; maxFileSizeMb: number }
+type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentName: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
+type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string }
+type DashboardData = { courses: ManagedCourse[]; students: Student[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[] }
+type CourseDraft = {
+  title: string; studentLevel: string; whatsappGroupUrl: string; category: string; level: "Beginner" | "Intermediate" | "Advanced"
+  type: "Live" | "Hybrid" | "Recorded"; language: string; description: string
+  shortDescription: string; instructor: string; duration: string; batch: string; schedule: string; supportClassSchedule: string
+  liveClassDays: number[]; supportClassDays: number[]; seatCapacity: number | null
+  kickoffAt: string; courseEndAt: string; publishAt: string; reviewOpenAt: string; price: number; discount: number
+  featuredOrder: number; image: string; learningOutcomes: string; published: boolean; enrollmentOpen: boolean; content: string
+}
+
+const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
+const emptyCourse: CourseDraft = {
+  title: "", studentLevel: "", whatsappGroupUrl: "", category: "Economics", level: "Beginner", type: "Recorded", language: "বাংলা",
+  description: "", shortDescription: "", instructor: "", duration: "", batch: "Self-paced",
+  schedule: "On-demand", supportClassSchedule: "", liveClassDays: [], supportClassDays: [], seatCapacity: null, kickoffAt: "", courseEndAt: "", publishAt: "", reviewOpenAt: "", price: 0, discount: 0,
+  featuredOrder: 0, image: "/placeholder.jpg", learningOutcomes: "", published: false, enrollmentOpen: true,
+  content: JSON.stringify(Array.from({ length: 6 }, (_, index) => ({
+    title: `Week ${index + 1}`,
+    duration: "",
+    startAt: "",
+    lessons: [{ title: "", videoUrl: "", releaseAt: "", thumbnail: "", materials: [], submodules: [] }],
+    liveClasses: [],
+  })), null, 2),
+}
+
+function WeekdayPicker({ label, selectedDays, onChange }: { label: string; selectedDays: number[]; onChange: (days: number[]) => void }) {
+  return (
+    <fieldset className="rounded-xl border border-slate-200 bg-white p-3 sm:col-span-2 dark:border-slate-700 dark:bg-slate-900">
+      <legend className="px-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {courseWeekdays.map((day) => {
+          const checked = selectedDays.includes(day.value)
+          return (
+            <button
+              key={day.value}
+              type="button"
+              aria-label={day.fullLabel}
+              aria-pressed={checked}
+              onClick={() => onChange(
+                checked
+                  ? selectedDays.filter((selectedDay) => selectedDay !== day.value)
+                  : [...selectedDays, day.value].sort((a, b) => a - b),
+              )}
+              className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1.5 rounded-lg border-2 px-3 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 ${checked ? "border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-cyan-400 dark:bg-cyan-700 dark:text-white" : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"}`}
+            >
+              {checked ? <Check aria-hidden="true" className="h-4 w-4" /> : null}
+              {day.label}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-300">Choose each weekly class day. Dates appear in the course calendar between the batch start and end dates.</p>
+    </fieldset>
+  )
+}
+
+function dateTimeInput(value?: string) {
+  if (!value) return ""
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 16)
+}
+
+function getCourseModuleCount(content: string) {
+  try {
+    const parsed: unknown = JSON.parse(content)
+    return Array.isArray(parsed) ? parsed.length : 0
+  } catch {
+    return 0
+  }
+}
+
+function shiftCourseDateByDays(value: string | undefined, dayGap: number) {
+  if (!value || !dayGap) return value ?? ""
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const dhakaDateTime = dateOnly ? "" : toDhakaDateTimeInput(value)
+  const sourceDay = dateOnly ? value : dhakaDateTime.slice(0, 10)
+  if (!sourceDay) return value
+  const date = new Date(`${sourceDay}T00:00:00.000Z`)
+  if (Number.isNaN(date.getTime())) return value
+  date.setUTCDate(date.getUTCDate() + dayGap)
+  const shiftedDay = date.toISOString().slice(0, 10)
+  if (dateOnly) return shiftedDay
+  return fromDhakaDateTimeInput(`${shiftedDay}${dhakaDateTime.slice(10)}`) || value
+}
+
+function shiftLessonScheduleDates(lesson: ManagedLesson, dayGap: number): ManagedLesson {
+  return {
+    ...lesson,
+    ...(lesson.releaseAt ? { releaseAt: shiftCourseDateByDays(lesson.releaseAt, dayGap) } : {}),
+    ...(lesson.submodules ? { submodules: lesson.submodules.map((submodule) => shiftLessonScheduleDates(submodule, dayGap)) } : {}),
+  }
+}
+
+function shiftCourseContentDates(content: string, dayGap: number) {
+  if (!dayGap) return content
+  try {
+    const modules = JSON.parse(content) as ManagedModule[]
+    if (!Array.isArray(modules)) return content
+    return JSON.stringify(modules.map((module) => ({
+      ...module,
+      ...(module.startAt ? { startAt: shiftCourseDateByDays(module.startAt, dayGap) } : {}),
+      lessons: module.lessons.map((lesson) => shiftLessonScheduleDates(lesson, dayGap)),
+      ...(module.liveClasses ? {
+        liveClasses: module.liveClasses.map((liveClass) => ({
+          ...liveClass,
+          startAt: shiftCourseDateByDays(liveClass.startAt, dayGap),
+        })),
+      } : {}),
+      ...(module.quiz ? {
+        quiz: {
+          ...module.quiz,
+          ...(module.quiz.availableOn ? { availableOn: shiftCourseDateByDays(module.quiz.availableOn, dayGap) } : {}),
+          ...(module.quiz.deadlineAt ? { deadlineAt: shiftCourseDateByDays(module.quiz.deadlineAt, dayGap) } : {}),
+        },
+      } : {}),
+    })), null, 2)
+  } catch {
+    return content
+  }
+}
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
+  return result as T
+}
+
+export function AdminDashboard({ adminName }: { adminName: string }) {
+  const [tab, setTab] = useState<"courses" | "assignments" | "questions" | "students" | "payments" | "security" | "landing" | "profile">("courses")
+  const [data, setData] = useState<DashboardData>({ courses: [], students: [], assignments: [], submissions: [], enrollments: [] })
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [copyAssignmentsFromId, setCopyAssignmentsFromId] = useState<string | null>(null)
+  const [courseEditorOpen, setCourseEditorOpen] = useState(false)
+  const dashboardRef = useRef<HTMLDivElement>(null)
+  const courseEditorRef = useRef<HTMLDivElement>(null)
+  const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse)
+  const [studentDraft, setStudentDraft] = useState({ name: "", email: "", password: "", profilePicture: null as File | null })
+  const [enrollmentDraft, setEnrollmentDraft] = useState({ userId: "", courseId: "" })
+  const [assignmentDraft, setAssignmentDraft] = useState({ title: "", description: "", courseId: "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 })
+  const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
+  const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
+
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab")
+    if (requestedTab === "questions" || requestedTab === "payments") setTab(requestedTab)
+  }, [])
+
+  const load = useCallback(async () => {
+    setError("")
+    const [courses, students, assignmentData, enrollments] = await Promise.all([
+      api<ManagedCourse[]>("/api/admin/courses"),
+      api<Student[]>("/api/admin/students"),
+      api<{ assignments: Assignment[]; submissions: Submission[] }>("/api/assignments"),
+      api<Enrollment[]>("/api/admin/enrollments"),
+    ])
+    setData({ courses, students, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments })
+    setGrades(Object.fromEntries(assignmentData.submissions.map((item) => [item.id, { marks: item.rawMarks == null ? item.marks === null ? "" : String(item.marks) : String(item.rawMarks), feedback: item.feedback }])))
+    if (courses[0]) {
+      setAssignmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
+      setEnrollmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
+    }
+    if (students[0]) setEnrollmentDraft((current) => current.userId ? current : { ...current, userId: students[0].id })
+  }, [])
+
+  useEffect(() => {
+    load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Unable to load admin data."))
+      .finally(() => setLoading(false))
+  }, [load])
+
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab")
+    if (requestedTab === "assignments" || requestedTab === "payments") setTab(requestedTab)
+  }, [])
+
+  useEffect(() => {
+    const saveFocusedForm = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const form = target.closest("form")
+      if (!(form instanceof HTMLFormElement) || !dashboardRef.current?.contains(form)) return
+      event.preventDefault()
+      form.requestSubmit()
+    }
+
+    window.addEventListener("keydown", saveFocusedForm)
+    return () => window.removeEventListener("keydown", saveFocusedForm)
+  }, [])
+
+  useEffect(() => {
+    if (tab !== "assignments" || !window.location.hash) return
+    const frame = window.requestAnimationFrame(() => document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ behavior: "smooth", block: "center" }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [tab, data.assignments.length])
+
+  useEffect(() => {
+    if (!courseEditorOpen) return
+    const frame = window.requestAnimationFrame(() => {
+      courseEditorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [courseEditorOpen])
+
+  function showError(cause: unknown) {
+    setError(cause instanceof Error ? cause.message : "The request could not be completed.")
+    setNotice("")
+  }
+
+  async function runAction(action: () => Promise<unknown>, message: string) {
+    setBusy(true)
+    setError("")
+    setNotice("")
+    try {
+      const result = await action()
+      await load()
+      const notificationWarning = result && typeof result === "object" && "notificationWarning" in result && typeof result.notificationWarning === "string"
+        ? result.notificationWarning
+        : ""
+      setNotice(notificationWarning ? `${message} ${notificationWarning}` : message)
+    } catch (cause) {
+      showError(cause)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function editCourse(course: ManagedCourse) {
+    const courseEndAt = course.courseEndAt || (course.kickoffAt ? getCourseScheduleEndDay(course.kickoffAt, course.duration) ?? "" : "")
+    const durationWeeks = course.kickoffAt && courseEndAt
+      ? getCourseDurationWeeksBetween(course.kickoffAt, courseEndAt)
+      : null
+    setEditingId(course.id)
+    setCopyAssignmentsFromId(null)
+    setCourseEditorOpen(true)
+    setCourseDraft({
+      title: course.title, studentLevel: course.studentLevel || "Honours", whatsappGroupUrl: course.whatsappGroupUrl ?? "", category: course.category, level: course.level as CourseDraft["level"],
+      type: course.type as CourseDraft["type"], language: course.language ?? "English",
+      description: course.description, shortDescription: course.shortDescription, instructor: course.instructor,
+      duration: durationWeeks ? `${durationWeeks} weeks` : "", batch: course.batch ?? "Self-paced", schedule: course.schedule ?? "On-demand",
+      supportClassSchedule: course.supportClassSchedule ?? "", seatCapacity: course.seatCapacity ?? null,
+      liveClassDays: course.liveClassDays ?? [], supportClassDays: course.supportClassDays ?? [],
+      kickoffAt: dateTimeInput(course.kickoffAt),
+      courseEndAt,
+      publishAt: dateTimeInput(course.publishAt), reviewOpenAt: dateTimeInput(course.reviewOpenAt),
+      price: course.price, discount: course.discount, featuredOrder: course.featuredOrder ?? 0, image: course.image,
+      enrollmentOpen: course.enrollmentOpen !== false,
+      learningOutcomes: (course.learningOutcomes ?? []).join("\n"),
+      published: course.published !== false,
+      content: JSON.stringify(course.content ?? course.curriculum.map((module) => ({
+        title: module.title,
+        duration: module.duration,
+        startAt: "",
+        lessons: module.items.map((title) => ({ title, videoUrl: "", materials: [], submodules: [] })),
+      })), null, 2),
+    })
+    setTab("courses")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  function duplicateCourse(course: ManagedCourse) {
+    editCourse(course)
+    setEditingId(null)
+    setCopyAssignmentsFromId(course.id)
+    setCourseDraft((current) => ({
+      ...current,
+      title: `${course.title.slice(0, 113)} (Copy)`,
+      publishAt: "",
+      published: false,
+      featuredOrder: 0,
+    }))
+    setError("")
+    setNotice("")
+  }
+
+  function startCourseCreation() {
+    setEditingId(null)
+    setCopyAssignmentsFromId(null)
+    setCourseDraft(emptyCourse)
+    setTab("courses")
+    setCourseEditorOpen(true)
+  }
+
+  function updateCourseStart(value: string) {
+    setCourseDraft((current) => {
+      if (!value) return { ...current, kickoffAt: "", courseEndAt: "", duration: "" }
+      const dayGap = getCourseCalendarDayGap(current.kickoffAt, value)
+      if (dayGap === null) {
+        const weeks = current.courseEndAt ? getCourseDurationWeeksBetween(value, current.courseEndAt) : null
+        return {
+          ...current,
+          kickoffAt: value,
+          courseEndAt: weeks ? current.courseEndAt : "",
+          duration: weeks ? `${weeks} weeks` : "",
+        }
+      }
+      if (!dayGap) {
+        const weeks = current.courseEndAt ? getCourseDurationWeeksBetween(value, current.courseEndAt) : null
+        return { ...current, kickoffAt: value, duration: weeks ? `${weeks} weeks` : "" }
+      }
+      const courseEndAt = current.courseEndAt
+        ? copyAssignmentsFromId
+          ? shiftCourseDateByDays(current.courseEndAt, dayGap)
+          : current.courseEndAt
+        : ""
+      const weeks = courseEndAt ? getCourseDurationWeeksBetween(value, courseEndAt) : null
+      return {
+        ...current,
+        kickoffAt: value,
+        courseEndAt: courseEndAt && weeks ? courseEndAt : "",
+        duration: weeks ? `${weeks} weeks` : "",
+        reviewOpenAt: shiftCourseDateByDays(current.reviewOpenAt, dayGap),
+        content: shiftCourseContentDates(current.content, dayGap),
+      }
+    })
+  }
+
+  function updateCourseEnd(value: string) {
+    setCourseDraft((current) => {
+      const weeks = value && current.kickoffAt ? getCourseDurationWeeksBetween(current.kickoffAt, value) : null
+      return {
+        ...current,
+        courseEndAt: value,
+        duration: weeks ? `${weeks} weeks` : "",
+      }
+    })
+  }
+
+  function updateCourseContent(content: string) {
+    const moduleCount = getCourseModuleCount(content)
+    setCourseDraft((current) => {
+      const next = { ...current, content }
+      if (moduleCount <= getCourseModuleCount(current.content) || !current.kickoffAt) return next
+      const currentDurationWeeks = getCourseDurationWeeks(current.kickoffAt, current.duration, current.courseEndAt)
+      if (currentDurationWeeks === null || moduleCount <= currentDurationWeeks) return next
+      const extendedEndDate = getCourseEndDateForWeeks(current.kickoffAt, moduleCount)
+      return extendedEndDate
+        ? { ...next, courseEndAt: extendedEndDate, duration: `${moduleCount} weeks` }
+        : next
+    })
+  }
+
+  async function saveCourse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    let content: unknown
+    try {
+      content = JSON.parse(courseDraft.content)
+      if (!Array.isArray(content)) throw new Error("Curriculum must be a JSON array.")
+    } catch (cause) {
+      showError(cause)
+      return
+    }
+    const { content: _content, learningOutcomes, ...fields } = courseDraft
+    const courseFields = {
+      ...fields,
+      kickoffAt: fields.kickoffAt ? new Date(fields.kickoffAt).toISOString() : "",
+      publishAt: fields.publishAt ? new Date(fields.publishAt).toISOString() : "",
+      reviewOpenAt: fields.reviewOpenAt ? new Date(fields.reviewOpenAt).toISOString() : "",
+      learningOutcomes: learningOutcomes.split("\n").map((item) => item.trim()).filter(Boolean),
+    }
+    const copiedAssignmentCount = copyAssignmentsFromId
+      ? data.assignments.filter((assignment) => assignment.courseId === copyAssignmentsFromId).length
+      : 0
+    const successMessage = editingId
+      ? "Course updated."
+      : copyAssignmentsFromId
+        ? `Course duplicated${copiedAssignmentCount ? ` with ${copiedAssignmentCount} assignments` : ""}. Review it before publishing.`
+        : courseDraft.published
+          ? "Course created and published."
+          : "Course created as a draft. Publish it to display publicly."
+    await runAction(async () => {
+      const saved = await api<{ notificationWarning?: string }>("/api/admin/courses", {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingId
+          ? { id: editingId, course: { ...courseFields, content } }
+          : { ...courseFields, content, ...(copyAssignmentsFromId ? { copyAssignmentsFromId } : {}) }),
+      })
+      setEditingId(null)
+      setCopyAssignmentsFromId(null)
+      setCourseDraft(emptyCourse)
+      setCourseEditorOpen(false)
+      return saved
+    }, successMessage)
+  }
+
+  async function uploadMaterial(file?: File, thumbnail = false) {
+    if (!file) return
+    setBusy(true)
+    setError("")
+    try {
+      const form = new FormData()
+      form.set("file", thumbnail ? await prepareThumbnailImage(file) : file)
+      const material = await api<{ name: string; url: string; type: string }>("/api/admin/upload", { method: "POST", body: form })
+      return material
+    } catch (cause) {
+      showError(cause)
+      return undefined
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadCover(file?: File) {
+    const uploaded = await uploadMaterial(file, true)
+    if (!uploaded) return
+    setCourseDraft((draft) => ({ ...draft, image: uploaded.url.replace("/api/materials/", "/api/course-images/") }))
+    setNotice("Course thumbnail uploaded. Save the course to keep the change.")
+  }
+
+  async function createStudent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await runAction(async () => {
+      if (studentDraft.profilePicture) {
+        const form = new FormData()
+        form.set("name", studentDraft.name)
+        form.set("email", studentDraft.email)
+        form.set("password", studentDraft.password)
+        form.set("profileImage", studentDraft.profilePicture)
+        await api("/api/admin/students", { method: "POST", body: form })
+      } else {
+        await api("/api/admin/students", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: studentDraft.name, email: studentDraft.email, password: studentDraft.password }) })
+      }
+      setStudentDraft({ name: "", email: "", password: "", profilePicture: null })
+    }, "Student account created.")
+  }
+
+  async function uploadStudentPicture(studentId: string, file?: File) {
+    if (!file) return
+    const form = new FormData()
+    form.set("profileImage", file)
+    await runAction(async () => {
+      const result = await api<{ profileImage: string }>(`/api/admin/students/${studentId}`, { method: "PATCH", body: form })
+      setData((current) => ({ ...current, students: current.students.map((student) => student.id === studentId ? { ...student, profileImage: result.profileImage } : student) }))
+    }, "Student profile picture updated.")
+  }
+
+  async function createAssignment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const dueDate = fromDhakaDateTimeInput(assignmentDraft.dueDate)
+    if (!dueDate) {
+      showError(new Error("Enter a valid deadline in Dhaka time."))
+      return
+    }
+    await runAction(async () => {
+      await api("/api/assignments", {
+        method: editingAssignmentId ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(editingAssignmentId ? { id: editingAssignmentId } : {}), ...assignmentDraft, dueDate, maxMarks: Number(assignmentDraft.maxMarks), maxFileSizeMb: Number(assignmentDraft.maxFileSizeMb) }),
+      })
+      setEditingAssignmentId(null)
+      setAssignmentDraft((draft) => ({ ...draft, title: "", description: "", dueDate: "" }))
+    }, editingAssignmentId ? "Assignment updated." : "Assignment created.")
+  }
+
+  async function createEnrollment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await runAction(() => api("/api/admin/enrollments", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enrollmentDraft),
+    }), "Student enrolled.")
+  }
+
+  async function gradeSubmission(event: FormEvent<HTMLFormElement>, submission: Submission) {
+    event.preventDefault()
+    const grade = grades[submission.id]
+    await runAction(() => api("/api/assignments/submissions", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submissionId: submission.id, marks: Number(grade?.marks), feedback: grade?.feedback ?? "" }),
+    }), "Evaluation saved.")
+  }
+
+  const tabs = [
+    { id: "courses" as const, label: "Courses", icon: BookOpen },
+    { id: "assignments" as const, label: "Assignments", icon: ClipboardList },
+    { id: "questions" as const, label: "Lesson Q&A", icon: MessageCircle },
+    { id: "students" as const, label: "Students & enrollments", icon: Users },
+    { id: "payments" as const, label: "Payments", icon: CreditCard },
+    { id: "security" as const, label: "Login security", icon: ShieldAlert },
+    { id: "landing" as const, label: "Landing page", icon: LayoutDashboard },
+    { id: "profile" as const, label: "Admin profile", icon: UserRound },
+  ]
+
+  return (
+    <div ref={dashboardRef} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+        <div>
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-cyan-800"><ShieldCheck className="h-4 w-4" /> Secure administrator workspace</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">Welcome, {adminName}</h1>
+          <p className="mt-1 text-slate-600">Manage course content, learners, enrollments, submissions, and grades. Press Ctrl+S to save the form you are editing.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><BookOpen className="mr-2 inline h-4 w-4 text-cyan-700" />{data.courses.length} courses</span>
+          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><Users className="mr-2 inline h-4 w-4 text-indigo-700" />{data.students.length} students</span>
+          {tab === "courses" ? <Button onClick={startCourseCreation} className="rounded-full bg-slate-950 text-white hover:bg-cyan-800"><Plus className="mr-2 h-4 w-4" />Create new course</Button> : null}
+        </div>
+      </header>
+
+      {error ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {notice ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
+      <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm" aria-label="Admin sections">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"}`}>
+            <Icon className="h-4 w-4" />{label}
+          </button>
+        ))}
+      </nav>
+
+      {loading ? <div className="flex items-center justify-center py-20 text-slate-500"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Loading secure admin data...</div> : (
+        <>
+          {tab === "courses" ? (
+            <div className="space-y-6">
+              {courseEditorOpen ? <div ref={courseEditorRef} className="scroll-mt-24">
+              <Card className="mx-auto max-w-4xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div><h2 className="text-xl font-bold">{editingId ? "Edit course" : "Create a new course"}</h2><p className="mt-1 text-sm text-slate-500">Add the course details below, then save or publish it.</p></div>
+                  <div className="flex gap-2">{editingId ? <Button asChild type="button" variant="outline"><Link href={`/admin/preview/courses/${encodeURIComponent(editingId)}`}>Preview course routine</Link></Button> : null}<Button type="button" variant="outline" onClick={() => { setCourseEditorOpen(false); setEditingId(null); setError(""); setNotice("") }}>Close</Button></div>
+                </div>
+                <form className="mt-4 space-y-3" onSubmit={saveCourse}>
+                  <nav aria-label="Course editor sections" className="sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+                    <a href="#course-overview" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Course overview</a>
+                    <a href="#course-curriculum" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Curriculum &amp; PDF notes</a>
+                  </nav>
+                  <section id="course-overview" className="scroll-mt-36 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
+                    <div className="mb-1">
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">01 · Course setup</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-950">Course overview</h3>
+                      <p className="mt-1 text-sm text-slate-600">Set the public details, pricing, schedule, and visibility before adding lessons.</p>
+                    </div>
+                  <label className="block text-sm font-medium">Course title<input required maxLength={120} className={inputClass} value={courseDraft.title} onChange={(e) => setCourseDraft({ ...courseDraft, title: e.target.value })} /></label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Student group / class
+                      <input required list="student-level-options" maxLength={80} className={inputClass} value={courseDraft.studentLevel} onChange={(e) => setCourseDraft({ ...courseDraft, studentLevel: e.target.value })} placeholder="SSC, HSC, Honours, Masters..." />
+                      <datalist id="student-level-options">{[...new Set(data.courses.map((course) => course.studentLevel).filter(Boolean))].map((studentLevel) => <option key={studentLevel} value={studentLevel} />)}</datalist>
+                      <span className="mt-1 block text-xs font-normal text-slate-500">Choose an existing group or type a new one. New groups appear in the student filter automatically.</span>
+                    </label>
+                    <label className="block text-sm font-medium">Category<input required className={inputClass} value={courseDraft.category} onChange={(e) => setCourseDraft({ ...courseDraft, category: e.target.value })} /></label>
+                  </div>
+                  <label className="block text-sm font-medium">Course WhatsApp group invite link (optional)<input type="url" maxLength={500} className={inputClass} value={courseDraft.whatsappGroupUrl} onChange={(e) => setCourseDraft({ ...courseDraft, whatsappGroupUrl: e.target.value })} placeholder="https://chat.whatsapp.com/your-group-invite" /><span className="mt-1 block text-xs font-normal text-slate-500">Students enrolled in this course can join its WhatsApp group from their course player. Use an invite link from chat.whatsapp.com.</span></label>
+                  {editingId ? <p className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">Student payment reference code: <strong className="font-mono">{getCoursePaymentCode(editingId)}</strong>. Ask students to enter this code in the Send Money Reference field.</p> : null}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Course difficulty<select className={inputClass} value={courseDraft.level} onChange={(e) => setCourseDraft({ ...courseDraft, level: e.target.value as CourseDraft["level"] })}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+                    <label className="block text-sm font-medium">Course format<select className={inputClass} value={courseDraft.type} onChange={(e) => setCourseDraft({ ...courseDraft, type: e.target.value as CourseDraft["type"] })}><option>Live</option><option>Hybrid</option><option>Recorded</option></select></label>
+                    <label className="block text-sm font-medium">Language<input required className={inputClass} value={courseDraft.language} onChange={(e) => setCourseDraft({ ...courseDraft, language: e.target.value })} /></label>
+                  </div>
+                  <label className="block text-sm font-medium">Short description<input required className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft({ ...courseDraft, shortDescription: e.target.value })} /></label>
+                  <label className="block text-sm font-medium">Full description<textarea required rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft({ ...courseDraft, description: e.target.value })} /></label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Instructor<input required className={inputClass} value={courseDraft.instructor} onChange={(e) => setCourseDraft({ ...courseDraft, instructor: e.target.value })} /></label>
+                    <label className="block text-sm font-medium">Duration (auto-calculated)<input readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-100 dark:bg-slate-800`} value={courseDraft.duration} placeholder="Set the batch start and course end dates" /><span className="mt-1 block text-xs font-normal text-slate-500">Calculated in weeks from the start and end dates. This field cannot be edited.</span></label>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Batch / cohort<input required className={inputClass} value={courseDraft.batch} onChange={(e) => setCourseDraft({ ...courseDraft, batch: e.target.value })} placeholder="e.g. November 2026 batch" /></label>
+                    <label className="block text-sm font-medium">Live class time &amp; details<input required className={inputClass} value={courseDraft.schedule} onChange={(e) => setCourseDraft({ ...courseDraft, schedule: e.target.value })} placeholder="e.g. 10:00–11:30 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
+                    <label className="block text-sm font-medium">Support class time &amp; details<input className={inputClass} value={courseDraft.supportClassSchedule} onChange={(e) => setCourseDraft({ ...courseDraft, supportClassSchedule: e.target.value })} placeholder="e.g. 10:00–11:00 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
+                    <WeekdayPicker label="Live class days" selectedDays={courseDraft.liveClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, liveClassDays: days }))} />
+                    <WeekdayPicker label="Support class days" selectedDays={courseDraft.supportClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, supportClassDays: days }))} />
+                    <label className="block text-sm font-medium">Total seat capacity<input type="number" min="0" max="10000" step="1" className={inputClass} value={courseDraft.seatCapacity ?? ""} onChange={(e) => setCourseDraft({ ...courseDraft, seatCapacity: e.target.value === "" ? null : Number(e.target.value) })} placeholder="e.g. 30" /><span className="mt-1 block text-xs font-normal text-slate-500">Remaining seats update automatically after each approved enrollment.</span></label>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Batch starts (Dhaka time)<input required type="datetime-local" className={inputClass} value={courseDraft.kickoffAt} onChange={(e) => updateCourseStart(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{copyAssignmentsFromId ? "Changing this date shifts scheduled lessons, quizzes, live classes, assignments, and the course end by the same number of calendar days." : "Duration is recalculated against the selected end date; dated lessons, quizzes, and live classes shift by the same calendar-day gap."}</span></label>
+                    <label className="block text-sm font-medium">Course ends (Dhaka date)<input required type="date" min={courseDraft.kickoffAt ? getDhakaDayKey(courseDraft.kickoffAt) : undefined} className={inputClass} value={courseDraft.courseEndAt} onChange={(e) => updateCourseEnd(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">Duration is calculated from this end date. Adding a week beyond it extends the course end date automatically.</span></label>
+                    <label className="block text-sm font-medium">Schedule publication<input type="datetime-local" className={inputClass} value={courseDraft.publishAt} onChange={(e) => setCourseDraft({ ...courseDraft, publishAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">Leave empty to publish immediately when enabled.</span></label>
+                    <label className="block text-sm font-medium">Open reviews at (optional)<input type="datetime-local" className={inputClass} value={courseDraft.reviewOpenAt} onChange={(e) => setCourseDraft({ ...courseDraft, reviewOpenAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">Students can review after course completion or after this time, whichever comes first.</span></label>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Price<input type="number" min="0" required className={inputClass} value={courseDraft.price} onChange={(e) => setCourseDraft({ ...courseDraft, price: Number(e.target.value) })} /></label>
+                    <label className="block text-sm font-medium">Discount (%)<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
+                  </div>
+                  <label className="block text-sm font-medium">What students will learn (one outcome per line)<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
+                  <label className="block text-sm font-medium">Course thumbnail URL<input type="text" required className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} /></label>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-violet-300 bg-violet-50 px-3 py-3 text-sm font-semibold text-violet-900"><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
+                  {courseDraft.image ? <img src={courseDraft.image} alt="Course thumbnail preview" className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
+                  <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>
+                  </section>
+                  <section id="course-curriculum" className="scroll-mt-36 space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50/30 p-4 sm:p-5">
+                    <div className="mb-1">
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">02 · Learning content</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-950">Curriculum &amp; PDF notes</h3>
+                      <p className="mt-1 text-sm text-slate-600">Add a chapter or week, then upload notes directly to the lesson students should use them with.</p>
+                    </div>
+                    <CourseScheduleEditor
+                      value={courseDraft.content}
+                      kickoffAt={courseDraft.kickoffAt}
+                      onChange={updateCourseContent}
+                      onUpload={async (file) => {
+                        const uploaded = await uploadMaterial(file, file.type.startsWith("image/"))
+                        if (!uploaded) throw new Error("Choose a file to upload.")
+                        setNotice(`${uploaded.name} uploaded. Save the course to keep the change.`)
+                        return uploaded
+                      }}
+                    />
+                  </section>
+                  <Button disabled={busy} type="submit" className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200 sm:w-auto">{busy ? "Saving..." : editingId ? "Save course changes" : "Create course"}</Button>
+                </form>
+              </Card>
+              </div> : null}
+              <Card className="p-5 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("landing")}>Arrange homepage courses</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
+                <div className="space-y-3">
+                  {data.courses.length ? data.courses.map((course) => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
+                    <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `Scheduled · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? "Draft — not visible to students" : "Published"}</p></div>
+                    <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => editCourse(course)}>Edit</Button><Button variant="outline" size="sm" onClick={() => duplicateCourse(course)}><Copy className="mr-1 h-4 w-4" />Duplicate</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/courses?id=${encodeURIComponent(course.id)}`, { method: "DELETE" }), "Course deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>
+                  </div>) : <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><p className="mt-3 font-semibold">No courses yet</p><p className="mt-1 text-sm text-slate-500">Create your first course to show it in the catalog.</p><Button className="mt-4 bg-slate-900 text-white" onClick={startCourseCreation}><Plus className="mr-2 h-4 w-4" />Create first course</Button></div>}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          {tab === "assignments" ? (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,0.7fr)_minmax(0,1.3fr)]">
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">{editingAssignmentId ? "Edit assignment" : "Create assignment"}</h2><form className="mt-4 space-y-3" onSubmit={createAssignment}>
+                <label className="block text-sm font-medium">Title<input required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
+                <label className="block text-sm font-medium">Instructions<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
+                <label className="block text-sm font-medium">Course<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label><label className="block text-sm font-medium">Maximum PDF size (MB)<input type="number" min="1" max="50" step="1" required className={inputClass} value={assignmentDraft.maxFileSizeMb} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxFileSizeMb: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Students can submit one PDF up to this size (1–50 MB).</span></label></div>
+                <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? "Save changes" : "Create assignment"}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>Cancel</Button> : null}</div>
+              </form>
+              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => <div id={`admin-assignment-${item.id}`} key={item.id} className="scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF up to {item.maxFileSizeMb} MB</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setEditingAssignmentId(item.id); setAssignmentDraft({ title: item.title, description: item.description, courseId: item.courseId, dueDate: toDhakaDateTimeInput(item.dueDate), maxMarks: item.maxMarks, latePenaltyPercent: item.latePenaltyPercent ?? 10, maxFileSizeMb: item.maxFileSizeMb ?? 10 }) }}>Edit</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>)}</div></div>
+              </Card>
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Student submissions</h2><p className="mt-1 text-sm text-slate-500">Review work, assign marks, and provide feedback.</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
+                const grade = grades[submission.id] ?? { marks: "", feedback: "" }
+                return <form key={submission.id} onSubmit={(event) => gradeSubmission(event, submission)} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{submission.assignmentTitle}</p><p className="text-sm text-slate-500">{submission.studentName} · {new Date(submission.submittedAt).toLocaleString()}{submission.isLate ? ` · Late (${submission.latePenaltyPercent ?? 0}% penalty)` : " · On time"}</p></div>{submission.marks !== null ? <span className="h-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Final · {submission.marks}</span> : <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Needs review</span>}</div>
+                  {submission.fileUrl ? <div className="my-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span className="font-semibold text-slate-800">{submission.fileName} · {((submission.fileSize ?? 0) / 1024 / 1024).toFixed(2)} MB</span><a href={submission.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-cyan-800 underline">Open PDF</a></div>
+                    <iframe title={`Assignment PDF from ${submission.studentName}`} src={submission.fileUrl} className="h-[560px] w-full border-t border-slate-200 bg-white" />
+                  </div> : <p className="my-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{submission.answer || "No PDF file is available for this legacy submission."}</p>}
+                  <div className="grid gap-3 sm:grid-cols-[120px_1fr]"><label className="text-sm font-medium">Raw marks<input required type="number" min="0" max={data.assignments.find((item) => item.id === submission.assignmentId)?.maxMarks ?? 100} step="0.01" className={inputClass} value={grade.marks} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, marks: e.target.value } })} /><span className="mt-1 block text-xs font-normal text-slate-500">Before any late deduction.</span></label><label className="text-sm font-medium">Feedback<textarea rows={2} className={inputClass} value={grade.feedback} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, feedback: e.target.value } })} /></label></div>
+                  <Button size="sm" disabled={busy} className="mt-3 bg-slate-900 text-white">Save evaluation</Button>
+                </form>
+              }) : <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">No student submissions yet.</p>}</div></Card>
+            </div>
+          ) : null}
+
+          {tab === "students" ? (
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Manage students</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStudent}>
+                <label className="text-sm font-medium">Full name<input required className={inputClass} value={studentDraft.name} onChange={(e) => setStudentDraft({ ...studentDraft, name: e.target.value })} /></label>
+                <label className="text-sm font-medium">Email<input type="email" required className={inputClass} value={studentDraft.email} onChange={(e) => setStudentDraft({ ...studentDraft, email: e.target.value })} /></label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-3 text-sm font-semibold text-cyan-900 sm:col-span-2"><Upload aria-hidden="true" className="h-4 w-4" />{studentDraft.profilePicture?.name ?? "Optional profile picture (JPG, PNG, WebP)"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setStudentDraft({ ...studentDraft, profilePicture: event.target.files?.[0] ?? null })} /></label>
+                <label className="text-sm font-medium sm:col-span-2">Temporary password (12+ characters)<input type="password" minLength={12} required className={inputClass} value={studentDraft.password} onChange={(e) => setStudentDraft({ ...studentDraft, password: e.target.value })} /></label>
+                <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white sm:col-span-2"><Plus className="mr-2 h-4 w-4" />Create student account</Button>
+              </form>
+              <div className="mt-5 space-y-2">
+                {data.students.map((student) => (
+                  <div key={student.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        {student.profileImage ? <img src={student.profileImage} alt="" className="h-8 w-8 rounded-full object-cover" /> : null}
+                        <p className="truncate text-sm font-semibold">{student.name}</p>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${student.accountStatus === "APPROVED" ? "bg-emerald-50 text-emerald-700" : student.accountStatus === "PENDING" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}`}>
+                          {student.accountStatus === "APPROVED" ? "Approved" : student.accountStatus === "PENDING" ? "Pending approval" : "Rejected"}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-slate-500">{student.email}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <label aria-label={`Upload profile picture for ${student.name}`} className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><Upload aria-hidden="true" className="h-4 w-4" /><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { void uploadStudentPicture(student.id, event.target.files?.[0]); event.currentTarget.value = "" }} /></label>
+                      {student.accountStatus !== "APPROVED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "APPROVED" }) }), "Student approved. The account can now log in.")}><CheckCircle className="mr-1 h-4 w-4 text-emerald-600" />Approve</Button> : null}
+                      {student.accountStatus !== "REJECTED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "REJECTED" }) }), "Student account rejected.")}><XCircle className="h-4 w-4 text-rose-600" /></Button> : null}
+                      <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "DELETE" }), "Student and related learning records deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              </Card>
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Course enrollments</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createEnrollment}>
+                <label className="text-sm font-medium">Student<select required className={inputClass} value={enrollmentDraft.userId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, userId: e.target.value })}><option value="">Choose student</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.email}</option>)}</select></label>
+                <label className="text-sm font-medium">Course<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />Enroll student</Button>
+              </form><div className="mt-5 space-y-2">{data.enrollments.map((item) => <div key={`${item.userId}-${item.courseId}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-3"><div><p className="text-sm font-semibold">{item.studentName}</p><p className="text-xs text-slate-500">{item.courseTitle}</p></div><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api("/api/admin/enrollments", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: item.userId, courseId: item.courseId }) }), "Enrollment removed.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>)}</div></Card>
+            </div>
+          ) : null}
+
+          {tab === "payments" ? <PaymentAdminPanel onApproved={() => { void load().catch(showError) }} /> : null}
+          {tab === "questions" ? <AdminLessonQuestions /> : null}
+          {tab === "security" ? <SessionPolicyPanel /> : null}
+
+          {tab === "landing" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
+          {tab === "profile" ? <ProfileEditor /> : null}
+        </>
+      )}
+    </div>
+  )
+}

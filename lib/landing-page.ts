@@ -1,0 +1,182 @@
+import { z } from "zod"
+
+export function readableTextColor(hex: string) {
+  const red = Number.parseInt(hex.slice(1, 3), 16) / 255
+  const green = Number.parseInt(hex.slice(3, 5), 16) / 255
+  const blue = Number.parseInt(hex.slice(5, 7), 16) / 255
+  const linear = (value: number) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  const luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+  return luminance > 0.179 ? "#0f172a" : "#ffffff"
+}
+
+export const landingSectionIds = ["hero", "highlights", "categories", "courses", "benefits", "closing"] as const
+export type LandingSectionId = (typeof landingSectionIds)[number]
+
+const copySchema = z.string().trim().min(1).max(300)
+const studentLevelSelectorDefaults = {
+  title: "আপনি কোন পর্যায়ে পড়ছেন?",
+  description: "আপনার শ্রেণি বা স্তর বাছুন—তার সঙ্গে মেলে এমন কোর্সগুলো আগে দেখুন।",
+  fieldLabel: "আপনার শ্রেণি বা স্তর বেছে নিন",
+  placeholder: "শ্রেণি / স্তর বেছে নিন",
+  buttonLabel: "আমার কোর্সগুলো দেখুন",
+  note: "শিক্ষক বা অ্যাডমিন নতুন student group যোগ করলে সেটিও এখানে দেখা যাবে।",
+}
+const youtubeUrlSchema = z.string().trim().url().default("https://www.youtube.com/@economicsstudies2046")
+  .refine((value) => {
+    const url = new URL(value)
+    return url.protocol === "https:" &&
+      (url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com") || url.hostname === "youtu.be")
+  }, "Enter an HTTPS YouTube channel or video link.")
+const whatsappUrlSchema = z.string().trim().max(500).default("")
+  .refine((value) => {
+    if (!value) return true
+    try {
+      const url = new URL(value)
+      return url.protocol === "https:" &&
+        ["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname)
+    } catch {
+      return false
+    }
+  }, "Enter an HTTPS WhatsApp chat link, such as https://wa.me/8801XXXXXXXXX.")
+const itemSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(300),
+})
+
+export const landingPageSchema = z.object({
+  logoUrl: z.string().trim().max(500).default("")
+    .refine((value) => !value || /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value), "Upload a valid site logo image."),
+  colors: z.object({
+    primary: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
+    accent: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
+    background: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
+    surface: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
+    hero: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
+  }).default({ primary: "#2563eb", accent: "#7c3aed", background: "#f4f7ff", surface: "#ffffff", hero: "#111a33" }),
+  hero: z.object({
+    eyebrow: z.string().trim().min(1).max(100),
+    headline: z.string().trim().min(1).max(120),
+    accent: z.string().trim().min(1).max(80),
+    headlineEnd: z.string().trim().min(1).max(100),
+    description: copySchema,
+    primaryLabel: z.string().trim().min(1).max(50),
+    secondaryLabel: z.string().trim().min(1).max(50),
+    youtubeLabel: z.string().trim().min(1).max(50).default("YouTube-এ ভিডিও ক্লাস"),
+    youtubeUrl: youtubeUrlSchema,
+    studentLevelSelector: z.object({
+      title: z.string().trim().min(1).max(120).default(studentLevelSelectorDefaults.title),
+      description: copySchema.default(studentLevelSelectorDefaults.description),
+      fieldLabel: z.string().trim().min(1).max(120).default(studentLevelSelectorDefaults.fieldLabel),
+      placeholder: z.string().trim().min(1).max(80).default(studentLevelSelectorDefaults.placeholder),
+      buttonLabel: z.string().trim().min(1).max(50).default(studentLevelSelectorDefaults.buttonLabel),
+      note: copySchema.default(studentLevelSelectorDefaults.note),
+    }).default(studentLevelSelectorDefaults),
+  }),
+  highlights: z.array(itemSchema).length(3),
+  categories: z.object({
+    eyebrow: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(1).max(120),
+  }),
+  courses: z.object({
+    eyebrow: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(1).max(120),
+    description: copySchema,
+  }),
+  benefits: z.object({
+    eyebrow: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(1).max(120),
+    accent: z.string().trim().min(1).max(120),
+    description: copySchema,
+    items: z.array(itemSchema).length(3),
+  }),
+  closing: z.object({
+    eyebrow: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(1).max(160),
+    description: copySchema,
+    buttonLabel: z.string().trim().min(1).max(50),
+  }),
+  featuredCourseIds: z.array(z.string().trim().min(1).max(100)).max(100).default([])
+    .refine((ids) => new Set(ids).size === ids.length, "A homepage course can only be selected once."),
+  support: z.object({
+    whatsappUrl: whatsappUrlSchema,
+  }).default({ whatsappUrl: "" }),
+  sectionOrder: z.array(z.enum(landingSectionIds)).length(landingSectionIds.length)
+    .refine((order) => new Set(order).size === landingSectionIds.length, "Every landing page section must appear once."),
+  sectionVisibility: z.object({
+    hero: z.boolean(),
+    highlights: z.boolean(),
+    categories: z.boolean(),
+    courses: z.boolean(),
+    benefits: z.boolean(),
+    closing: z.boolean(),
+  }),
+})
+
+export type LandingPageSettings = z.infer<typeof landingPageSchema>
+
+export const defaultLandingPageSettings: LandingPageSettings = {
+  logoUrl: "",
+  colors: {
+    primary: "#2563eb",
+    accent: "#7c3aed",
+    background: "#f4f7ff",
+    surface: "#ffffff",
+    hero: "#111a33",
+  },
+  hero: {
+    eyebrow: "SSC · HSC · Honours · Masters",
+    headline: "অর্থনীতি শিখুন।",
+    accent: "বুঝে, অনুশীলন করে",
+    headlineEnd: "আত্মবিশ্বাসের সঙ্গে।",
+    description: "আপনি SSC, HSC, Honours বা Masters—যে স্তরেই থাকুন, নিজের স্তর বেছে নিন; দেখবেন আপনার জন্য প্রাসঙ্গিক অর্থনীতির কোর্স।",
+    primaryLabel: "সব কোর্স দেখুন",
+    secondaryLabel: "যাত্রা শুরু করুন",
+    youtubeLabel: "YouTube-এ ভিডিও ক্লাস",
+    youtubeUrl: "https://www.youtube.com/@economicsstudies2046",
+    studentLevelSelector: studentLevelSelectorDefaults,
+  },
+  highlights: [
+    { title: "অধ্যায়ভিত্তিক আলোচনা", description: "বিষয় বুঝুন ধাপে ধাপে" },
+    { title: "সৃজনশীল প্রশ্ন অনুশীলন", description: "ধারণা কাজে লাগিয়ে উত্তর গড়ুন" },
+    { title: "MCQ প্রস্তুতি", description: "গুরুত্বপূর্ণ ধারণা ঝালিয়ে নিন" },
+  ],
+  categories: {
+    eyebrow: "পড়াশোনার স্তর অনুযায়ী",
+    title: "আপনার স্তরের কোর্সগুলো খুঁজুন",
+  },
+  courses: {
+    eyebrow: "জনপ্রিয় ও বাছাইকৃত কোর্স",
+    title: "শিক্ষার্থীদের পছন্দের কোর্স",
+    description: "ডিফল্টে বেশি শিক্ষার্থী থাকা কোর্সগুলো দেখানো হয়। অ্যাডমিন চাইলে যেকোনো স্তরের কোর্স বেছে নিয়ে নিজের মতো সাজাতে পারেন।",
+  },
+  benefits: {
+    eyebrow: "বোঝা থেকে প্রয়োগ",
+    title: "শুধু মুখস্থ নয়।",
+    accent: "ধারণা বুঝে শিখুন।",
+    description: "স্কুল, কলেজ ও বিশ্ববিদ্যালয় পর্যায়ের শিক্ষার্থীদের জন্য স্তরভিত্তিক পাঠ ও প্রশ্ন অনুশীলন সাজানো থাকবে।",
+    items: [
+      { title: "অধ্যায় ধরে এগোন", description: "বড় বিষয়কে ছোট ছোট শেখার ধাপে ভাগ করে নিন।" },
+      { title: "প্রশ্নে প্রয়োগ করুন", description: "সৃজনশীল ও বহুনির্বাচনী প্রশ্নে শেখা ধারণা অনুশীলন করুন।" },
+      { title: "নিজের অগ্রগতি দেখুন", description: "কোর্স, lesson ও assignment-এর অগ্রগতি এক জায়গায় রাখুন।" },
+    ],
+  },
+  closing: {
+    eyebrow: "আজ থেকেই শুরু",
+    title: "নিজের স্তর বেছে নিয়ে শেখা শুরু করুন।",
+    description: "আপনার শ্রেণি বা শিক্ষাস্তর অনুযায়ী অর্থনীতির কোর্স দেখুন; নতুন বিষয় ও স্তর অ্যাডমিন পরে যোগ করতে পারবেন।",
+    buttonLabel: "কোর্স দেখুন",
+  },
+  featuredCourseIds: [],
+  support: {
+    whatsappUrl: "",
+  },
+  sectionOrder: ["hero", "highlights", "categories", "courses", "benefits", "closing"],
+  sectionVisibility: {
+    hero: true,
+    highlights: true,
+    categories: true,
+    courses: true,
+    benefits: true,
+    closing: true,
+  },
+}
