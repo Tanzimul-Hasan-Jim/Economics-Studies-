@@ -2,6 +2,9 @@
   "name": "my-v0-project",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "build": "next build",
     "dev": "next dev --port 3000",
@@ -12,6 +15,7 @@
     "db:migrate:dev": "prisma migrate dev --config prisma7.config.ts",
     "db:deploy": "prisma migrate deploy --config prisma7.config.ts",
     "db:status": "prisma migrate status --config prisma7.config.ts",
+    "db:check": "node scripts/check-database.mjs",
     "db:import-json": "node --experimental-strip-types scripts/import-json-to-postgres.ts",
     "db:studio": "prisma studio --config prisma7.config.ts",
     "lint": "eslint .",
@@ -20,6 +24,9 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
+    "@neon/config": "^1.14.14",
+    "@neon/env": "^2.1.17",
+    "@prisma/adapter-neon": "^7.10.1",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@radix-ui/react-accordion": "1.2.2",

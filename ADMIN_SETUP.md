@@ -3,7 +3,7 @@
 ## Provision the first administrator
 
 1. Copy `.env.example` to `.env.local` if a local `.env.local` does not already exist.
-2. Set `DATABASE_URL` to the connection string for the project's PostgreSQL database. The example contains placeholders; replace them with your database username and password. Run `npm run db:status` to check migrations and `npm run db:deploy` to apply pending migrations.
+2. For Neon, set `DATABASE_URL` to the pooled connection string (`-pooler` hostname) and `DATABASE_URL_UNPOOLED` to the direct connection string from Neon → **Connect**. The app uses the pooled URL; Prisma migration commands use the direct URL. Both require SSL. For another PostgreSQL provider, `DATABASE_URL_UNPOOLED` may be omitted. Run `npm run db:status` to check migrations and review pending changes before running `npm run db:deploy`.
 3. Set `ADMIN_EMAIL` to the administrator's email and `ADMIN_PASSWORD` to a unique secret of at least 14 characters. Keep `.env.local` private and do not commit it.
 4. In the project folder, run `npm run dev` and wait for Next.js to report `http://localhost:3000`. Open that exact URL; the development command uses port 3000 explicitly and exits with an error if another app already occupies it, instead of silently serving a different port.
 5. Open `/login?role=ADMIN`, choose **Admin**, and sign in with the values from `.env.local`. The first admin account is created with a bcrypt password hash; public registration only creates student accounts.
@@ -41,6 +41,15 @@ Changing `.env.local` requires restarting the development server. The bootstrap 
 
 ## Storage and deployment
 
-Users, sessions, courses, enrollments, payments, assignments, and reviews are stored in PostgreSQL through Prisma. Uploaded materials and other stored assets live under the local `data/` directory, which requires a persistent writable disk. Back up both PostgreSQL and `data/`. Ephemeral/serverless deployments need managed persistent database and object storage before production use. Uploaded files are limited to 50 MB and accepted document, image, and video formats.
+Users, sessions, courses, enrollments, payments, assignments, and reviews are stored in PostgreSQL through Prisma. For Vercel, configure these variables under **Project → Settings → Environment Variables**:
+
+- Required: `DATABASE_URL` (Neon pooled URL), `DATABASE_URL_UNPOOLED` (Neon direct URL), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SITE_URL` (the deployment's HTTPS URL).
+- Optional, depending on enabled features: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `CRON_SECRET`, `ANDROID_SMS_WEBHOOK_SECRET`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_SANDBOX`, `GEMINI_API_KEY`, and `GEMINI_MODEL`.
+
+Keep all secrets server-side; do not add `NEXT_PUBLIC_` prefixes. Use the pooled URL for web requests and the direct URL for migrations. Run `npm run db:status` against the intended Neon branch first; only after reviewing the pending migrations, run `npm run db:deploy`. Set the Vercel build command to `npm run build`.
+
+**Vercel deployment is not production-ready until uploaded-file storage is moved off the local filesystem.** Course materials, assignment submissions, site images, and payment QR images currently use `data/`, which is ephemeral on Vercel Functions. Configure durable object storage and migrate the upload/read routes before relying on uploaded content. The in-process notification scheduler also requires a persistent Node.js process; Vercel Hobby cron jobs cannot run every minute, so configure an external scheduler or change the scheduling design.
+
+Back up PostgreSQL and persistent object storage. Uploaded files are limited to 50 MB and accepted document, image, and video formats.
 
 The production build now runs TypeScript validation instead of suppressing type errors.
