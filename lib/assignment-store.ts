@@ -44,9 +44,11 @@ export async function getAssignments() {
   return { assignments: assignments.map(toAssignment), submissions: submissions.map(toSubmission) }
 }
 
-export async function getCourseAssignments(courseId: string) {
+export async function getCourseAssignments(
+  courseId: string,
+): Promise<Array<{ id: string; title: string; dueDate: string }>> {
   const rows = await prisma.assignment.findMany({ where: { courseId }, select: { id: true, title: true, dueDate: true }, orderBy: { dueDate: "asc" } })
-  return rows.map((row) => ({ ...row, dueDate: row.dueDate.toISOString() }))
+  return rows.map((row: { id: string; title: string; dueDate: Date }) => ({ ...row, dueDate: row.dueDate.toISOString() }))
 }
 
 export async function saveAssignment(input: Omit<Assignment, "id" | "createdAt">) {

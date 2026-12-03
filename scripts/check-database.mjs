@@ -27,6 +27,7 @@ const requiredTables = [
   "landing_page_configuration",
   "site_settings",
   "stored_assets",
+  "live_announcements",
 ]
 
 async function main() {
