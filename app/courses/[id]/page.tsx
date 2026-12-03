@@ -185,7 +185,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       <section className="mt-10 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <Card className="border-slate-200 bg-white shadow-sm">
           <div className="p-6">
-            <h2 className="text-2xl font-black text-slate-900">What you'll learn</h2>
+            <h2 className="text-2xl font-black text-slate-900">What you&apos;ll learn</h2>
             <div className="mt-5 space-y-3">
               {course.learningOutcomes.map((item) => (
                 <div key={item} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">

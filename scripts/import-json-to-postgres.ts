@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { readFile, readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { PrismaClient } from "@prisma/client"
+import { PrismaClient, type Prisma } from "@prisma/client"
 import nextEnv from "@next/env"
 
 nextEnv.loadEnvConfig(process.cwd())
@@ -22,13 +22,25 @@ function date(value?: string | null) {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
+type ImportUser = { id: string; name: string; email: string; passwordHash: string; role?: string; accountStatus?: "PENDING" | "APPROVED" | "REJECTED"; profileImage?: string | null; createdAt?: string }
+type ImportSession = { id: string; userId: string; token?: string; createdAt?: string; expiresAt?: string }
+type ImportCourse = { id: string; title: string; category?: string; published?: boolean; publishAt?: string; featuredOrder?: number; createdAt?: string; [key: string]: unknown }
+type ImportEnrollment = { userId: string; courseId: string; completedLessonIds?: string[]; createdAt?: string; completedAt?: string }
+type ImportAssignment = { id: string; courseId: string; title: string; description?: string; dueDate?: string; maxMarks?: number; latePenaltyPercent?: number; maxFileSizeMb?: number; createdAt?: string; updatedAt?: string }
+type ImportSubmission = { id: string; assignmentId: string; studentId: string; answer?: string | null; fileKey?: string | null; fileName?: string | null; fileSize?: number | null; submittedAt?: string; marks?: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number | null; feedback?: string; evaluatedAt?: string | null }
+type ImportQuizAttempt = { userId: string; courseId: string; weekIndex: number; startedAt?: string; submittedAt?: string; answers?: number[]; score?: number | null; rawScore?: number | null; isLate?: boolean; latePenaltyPercent?: number | null; totalQuestions?: number; quizSnapshot?: Prisma.InputJsonValue }
+type ImportPaymentSetting = { number?: string; qrKey?: string; qrMimeType?: string }
+type ImportPaymentRequest = { id: string; studentId: string; courseId: string; provider: string; transactionId: string; reference: string; amount: number | string; submittedAt?: string; status?: string; reviewedAt?: string; reviewedBy?: string | null }
+type ImportPaymentData = { settings?: Record<string, ImportPaymentSetting>; requests?: ImportPaymentRequest[] }
+type ImportDeliveries = { sent?: string[]; read?: Record<string, string[]>; activatedAt?: string | null }
+
 async function main() {
   const [users, sessions, courses, deletedCourses, enrollments, assignmentsData, attempts, paymentData, landing, deliveries] = await Promise.all([
-    json<any[]>("users.json", []), json<any[]>("sessions.json", []), json<any[]>("courses.json", []),
-    json<string[]>("deleted-courses.json", []), json<any[]>("enrollments.json", []),
-    json<any>("assignments.json", { assignments: [], submissions: [] }), json<any[]>("quiz-attempts.json", []),
-    json<any>("payment-data.json", { settings: {}, requests: [] }), json<any>("landing-page.json", null),
-    json<any>("notification-deliveries.json", { sent: [], read: {}, activatedAt: null }),
+    json<ImportUser[]>("users.json", []), json<ImportSession[]>("sessions.json", []), json<ImportCourse[]>("courses.json", []),
+    json<string[]>("deleted-courses.json", []), json<ImportEnrollment[]>("enrollments.json", []),
+    json<{ assignments?: ImportAssignment[]; submissions?: ImportSubmission[] }>("assignments.json", { assignments: [], submissions: [] }), json<ImportQuizAttempt[]>("quiz-attempts.json", []),
+    json<ImportPaymentData>("payment-data.json", { settings: {}, requests: [] }), json<Prisma.InputJsonValue | null>("landing-page.json", null),
+    json<ImportDeliveries>("notification-deliveries.json", { sent: [], read: {}, activatedAt: null }),
   ])
   const counts: Record<string, number> = {}
   const count = (name: string, value: number) => { counts[name] = value }
@@ -51,11 +63,11 @@ async function main() {
 
     for (const course of courses) await tx.course.upsert({ where: { id: course.id }, create: {
       id: course.id, title: course.title, category: course.category ?? "General", published: course.published !== false,
-      publishAt: date(course.publishAt), featuredOrder: Number(course.featuredOrder ?? 0), data: course,
+      publishAt: date(course.publishAt), featuredOrder: Number(course.featuredOrder ?? 0), data: course as Prisma.InputJsonValue,
       createdAt: date(course.createdAt) ?? new Date(),
     }, update: {
       title: course.title, category: course.category ?? "General", published: course.published !== false,
-      publishAt: date(course.publishAt), featuredOrder: Number(course.featuredOrder ?? 0), data: course,
+      publishAt: date(course.publishAt), featuredOrder: Number(course.featuredOrder ?? 0), data: course as Prisma.InputJsonValue,
     } })
     count("courses", courses.length)
 
@@ -89,7 +101,7 @@ async function main() {
     count("assignments", (assignmentsData.assignments ?? []).length)
 
     for (const row of assignmentsData.submissions ?? []) {
-      if (!users.some((user) => user.id === row.studentId) || !(assignmentsData.assignments ?? []).some((item: any) => item.id === row.assignmentId)) continue
+      if (!users.some((user) => user.id === row.studentId) || !(assignmentsData.assignments ?? []).some((item) => item.id === row.assignmentId)) continue
       await tx.assignmentSubmission.upsert({ where: { id: row.id }, create: {
         id: row.id, assignmentId: row.assignmentId, studentId: row.studentId, answer: row.answer ?? null,
         fileKey: row.fileKey ?? null, fileName: row.fileName ?? null, fileSize: row.fileSize ?? null,
@@ -111,7 +123,7 @@ async function main() {
     count("quizAttempts", attempts.length)
 
     for (const [provider, settings] of Object.entries(paymentData.settings ?? {})) {
-      const value = settings as any
+      const value = settings
       await tx.paymentMethodSetting.upsert({ where: { provider }, create: { provider, number: value.number ?? "", qrKey: value.qrKey || null, qrMimeType: value.qrMimeType || null, updatedAt: new Date() }, update: { number: value.number ?? "", qrKey: value.qrKey || null, qrMimeType: value.qrMimeType || null, updatedAt: new Date() } })
     }
     for (const row of paymentData.requests ?? []) {

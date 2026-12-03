@@ -34,9 +34,23 @@ type PaymentData = { settings: PaymentSettings; requests: PaymentRequest[] }
 const emptyMethod = (): PaymentMethodSettings => ({ number: "", qrKey: "", qrMimeType: "" })
 const emptySettings = (): PaymentSettings => ({ bkash: emptyMethod(), nagad: emptyMethod(), rocket: emptyMethod() })
 const fromSetting = (row?: { number: string; qrKey: string | null; qrMimeType: string | null } | null): PaymentMethodSettings => ({ number: row?.number ?? "", qrKey: row?.qrKey ?? "", qrMimeType: row?.qrMimeType ?? "" })
-const fromRequest = (row: any): PaymentRequest => {
+type PaymentRequestRow = NonNullable<Awaited<ReturnType<typeof prisma.paymentRequest.findFirst>>>
+const fromRequest = (row: PaymentRequestRow): PaymentRequest => {
   const { gatewaySessionKey: _gatewaySessionKey, ...safeRequest } = row
-  return { ...safeRequest, amount: Number(row.amount), submittedAt: row.submittedAt.toISOString(), reviewedAt: row.reviewedAt?.toISOString(), gatewayVerifiedAt: row.gatewayVerifiedAt?.toISOString(), archivedAt: row.archivedAt?.toISOString() }
+  return {
+    ...safeRequest,
+    provider: row.provider as PaymentProvider,
+    status: row.status as PaymentRequestStatus,
+    amount: Number(row.amount),
+    submittedAt: row.submittedAt.toISOString(),
+    reviewedAt: row.reviewedAt?.toISOString(),
+    reviewedBy: row.reviewedBy ?? undefined,
+    gatewayVerifiedAt: row.gatewayVerifiedAt?.toISOString(),
+    gatewayBankTransactionId: row.gatewayBankTransactionId ?? undefined,
+    gatewayPaymentChannel: row.gatewayPaymentChannel ?? undefined,
+    archivedAt: row.archivedAt?.toISOString(),
+    archivedBy: row.archivedBy ?? undefined,
+  }
 }
 
 export function getPaymentSettings() {

@@ -17,7 +17,16 @@ export type QuizAttempt = {
   quizSnapshot?: Pick<CourseQuiz, "title" | "availableOn" | "deadlineAt" | "latePenaltyPercent" | "durationMinutes" | "practice" | "questions">
 }
 
-const toQuizAttempt = (row: any): QuizAttempt => ({ ...row, startedAt: row.startedAt.toISOString(), submittedAt: row.submittedAt?.toISOString() })
+type QuizAttemptRow = NonNullable<Awaited<ReturnType<typeof prisma.quizAttempt.findFirst>>>
+const toQuizAttempt = (row: QuizAttemptRow): QuizAttempt => ({
+  ...row,
+  startedAt: row.startedAt.toISOString(),
+  submittedAt: row.submittedAt?.toISOString(),
+  score: row.score ?? undefined,
+  rawScore: row.rawScore ?? undefined,
+  latePenaltyPercent: row.latePenaltyPercent ?? undefined,
+  quizSnapshot: (row.quizSnapshot ?? undefined) as QuizAttempt["quizSnapshot"],
+})
 
 export async function getQuizAttempt(userId: string, courseId: string, weekIndex: number) {
   const row = await prisma.quizAttempt.findUnique({ where: { userId_courseId_weekIndex: { userId, courseId, weekIndex } } })

@@ -34,9 +34,21 @@ export type Submission = {
   evaluatedAt: string | null
 }
 
+type AssignmentRow = NonNullable<Awaited<ReturnType<typeof prisma.assignment.findFirst>>>
+type SubmissionRow = NonNullable<Awaited<ReturnType<typeof prisma.assignmentSubmission.findFirst>>>
 const assignmentDate = (value: Date) => value.toISOString()
-const toAssignment = (item: any): Assignment => ({ ...item, dueDate: assignmentDate(item.dueDate), createdAt: assignmentDate(item.createdAt), updatedAt: item.updatedAt ? assignmentDate(item.updatedAt) : undefined })
-const toSubmission = (item: any): Submission => ({ ...item, submittedAt: assignmentDate(item.submittedAt), evaluatedAt: item.evaluatedAt ? assignmentDate(item.evaluatedAt) : null })
+const toAssignment = (item: AssignmentRow): Assignment => ({ ...item, dueDate: assignmentDate(item.dueDate), createdAt: assignmentDate(item.createdAt), updatedAt: assignmentDate(item.updatedAt) })
+const toSubmission = (item: SubmissionRow): Submission => ({
+  ...item,
+  answer: item.answer ?? undefined,
+  fileKey: item.fileKey ?? undefined,
+  fileName: item.fileName ?? undefined,
+  fileSize: item.fileSize ?? undefined,
+  rawMarks: item.rawMarks ?? undefined,
+  latePenaltyPercent: item.latePenaltyPercent ?? undefined,
+  submittedAt: assignmentDate(item.submittedAt),
+  evaluatedAt: item.evaluatedAt ? assignmentDate(item.evaluatedAt) : null,
+})
 
 export async function getAssignments() {
   const [assignments, submissions] = await Promise.all([prisma.assignment.findMany({ orderBy: { createdAt: "desc" } }), prisma.assignmentSubmission.findMany()])

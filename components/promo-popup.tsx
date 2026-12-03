@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
@@ -49,7 +50,7 @@ export function PromoPopup() {
           <h3 className="text-2xl font-black text-slate-900">Get 30% off your first Economics Studies bundle</h3>
           <p className="text-sm text-slate-600">Enroll in any flagship course and unlock live mentoring, downloadable notes, and an exclusive study toolkit.</p>
           <div className="flex flex-wrap items-center gap-3">
-            <a href="/courses" className="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">Claim offer</a>
+            <Link href="/courses" className="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">Claim offer</Link>
             <button type="button" className="inline-flex items-center rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" onClick={dismiss}>Maybe later</button>
           </div>
         </div>

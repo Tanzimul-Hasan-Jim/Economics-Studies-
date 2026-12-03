@@ -21,15 +21,15 @@ async function getQuizContext(courseId: string, weekIndexText: string) {
   const weekIndex = Number(weekIndexText)
   if (!Number.isSafeInteger(weekIndex) || weekIndex < 0) return null
   const course = (await getCourses()).find((item) => item.id === courseId)
-  const module = course?.content?.[weekIndex]
-  if (!course || !module?.quiz) return null
+  const courseModule = course?.content?.[weekIndex]
+  if (!course || !courseModule?.quiz) return null
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Dhaka",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date())
-  return { course, module, quiz: module.quiz, weekIndex, isAvailable: module.quiz.practice === true || today >= module.quiz.availableOn }
+  return { course, module: courseModule, quiz: courseModule.quiz, weekIndex, isAvailable: courseModule.quiz.practice === true || today >= courseModule.quiz.availableOn }
 }
 
 async function requireStudentEnrollment(userId: string, courseId: string) {

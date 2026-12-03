@@ -33,7 +33,7 @@ export function StudentDashboardView({ userName, activeCourses, preview = false 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {preview ? <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-        <div><p className="font-bold">Read-only student preview</p><p className="mt-1 text-sm">Viewing {userName}'s dashboard. Student actions are disabled.</p></div>
+        <div><p className="font-bold">Read-only student preview</p><p className="mt-1 text-sm">Viewing {userName}&apos;s dashboard. Student actions are disabled.</p></div>
         <Button asChild variant="outline" className="border-amber-400 bg-white text-amber-950 hover:bg-amber-100"><Link href="/admin/preview/students">Choose another student</Link></Button>
       </div> : null}
 
