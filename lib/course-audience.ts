@@ -1,5 +1,20 @@
 const defaultStudentLevelOrder = ["SSC", "HSC", "Honours", "Masters"]
 
+export const topStudentClasses = ["HSC", "SSC", "Honours", "Masters"] as const
+export type TopStudentClass = typeof topStudentClasses[number]
+
+export function matchesTopStudentClass(studentLevel: string, topClass: TopStudentClass) {
+  const value = studentLevel.trim().toLowerCase()
+  if (topClass === "HSC") return /^hsc(?:\b|\s)/.test(value)
+  if (topClass === "SSC") return /^ssc(?:\b|\s)/.test(value)
+  if (topClass === "Honours") return /^(?:honou?rs?|bachelor)(?:\b|\s)/.test(value)
+  return /^(?:masters?|master['’]s)(?:\b|\s)/.test(value)
+}
+
+export function topStudentClassForLevel(studentLevel: string): TopStudentClass | null {
+  return topStudentClasses.find((topClass) => matchesTopStudentClass(studentLevel, topClass)) ?? null
+}
+
 export function sortStudentLevels(levels: string[]): string[] {
   const uniqueLevels = [...new Set(levels.map((level) => level.trim()).filter(Boolean))]
 

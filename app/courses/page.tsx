@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
-import { ArrowRight, Bookmark, Filter, PlayCircle, Search, Star } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ArrowRight, Bookmark, Filter, GraduationCap, PlayCircle, Search, Sparkles, Star } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,15 +10,23 @@ import { Card } from "@/components/ui/card"
 import { CourseArtwork } from "@/components/course-artwork"
 import { Input } from "@/components/ui/input"
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
-import { sortStudentLevels } from "@/lib/course-audience"
+import { matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
+type TopClass = TopStudentClass
+const topClassStyles = {
+  HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
+  SSC: { colors: "from-emerald-500 via-green-600 to-emerald-700", active: "ring-emerald-300" },
+  Honours: { colors: "from-violet-500 via-purple-600 to-indigo-700", active: "ring-violet-300" },
+  Masters: { colors: "from-amber-500 via-orange-500 to-orange-600", active: "ring-orange-300" },
+} satisfies Record<TopClass, { colors: string; active: string }>
 
 export default function CoursesPage() {
   const [catalog, setCatalog] = useState<ManagedCourse[]>([])
   const [query, setQuery] = useState("")
+  const [selectedClass, setSelectedClass] = useState<TopClass | null>(null)
   const [category, setCategory] = useState("All")
   const [studentLevel, setStudentLevel] = useState("All")
   const [level, setLevel] = useState("All")
@@ -28,6 +36,7 @@ export default function CoursesPage() {
   const [savedError, setSavedError] = useState("")
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState("")
+  const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     try {
@@ -47,6 +56,7 @@ export default function CoursesPage() {
         }
         if (requestedStudentLevel && courses.some((course) => course.studentLevel === requestedStudentLevel)) {
           setStudentLevel(requestedStudentLevel)
+          setSelectedClass(topStudentClassForLevel(requestedStudentLevel))
         }
       })
       .catch((cause: unknown) => {
@@ -55,6 +65,15 @@ export default function CoursesPage() {
       .finally(() => setCatalogLoading(false))
   }, [])
 
+  useEffect(() => {
+    if (catalogLoading || (!query.trim() && !selectedClass)) return
+    const timer = window.setTimeout(() => {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      catalogRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" })
+    }, 450)
+    return () => window.clearTimeout(timer)
+  }, [catalogLoading, query, selectedClass])
+
   const categories = useMemo(() => ["All", ...new Set(catalog.map((course) => course.category))], [catalog])
   const studentLevels = useMemo(() => sortStudentLevels(catalog.map((course) => course.studentLevel)), [catalog])
   const filteredCourses = useMemo(() => {
@@ -62,11 +81,10 @@ export default function CoursesPage() {
     const filtered = catalog.filter((course) => {
       const matchesQuery =
         !normalizedQuery ||
-        course.title.toLowerCase().includes(normalizedQuery) ||
-        course.shortDescription.toLowerCase().includes(normalizedQuery) ||
-        course.category.toLowerCase().includes(normalizedQuery) ||
-        course.studentLevel.toLowerCase().includes(normalizedQuery)
+        [course.title, course.description, course.shortDescription, course.category, course.studentLevel, course.level]
+          .some((value) => value?.toLowerCase().includes(normalizedQuery))
       return matchesQuery &&
+        (!selectedClass || matchesTopStudentClass(course.studentLevel, selectedClass)) &&
         (studentLevel === "All" || course.studentLevel === studentLevel) &&
         (category === "All" || course.category === category) &&
         (level === "All" || course.level === level) &&
@@ -78,7 +96,15 @@ export default function CoursesPage() {
       if (sort === "price-low") return a.finalPrice - b.finalPrice
       return 0
     })
-  }, [catalog, category, level, query, savedCourseIds, savedOnly, sort, studentLevel])
+  }, [catalog, category, level, query, savedCourseIds, savedOnly, selectedClass, sort, studentLevel])
+
+  function selectTopClass(topClass: TopClass) {
+    setSelectedClass((current) => current === topClass ? null : topClass)
+    setStudentLevel("All")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("studentLevel")
+    window.history.replaceState(null, "", url)
+  }
 
   function toggleSaved(courseId: string) {
     const next = savedCourseIds.includes(courseId)
@@ -131,6 +157,42 @@ export default function CoursesPage() {
         </div>
       </RevealSection>
 
+      <section aria-labelledby="quick-select-heading" className="mt-5">
+        <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
+          <Sparkles aria-hidden="true" className="h-5 w-5 text-amber-500" /> Quick Select: Top Classes
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {topStudentClasses.map((name) => {
+            const { colors, active } = topClassStyles[name]
+            const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
+            const isSelected = selectedClass === name
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => selectTopClass(name)}
+                className={`group flex min-h-16 items-center justify-between gap-2 rounded-2xl bg-gradient-to-r ${colors} px-3 py-3 text-left text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 sm:min-h-[76px] sm:px-5 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}
+              >
+                <span className="flex min-w-0 items-center gap-2 sm:gap-3">
+                  <GraduationCap aria-hidden="true" className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" />
+                  <span className="min-w-0">
+                    <span className="block text-base font-extrabold sm:text-xl">{name}</span>
+                    <span className="block text-[11px] font-medium text-white/85 sm:text-xs">{count} {count === 1 ? "course" : "courses"}</span>
+                  </span>
+                </span>
+                <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
+              </button>
+            )
+          })}
+        </div>
+        {selectedClass ? (
+          <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-medium text-cyan-950">
+            Showing <strong>{selectedClass}</strong> courses · {catalogLoading ? "Loading…" : `${filteredCourses.length} matching ${filteredCourses.length === 1 ? "course" : "courses"}`}
+          </p>
+        ) : null}
+      </section>
+
       <RevealSection className="mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:flex-row sm:items-center sm:p-5">
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> Filter courses
@@ -174,14 +236,15 @@ export default function CoursesPage() {
       </RevealSection>
       {savedError ? <p role="status" className="mt-3 text-sm text-amber-800">{savedError}</p> : null}
 
+      <div ref={catalogRef} id="course-catalog" className="scroll-mt-28">
       <RevealSection className="mt-9">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">Course catalog</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? "Finding courses…" : `${studentLevel === "All" ? "" : `${studentLevel} · `}${filteredCourses.length} ${filteredCourses.length === 1 ? "course" : "courses"}`}</h2>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? "Finding courses…" : `${selectedClass ? `${selectedClass} · ` : studentLevel === "All" ? "" : `${studentLevel} · `}${filteredCourses.length} ${filteredCourses.length === 1 ? "course" : "courses"}`}</h2>
           </div>
-          {query || category !== "All" || studentLevel !== "All" || level !== "All" || savedOnly ? (
-            <button type="button" onClick={() => { setQuery(""); setCategory("All"); updateStudentLevel("All"); setLevel("All"); setSavedOnly(false) }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
+          {query || category !== "All" || studentLevel !== "All" || selectedClass || level !== "All" || savedOnly ? (
+            <button type="button" onClick={() => { setQuery(""); setCategory("All"); setSelectedClass(null); updateStudentLevel("All"); setLevel("All"); setSavedOnly(false) }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
               Clear filters
             </button>
           ) : null}
@@ -262,10 +325,15 @@ export default function CoursesPage() {
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
-            No courses match those filters. Try a different search.
+            {selectedClass && !catalog.some((course) => matchesTopStudentClass(course.studentLevel, selectedClass))
+              ? `No ${selectedClass} courses are available right now.`
+              : selectedClass
+                ? `No ${selectedClass} courses match your current filters. Try changing your search or filters.`
+                : "No courses match those filters. Try a different search."}
           </div>
         )}
       </RevealSection>
+      </div>
     </div>
   )
 }
