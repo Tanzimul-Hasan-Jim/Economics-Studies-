@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Sparkles } from "luc
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { CourseArtwork } from "@/components/course-artwork"
 import { RevealSection } from "@/components/reveal-section"
 import type { ManagedCourse } from "@/lib/course-store"
 import type { EnrollmentRecord } from "@/lib/learning"
@@ -75,7 +76,7 @@ export function StudentDashboardView({ userName, activeCourses, preview = false 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {activeCourses.map(({ course, completedCount, lessonCount, progress }) => (
               <Card key={course.id} className="course-card group overflow-hidden rounded-3xl border-slate-200/80 bg-white shadow-sm">
-                <div className="aspect-video overflow-hidden bg-slate-950"><img src={course.image} alt={course.title} className="h-full w-full object-contain transition duration-500" /></div>
+                <CourseArtwork course={{ title: course.title, category: course.category, image: course.image }} className="w-full" />
                 <div className="p-5">
                   <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">{course.category}</p>
                   <h3 className="mt-1 font-bold tracking-tight text-slate-950">{course.title}</h3>

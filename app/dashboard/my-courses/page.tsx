@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, Award } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { CourseArtwork } from "@/components/course-artwork"
 import { getCurrentUser } from "@/lib/auth"
 import { getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { getCourses } from "@/lib/course-store"
@@ -41,7 +42,7 @@ export default async function MyCoursesPage() {
             const progress = lessonCount ? Math.round(completedCount / lessonCount * 100) : 0
             return (
               <Card key={course.id} className="group overflow-hidden rounded-3xl border-slate-200/80 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-950/10">
-                <div className="aspect-video overflow-hidden bg-slate-950"><img src={course.image} alt={course.title} className="h-full w-full object-contain transition duration-500" /></div>
+                <CourseArtwork course={{ title: course.title, category: course.category, image: course.image }} className="w-full" />
                 <div className="p-5">
                   <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">{course.category}</p>
                   <h2 className="mt-1 text-lg font-bold tracking-tight text-slate-950">{course.title}</h2>

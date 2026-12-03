@@ -182,6 +182,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [thumbnailUploadStatus, setThumbnailUploadStatus] = useState("")
+  const [thumbnailUploadError, setThumbnailUploadError] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [copyAssignmentsFromId, setCopyAssignmentsFromId] = useState<string | null>(null)
   const [courseEditorOpen, setCourseEditorOpen] = useState(false)
@@ -395,6 +397,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   async function saveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (/drive\.google\.com/i.test(courseDraft.image)) {
+      showError(new Error("Google Drive share links are web pages, not image files. Upload the image here or use a direct image URL."))
+      return
+    }
     let content: unknown
     try {
       content = JSON.parse(courseDraft.content)
@@ -437,13 +443,15 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, successMessage)
   }
 
-  async function uploadMaterial(file?: File, thumbnail = false, rethrow = false) {
+  async function uploadMaterial(file?: File, thumbnail = false, rethrow = false, onStage?: (message: string) => void) {
     if (!file) return
     setBusy(true)
     setError("")
     try {
       const form = new FormData()
+      if (thumbnail) onStage?.(`Preparing ${file.name}…`)
       form.set("file", thumbnail ? await prepareThumbnailImage(file) : file)
+      if (thumbnail) onStage?.("Uploading thumbnail…")
       const material = await api<{ name: string; url: string; type: string }>("/api/admin/upload", { method: "POST", body: form })
       return material
     } catch (cause) {
@@ -456,10 +464,19 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   }
 
   async function uploadCover(file?: File) {
-    const uploaded = await uploadMaterial(file, true)
-    if (!uploaded) return
-    setCourseDraft((draft) => ({ ...draft, image: uploaded.url.replace("/api/materials/", "/api/course-images/") }))
-    setNotice("Course thumbnail uploaded. Save the course to keep the change.")
+    if (!file) return
+    setThumbnailUploadError("")
+    setNotice("")
+    try {
+      const uploaded = await uploadMaterial(file, true, true, setThumbnailUploadStatus)
+      if (!uploaded) throw new Error("The upload did not return an image. Please try again.")
+      setCourseDraft((draft) => ({ ...draft, image: uploaded.url.replace("/api/materials/", "/api/course-images/") }))
+      setThumbnailUploadStatus(`${file.name} uploaded. Save the course to keep the change.`)
+      setNotice("Course thumbnail uploaded. Save the course to keep the change.")
+    } catch (cause) {
+      setThumbnailUploadStatus("")
+      setThumbnailUploadError(cause instanceof Error ? cause.message : "Thumbnail upload failed. Please try again.")
+    }
   }
 
   async function createStudent(event: FormEvent<HTMLFormElement>) {
@@ -622,7 +639,9 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   <label className="block text-sm font-medium">What students will learn (one outcome per line)<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
                   <label className="block text-sm font-medium">Course thumbnail URL<input type="text" required className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} /></label>
                   {/drive\.google\.com/i.test(courseDraft.image) ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Google Drive share links open a web page and cannot be shown as thumbnails. Upload an image file below or paste a direct image URL.</p> : null}
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-violet-300 bg-violet-50 px-3 py-3 text-sm font-semibold text-violet-900"><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-3 text-sm font-semibold ${busy ? "cursor-wait border-slate-300 bg-slate-100 text-slate-500" : "border-violet-300 bg-violet-50 text-violet-900"}`}><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
+                  {thumbnailUploadStatus ? <p role="status" aria-live="polite" className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-950">{thumbnailUploadStatus}</p> : null}
+                  {thumbnailUploadError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{thumbnailUploadError}</p> : null}
                   {courseDraft.image && !/drive\.google\.com/i.test(courseDraft.image) ? <img src={courseDraft.image} alt="Course thumbnail preview" className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>

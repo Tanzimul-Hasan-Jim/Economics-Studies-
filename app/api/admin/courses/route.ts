@@ -94,7 +94,16 @@ const courseSchema = z.object({
   price: z.number().finite().min(0).max(10000000),
   discount: z.number().finite().min(0).max(100),
   featuredOrder: z.number().int().min(0).max(99).default(0),
-  image: z.string().trim().refine((value) => value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid image URL."),
+  image: z.string().trim()
+    .refine((value) => value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid image URL.")
+    .refine((value) => {
+      try {
+        const hostname = new URL(value).hostname.toLowerCase()
+        return hostname !== "drive.google.com" && !hostname.endsWith(".drive.google.com")
+      } catch {
+        return true
+      }
+    }, "Google Drive share links are web pages, not image files. Upload an image or use a direct image URL."),
   learningOutcomes: z.array(z.string().trim().min(1).max(250)).max(30),
   published: z.boolean(),
   content: z.array(moduleSchema).max(50),
