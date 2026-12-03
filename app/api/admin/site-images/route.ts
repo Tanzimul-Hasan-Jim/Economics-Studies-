@@ -2,7 +2,7 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
-import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
+import { deleteStoredObject, ObjectStorageConfigError, putStoredObject } from "@/lib/object-storage"
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { prisma } from "@/lib/prisma"
@@ -35,7 +35,15 @@ export async function POST(request: Request) {
   if (!type.signature(bytes)) return NextResponse.json({ error: "The selected file does not contain a valid image." }, { status: 400 })
   const filename = `${crypto.randomUUID()}${type.extension}`
   const storageKey = `site-images/${filename}`
-  await putStoredObject(storageKey, bytes, file.type)
+  try {
+    await putStoredObject(storageKey, bytes, file.type)
+  } catch (error) {
+    if (error instanceof ObjectStorageConfigError) {
+      return NextResponse.json({ error: error.message }, { status: 503 })
+    }
+    console.error("[admin/site-images] Failed to upload site image:", error)
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not store the uploaded image." }, { status: 500 })
+  }
   const url = `/api/site-images/${filename}`
   let previousImage: string | null = null
   let missingAccount = false

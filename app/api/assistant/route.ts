@@ -132,7 +132,7 @@ export async function POST(request: Request) {
     }, { status: 503 })
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash"
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
   const context = await getStudyContext(user?.id, user?.role)
   const systemInstruction = [
     "You are the friendly personal study assistant for Economics Studies, an online learning platform.",
@@ -150,8 +150,8 @@ export async function POST(request: Request) {
     .join("\n\n")
 
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
-  const fallbackModel = "gemini-3.5-flash-lite"
-  let activeModel = model
+  const modelCandidates = [...new Set([model, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])]
+  let activeModel = modelCandidates[0]
   const requestOptions = (requestModel: string): RequestInit => ({
     method: "POST",
     headers: {
@@ -169,23 +169,35 @@ export async function POST(request: Request) {
     cache: "no-store",
   })
 
-  let response: Response
-  try {
-    response = await fetch(endpoint, requestOptions(activeModel))
-    if (response.status === 503 && activeModel !== fallbackModel) {
-      console.warn("[assistant] Primary Gemini model is busy; retrying once with fallback", {
-        primaryModel: activeModel,
-        fallbackModel,
-      })
-      activeModel = fallbackModel
+  let response: Response | null = null
+  let lastError: unknown
+  for (const candidate of modelCandidates) {
+    activeModel = candidate
+    try {
       response = await fetch(endpoint, requestOptions(activeModel))
+      lastError = undefined
+    } catch (error) {
+      response = null
+      lastError = error
+      console.warn("[assistant] Gemini fetch attempt failed; trying next model", {
+        model: activeModel,
+        name: error instanceof Error ? error.name : "UnknownError",
+      })
+      continue
     }
-  } catch (error) {
-    const timedOut = error instanceof Error && error.name === "TimeoutError"
-    const cause = error instanceof Error && "cause" in error ? error.cause : undefined
+    if (![400, 404, 429, 503].includes(response.status)) break
+    console.warn("[assistant] Gemini model rejected or busy; trying next model", {
+      model: activeModel,
+      status: response.status,
+    })
+  }
+
+  if (!response) {
+    const timedOut = lastError instanceof Error && lastError.name === "TimeoutError"
+    const cause = lastError instanceof Error && "cause" in lastError ? lastError.cause : undefined
     const networkCode = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined
     console.error("[assistant] Gemini fetch failed", {
-      name: error instanceof Error ? error.name : "UnknownError",
+      name: lastError instanceof Error ? lastError.name : "UnknownError",
       code: typeof networkCode === "string" ? networkCode : undefined,
     })
     return NextResponse.json({
@@ -234,16 +246,22 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "The AI service returned an unreadable response. Please try again." }, { status: 502 })
   }
+  const outputText =
+    result && typeof result === "object" && "output_text" in result && typeof result.output_text === "string"
+      ? result.output_text.trim()
+      : ""
   const steps = (result as {
     steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>
   }).steps
-  const answer = steps
-    ?.filter((step) => step.type === "model_output")
-    .flatMap((step) => step.content ?? [])
-    .filter((part) => part.type === "text")
-    .map((part) => part.text ?? "")
-    .join("")
-    .trim()
+  const answer =
+    outputText ||
+    steps
+      ?.filter((step) => step.type === "model_output")
+      .flatMap((step) => step.content ?? [])
+      .filter((part) => part.type === "text")
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim()
   if (!answer) {
     return NextResponse.json({ error: "The assistant could not create an answer for that message. Try asking in a different way." }, { status: 502 })
   }

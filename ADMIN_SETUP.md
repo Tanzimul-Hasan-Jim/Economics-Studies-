@@ -44,11 +44,12 @@ Changing `.env.local` requires restarting the development server. The bootstrap 
 Users, sessions, courses, enrollments, payments, assignments, and reviews are stored in PostgreSQL through Prisma. For Vercel, configure these variables under **Project → Settings → Environment Variables**:
 
 - Required: `DATABASE_URL` (Neon pooled URL), `DATABASE_URL_UNPOOLED` (Neon direct URL), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SITE_URL` (the deployment's HTTPS URL).
+- Required for uploads (course/lesson thumbnails, PDFs, site images, payment QR codes, and assignment submissions): `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` (from `neon env pull` / `.env.local` for your Neon Object Storage `assets` bucket).
 - Optional, depending on enabled features: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `CRON_SECRET`, `ANDROID_SMS_WEBHOOK_SECRET`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_SANDBOX`, `GEMINI_API_KEY`, and `GEMINI_MODEL`.
 
 Keep all secrets server-side; do not add `NEXT_PUBLIC_` prefixes. Use the pooled URL for web requests and the direct URL for migrations. Run `npm run db:status` against the intended Neon branch first; only after reviewing the pending migrations, run `npm run db:deploy`. Set the Vercel build command to `npm run build`.
 
-**Vercel deployment is not production-ready until uploaded-file storage is moved off the local filesystem.** Course materials, assignment submissions, site images, and payment QR images currently use `data/`, which is ephemeral on Vercel Functions. Configure durable object storage and migrate the upload/read routes before relying on uploaded content. The in-process notification scheduler also requires a persistent Node.js process; Vercel Hobby cron jobs cannot run every minute, so configure an external scheduler or change the scheduling design.
+Uploaded assets are stored in Neon Object Storage (bucket `assets`) when the `AWS_*` environment variables are configured; without them, Vercel's read-only filesystem cannot accept file uploads. The in-process notification scheduler also requires a persistent Node.js process; Vercel Hobby cron jobs cannot run every minute, so configure an external scheduler or change the scheduling design.
 
 Back up PostgreSQL and persistent object storage. Uploaded files are limited to 50 MB and accepted document, image, and video formats.
 

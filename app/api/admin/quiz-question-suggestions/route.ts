@@ -90,8 +90,8 @@ export async function POST(request: Request) {
   }
 
   const { topic, sourceText, count } = parsed.data
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash"
-  const modelCandidates = [...new Set(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", model])]
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
+  const modelCandidates = [...new Set(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", model])]
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
   const responseSchema = {
     type: "object",
@@ -162,9 +162,10 @@ export async function POST(request: Request) {
       })
       continue
     }
-    if (response.status !== 503) break
-    console.warn("[admin-quiz-suggestions] Gemini model is busy; trying the next model", {
+    if (![400, 404, 429, 503].includes(response.status)) break
+    console.warn("[admin-quiz-suggestions] Gemini model rejected or busy; trying the next model", {
       model: activeModel,
+      status: response.status,
     })
   }
 

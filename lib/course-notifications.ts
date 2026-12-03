@@ -16,3 +16,11 @@ export function dispatchCourseNotifications(course: ManagedCourse) {
 export function dispatchDueCourseNotifications() {
   return dispatchDueLearningNotifications()
 }
+
+export async function triggerDueCourseNotifications(courseId?: string) {
+  try {
+    await dispatchDueLearningNotifications(courseId)
+  } catch (error) {
+    console.error("Automatic learning email dispatch failed.", error)
+  }
+}

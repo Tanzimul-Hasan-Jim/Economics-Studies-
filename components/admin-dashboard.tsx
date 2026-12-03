@@ -155,9 +155,24 @@ function shiftCourseContentDates(content: string, dayGap: number) {
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
-  return result as T
+  const raw = await response.text()
+  let result: { error?: string } | null = null
+  if (raw) {
+    try {
+      result = JSON.parse(raw) as { error?: string }
+    } catch {
+      result = null
+    }
+  }
+  if (!response.ok) {
+    throw new Error(
+      result?.error ||
+        (response.status === 413
+          ? "The uploaded file is too large for the server limit."
+          : `The request could not be completed (${response.status}).`),
+    )
+  }
+  return (result ?? {}) as T
 }
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
@@ -422,7 +437,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, successMessage)
   }
 
-  async function uploadMaterial(file?: File, thumbnail = false) {
+  async function uploadMaterial(file?: File, thumbnail = false, rethrow = false) {
     if (!file) return
     setBusy(true)
     setError("")
@@ -433,6 +448,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       return material
     } catch (cause) {
       showError(cause)
+      if (rethrow) throw cause
       return undefined
     } finally {
       setBusy(false)
@@ -605,8 +621,9 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   </div>
                   <label className="block text-sm font-medium">What students will learn (one outcome per line)<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
                   <label className="block text-sm font-medium">Course thumbnail URL<input type="text" required className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} /></label>
+                  {/drive\.google\.com/i.test(courseDraft.image) ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Google Drive share links open a web page and cannot be shown as thumbnails. Upload an image file below or paste a direct image URL.</p> : null}
                   <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-violet-300 bg-violet-50 px-3 py-3 text-sm font-semibold text-violet-900"><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
-                  {courseDraft.image ? <img src={courseDraft.image} alt="Course thumbnail preview" className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  {courseDraft.image && !/drive\.google\.com/i.test(courseDraft.image) ? <img src={courseDraft.image} alt="Course thumbnail preview" className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>
                   </section>
@@ -621,7 +638,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       kickoffAt={courseDraft.kickoffAt}
                       onChange={updateCourseContent}
                       onUpload={async (file) => {
-                        const uploaded = await uploadMaterial(file, file.type.startsWith("image/"))
+                        const uploaded = await uploadMaterial(file, file.type.startsWith("image/"), true)
                         if (!uploaded) throw new Error("Choose a file to upload.")
                         setNotice(`${uploaded.name} uploaded. Save the course to keep the change.`)
                         return uploaded

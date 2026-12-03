@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getCourses, type CourseQuiz } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
 import { getQuizAttempt, startQuizAttempt, submitQuizAttempt } from "@/lib/quiz-store"
@@ -87,6 +88,7 @@ export async function GET(
   if (attempt && !attempt.submittedAt && Date.now() >= new Date(attempt.startedAt).getTime() + quiz.durationMinutes * 60_000 + submissionGraceMs) {
     attempt = await submitQuizAttempt(user.id, courseId, context.weekIndex, Array(quiz.questions.length).fill(-1), 0, getSubmissionPolicy(quiz))
     quiz = getAttemptQuiz(attempt, context.quiz)
+    await triggerDueCourseNotifications(courseId)
   }
   const remainingMs = attempt && !attempt.submittedAt
     ? Math.max(0, new Date(attempt.startedAt).getTime() + quiz.durationMinutes * 60_000 - Date.now())
@@ -153,6 +155,7 @@ export async function POST(
   const rawScore = answers.reduce((total, answer, index) => total + Number(answer === quiz.questions[index].correctOption), 0)
   const savedAttempt = await submitQuizAttempt(user.id, courseId, context.weekIndex, answers, rawScore, getSubmissionPolicy(quiz))
   if (!savedAttempt) return NextResponse.json({ error: "Quiz attempt could not be saved." }, { status: 409 })
+  await triggerDueCourseNotifications(courseId)
   return NextResponse.json({
     attempt: withoutQuizSnapshot(savedAttempt),
     review: buildAttemptReview(savedAttempt, quiz),

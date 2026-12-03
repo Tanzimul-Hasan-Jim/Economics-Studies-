@@ -7,6 +7,8 @@ import { neon } from "files-sdk/neon"
 
 export const OBJECT_STORAGE_BUCKET = "assets"
 
+export class ObjectStorageConfigError extends Error {}
+
 let cachedFiles: Files | undefined
 
 export function hasObjectStorageConfig() {
@@ -14,6 +16,15 @@ export function hasObjectStorageConfig() {
     process.env.AWS_ENDPOINT_URL_S3?.trim() &&
       process.env.AWS_ACCESS_KEY_ID?.trim() &&
       process.env.AWS_SECRET_ACCESS_KEY?.trim(),
+  )
+}
+
+function isReadOnlyServerlessRuntime() {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.LAMBDA_TASK_ROOT ||
+      process.env.NETLIFY,
   )
 }
 
@@ -39,6 +50,12 @@ export async function putStoredObject(
   if (hasObjectStorageConfig()) {
     await getFilesClient().upload(storageKey, bytes, { contentType })
     return
+  }
+
+  if (isReadOnlyServerlessRuntime()) {
+    throw new ObjectStorageConfigError(
+      "Object storage is not configured on this deployment. Add AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_REGION to your hosting environment variables.",
+    )
   }
 
   const filePath = localAssetPath(storageKey)

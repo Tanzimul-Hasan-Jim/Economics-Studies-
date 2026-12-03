@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { getCoursePaymentCode, paymentProviders } from "@/lib/course-payment"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getPublicCourses } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
 import { createPaymentRequest, getPaymentSettings, getStudentPaymentRequest } from "@/lib/payment-store"
@@ -75,5 +76,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: "You already have an active payment request for this course." }, { status: 409 })
   }
+  await triggerDueCourseNotifications(course.id)
   return NextResponse.json({ success: true, requestId: result.request.id }, { status: 201 })
 }

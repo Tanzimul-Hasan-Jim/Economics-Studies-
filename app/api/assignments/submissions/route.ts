@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { evaluateSubmission, getAssignments, submitAssignment } from "@/lib/assignment-store"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getUserEnrollments } from "@/lib/learning"
 import { isSubmittedLate } from "@/lib/grading"
 import { requestBodyTooLarge } from "@/lib/request-guards"
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     if (result.error === "file_too_large") return NextResponse.json({ error: `Choose a PDF no larger than ${result.maxFileSizeMb} MB.` }, { status: 400 })
     return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
   }
+  await triggerDueCourseNotifications(assignment.courseId)
   return NextResponse.json({ success: true, submissionId: result.submission.id }, { status: 201 })
 }
 
@@ -74,5 +76,6 @@ export async function PUT(request: Request) {
   const latePenaltyPercent = submission.latePenaltyPercent ?? assignment.latePenaltyPercent
   const evaluated = await evaluateSubmission(submission.id, parsed.data.marks, parsed.data.feedback, { isLate, latePenaltyPercent })
   if (!evaluated) return NextResponse.json({ error: "Submission could not be evaluated." }, { status: 409 })
+  await triggerDueCourseNotifications(assignment.courseId)
   return NextResponse.json(evaluated)
 }

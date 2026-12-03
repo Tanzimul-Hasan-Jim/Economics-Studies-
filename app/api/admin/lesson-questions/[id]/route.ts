@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getAnsweredLessonQuestionExpiry } from "@/lib/lesson-questions"
 import { deleteExpiredLessonQuestions } from "@/lib/lesson-questions"
 import { prisma } from "@/lib/prisma"
@@ -37,5 +38,6 @@ export async function PATCH(
   })
   if (!updated.count) return NextResponse.json({ error: "This question has expired or has already been answered." }, { status: 409 })
 
+  await triggerDueCourseNotifications()
   return NextResponse.json({ success: true, answeredAt: now.toISOString(), expiresAt: getAnsweredLessonQuestionExpiry(now).toISOString() })
 }

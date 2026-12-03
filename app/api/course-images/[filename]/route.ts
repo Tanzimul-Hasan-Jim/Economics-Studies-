@@ -5,14 +5,21 @@ import { getCurrentUser } from "@/lib/auth"
 import { getCourses, getPublicCourses } from "@/lib/course-store"
 import { readStoredObject } from "@/lib/object-storage"
 
-const imageTypes: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png" }
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+const imageTypes: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+}
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ filename: string }> },
 ) {
   const { filename } = await params
-  if (path.basename(filename) !== filename || !/^[\da-f-]+\.(jpg|png)$/i.test(filename)) {
+  if (path.basename(filename) !== filename || !/^[\da-f-]+\.(jpg|png|webp)$/i.test(filename)) {
     return NextResponse.json({ error: "Image not found." }, { status: 404 })
   }
 

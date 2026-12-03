@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getCurrentUser, readUsers } from "@/lib/auth"
 import { getAssignments, saveAssignment, submitAssignment, updateAssignment } from "@/lib/assignment-store"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getUserEnrollments } from "@/lib/learning"
 import { getCourses } from "@/lib/course-store"
 import { getDeadlineTimestamp } from "@/lib/grading"
@@ -76,7 +77,9 @@ export async function POST(request: Request) {
   }).safeParse(await request.json())
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment." }, { status: 400 })
   if (!(await getCourses()).some((course) => course.id === parsed.data.courseId)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
-  return NextResponse.json(await saveAssignment(parsed.data), { status: 201 })
+  const created = await saveAssignment(parsed.data)
+  await triggerDueCourseNotifications(parsed.data.courseId)
+  return NextResponse.json(created, { status: 201 })
 }
 
 export async function PUT(request: Request) {
@@ -98,5 +101,6 @@ export async function PUT(request: Request) {
   const { id, ...input } = parsed.data
   const assignment = await updateAssignment(id, input)
   if (!assignment) return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
+  await triggerDueCourseNotifications(parsed.data.courseId)
   return NextResponse.json(assignment)
 }

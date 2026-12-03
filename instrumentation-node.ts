@@ -5,11 +5,16 @@ const schedulerGlobal = globalThis as typeof globalThis & {
 }
 
 export async function register() {
-  if (process.env.NODE_ENV !== "production" || schedulerGlobal.learningNotificationTimer) return
+  if (schedulerGlobal.learningNotificationTimer) return
 
   const { dispatchDueCourseNotifications } = await import("@/lib/course-notifications")
+  const { smtpConfigured } = await import("@/lib/email")
   const dispatch = () => {
-    void Promise.all([dispatchDueCourseNotifications(), deleteExpiredLessonQuestions()]).catch((error: unknown) => {
+    const tasks: Promise<unknown>[] = [deleteExpiredLessonQuestions()]
+    if (smtpConfigured()) {
+      tasks.push(dispatchDueCourseNotifications())
+    }
+    void Promise.all(tasks).catch((error: unknown) => {
       console.error("Scheduled learning maintenance failed.", error)
     })
   }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { completeCourseLesson, getCourseLessons } from "@/lib/learning"
 import { revalidatePath } from "next/cache"
 
@@ -27,6 +28,9 @@ export async function POST(
   }
   revalidatePath(`/learn/${courseId}`)
   revalidatePath(`/courses/${courseId}`)
+  if (enrollment.completedAt) {
+    await triggerDueCourseNotifications(courseId)
+  }
 
   return NextResponse.json({ success: true, completedLessonIds: enrollment.completedLessonIds })
 }
