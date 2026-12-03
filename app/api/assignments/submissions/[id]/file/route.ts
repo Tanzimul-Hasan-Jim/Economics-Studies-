@@ -1,9 +1,8 @@
-import fs from "fs/promises"
-import path from "path"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
 import { getAssignments } from "@/lib/assignment-store"
+import { readStoredObject } from "@/lib/object-storage"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -24,14 +23,9 @@ export async function GET(
     return NextResponse.json({ error: "You cannot view this submission." }, { status: 403 })
   }
 
-  let bytes: Buffer
-  try {
-    bytes = await fs.readFile(path.join(process.cwd(), "data", "assignment-submissions", `${submission.fileKey}.pdf`))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
-    }
-    throw error
+  const bytes = await readStoredObject(`assignment-submissions/${submission.fileKey}.pdf`)
+  if (!bytes) {
+    return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
   }
   return new Response(new Uint8Array(bytes), {
     headers: {

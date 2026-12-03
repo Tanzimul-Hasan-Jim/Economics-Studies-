@@ -1,9 +1,8 @@
 import crypto from "crypto"
-import fs from "fs/promises"
-import path from "path"
 
 import { prisma } from "@/lib/prisma"
 import type { ManualPaymentProvider, PaymentProvider } from "@/lib/course-payment"
+import { deleteStoredObject, putStoredObject, readStoredObject } from "@/lib/object-storage"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 
 export type PaymentMethodSettings = { number: string; qrKey: string; qrMimeType: string }
@@ -32,7 +31,6 @@ export type PaymentRequest = {
 
 type PaymentData = { settings: PaymentSettings; requests: PaymentRequest[] }
 
-const qrDirectory = path.join(process.cwd(), "data", "payment-qr")
 const emptyMethod = (): PaymentMethodSettings => ({ number: "", qrKey: "", qrMimeType: "" })
 const emptySettings = (): PaymentSettings => ({ bkash: emptyMethod(), nagad: emptyMethod(), rocket: emptyMethod() })
 const fromSetting = (row?: { number: string; qrKey: string | null; qrMimeType: string | null } | null): PaymentMethodSettings => ({ number: row?.number ?? "", qrKey: row?.qrKey ?? "", qrMimeType: row?.qrMimeType ?? "" })
@@ -112,13 +110,12 @@ export function savePaymentQr(provider: ManualPaymentProvider, mimeType: string,
   return (async () => {
     const key = crypto.randomUUID()
     const extension = mimeType === "image/png" ? ".png" : ".jpg"
-    const filePath = path.join(qrDirectory, `${key}${extension}`)
-    await fs.mkdir(qrDirectory, { recursive: true })
-    await fs.writeFile(filePath, bytes, { flag: "wx" })
+    const storageKey = `payment-qr/${key}${extension}`
+    await putStoredObject(storageKey, bytes, mimeType)
     try {
-      await registerStoredAsset({ storageKey: `payment-qr/${key}${extension}`, originalName: `${provider} QR${extension}`, mimeType, sizeBytes: bytes.length, purpose: "payment-qr" })
+      await registerStoredAsset({ storageKey, originalName: `${provider} QR${extension}`, mimeType, sizeBytes: bytes.length, purpose: "payment-qr" })
     } catch (error) {
-      await fs.rm(filePath, { force: true })
+      await deleteStoredObject(storageKey)
       throw error
     }
 
@@ -126,14 +123,15 @@ export function savePaymentQr(provider: ManualPaymentProvider, mimeType: string,
     try {
       await prisma.paymentMethodSetting.upsert({ where: { provider }, create: { provider, number: "", qrKey: key, qrMimeType: mimeType }, update: { qrKey: key, qrMimeType: mimeType } })
     } catch (error) {
-      await fs.rm(filePath, { force: true })
-      await removeStoredAsset(`payment-qr/${key}${extension}`)
+      await deleteStoredObject(storageKey)
+      await removeStoredAsset(storageKey)
       throw error
     }
     if (previous?.qrKey && /^[0-9a-f-]{36}$/i.test(previous.qrKey)) {
       const previousExtension = previous.qrMimeType === "image/png" ? ".png" : ".jpg"
-      await fs.rm(path.join(qrDirectory, `${previous.qrKey}${previousExtension}`), { force: true })
-      await removeStoredAsset(`payment-qr/${previous.qrKey}${previousExtension}`)
+      const previousStorageKey = `payment-qr/${previous.qrKey}${previousExtension}`
+      await deleteStoredObject(previousStorageKey)
+      await removeStoredAsset(previousStorageKey)
     }
     return fromSetting(await prisma.paymentMethodSetting.findUnique({ where: { provider } }))
   })()
@@ -144,13 +142,9 @@ export function getPaymentQr(provider: ManualPaymentProvider) {
     const method = fromSetting(await prisma.paymentMethodSetting.findUnique({ where: { provider } }))
     if (!/^[0-9a-f-]{36}$/i.test(method.qrKey) || !["image/png", "image/jpeg"].includes(method.qrMimeType)) return null
     const extension = method.qrMimeType === "image/png" ? ".png" : ".jpg"
-    try {
-      const bytes = await fs.readFile(path.join(qrDirectory, `${method.qrKey}${extension}`))
-      return { bytes, mimeType: method.qrMimeType }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null
-      throw error
-    }
+    const bytes = await readStoredObject(`payment-qr/${method.qrKey}${extension}`)
+    if (!bytes) return null
+    return { bytes, mimeType: method.qrMimeType }
   })()
 }
 

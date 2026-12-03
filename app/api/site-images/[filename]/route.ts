@@ -1,6 +1,7 @@
-import fs from "fs/promises"
 import path from "path"
 import { NextResponse } from "next/server"
+
+import { readStoredObject } from "@/lib/object-storage"
 
 export const runtime = "nodejs"
 
@@ -16,12 +17,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     return NextResponse.json({ error: "Site image not found." }, { status: 404 })
   }
   const extension = path.extname(filename).toLowerCase()
-  let image: Buffer
-  try {
-    image = await fs.readFile(path.join(process.cwd(), "data", "site-images", filename))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return NextResponse.json({ error: "Site image not found." }, { status: 404 })
-    throw error
+  const image = await readStoredObject(`site-images/${filename}`)
+  if (!image) {
+    return NextResponse.json({ error: "Site image not found." }, { status: 404 })
   }
   return new Response(new Uint8Array(image), {
     headers: {

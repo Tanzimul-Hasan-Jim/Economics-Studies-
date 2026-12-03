@@ -8,6 +8,9 @@ export default defineConfig({
       allowedOrigins: ["*"],
     },
   },
+  buckets: {
+    assets: {},
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

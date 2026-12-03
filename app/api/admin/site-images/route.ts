@@ -1,9 +1,8 @@
 import crypto from "crypto"
-import fs from "fs/promises"
-import path from "path"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
+import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { prisma } from "@/lib/prisma"
@@ -15,7 +14,6 @@ const imageTypes = new Map([
   ["image/png", { extension: ".png", signature: (bytes: Buffer) => bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) }],
   ["image/webp", { extension: ".webp", signature: (bytes: Buffer) => bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" }],
 ])
-const imageDirectory = path.join(process.cwd(), "data", "site-images")
 const maxFileSize = 5 * 1024 * 1024
 
 export async function POST(request: Request) {
@@ -36,14 +34,14 @@ export async function POST(request: Request) {
   const bytes = Buffer.from(await file.arrayBuffer())
   if (!type.signature(bytes)) return NextResponse.json({ error: "The selected file does not contain a valid image." }, { status: 400 })
   const filename = `${crypto.randomUUID()}${type.extension}`
-  await fs.mkdir(imageDirectory, { recursive: true })
-  await fs.writeFile(path.join(imageDirectory, filename), bytes, { flag: "wx" })
+  const storageKey = `site-images/${filename}`
+  await putStoredObject(storageKey, bytes, file.type)
   const url = `/api/site-images/${filename}`
   let previousImage: string | null = null
   let missingAccount = false
 
   try {
-    await registerStoredAsset({ storageKey: `site-images/${filename}`, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : "profile-image" })
+    await registerStoredAsset({ storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : "profile-image" })
     if (purpose === "profile") {
       const account = await prisma.user.findUnique({ where: { id: user.id }, select: { profileImage: true } })
       if (!account) {
@@ -54,16 +52,17 @@ export async function POST(request: Request) {
       await prisma.user.update({ where: { id: user.id }, data: { profileImage: url } })
     }
   } catch (error) {
-    await fs.rm(path.join(imageDirectory, filename), { force: true })
-    await removeStoredAsset(`site-images/${filename}`)
+    await deleteStoredObject(storageKey)
+    await removeStoredAsset(storageKey)
     if (missingAccount) return NextResponse.json({ error: "Administrator account not found." }, { status: 404 })
     throw error
   }
 
   const previousFilename = previousImage?.split("/").at(-1)
   if (previousFilename && /^[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(previousFilename)) {
-    await fs.rm(path.join(imageDirectory, previousFilename), { force: true })
-    await removeStoredAsset(`site-images/${previousFilename}`)
+    const previousStorageKey = `site-images/${previousFilename}`
+    await deleteStoredObject(previousStorageKey)
+    await removeStoredAsset(previousStorageKey)
   }
 
   return NextResponse.json({ url, name: file.name, purpose }, { status: 201 })
@@ -78,8 +77,9 @@ export async function DELETE() {
   await prisma.user.update({ where: { id: user.id }, data: { profileImage: null } })
   const filename = account.profileImage?.split("/").at(-1)
   if (filename && /^[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(filename)) {
-    await fs.rm(path.join(imageDirectory, filename), { force: true })
-    await removeStoredAsset(`site-images/${filename}`)
+    const storageKey = `site-images/${filename}`
+    await deleteStoredObject(storageKey)
+    await removeStoredAsset(storageKey)
   }
   return NextResponse.json({ success: true })
 }

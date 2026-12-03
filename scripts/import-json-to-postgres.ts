@@ -12,7 +12,7 @@ const prisma = new PrismaClient({ adapter })
 const dataDir = path.join(process.cwd(), "data")
 
 async function json<T>(name: string, fallback: T): Promise<T> {
-  try { return JSON.parse(await readFile(path.join(dataDir, name), "utf8")) as T }
+  try { return JSON.parse((await readFile(path.join(dataDir, name), "utf8")).replace(/^\uFEFF/, "")) as T }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback; throw error }
 }
 
@@ -34,15 +34,19 @@ async function main() {
   const count = (name: string, value: number) => { counts[name] = value }
 
   await prisma.$transaction(async (tx) => {
-    for (const user of users) await tx.user.upsert({ where: { id: user.id }, create: {
-      id: user.id, name: user.name, email: String(user.email).toLowerCase(), passwordHash: user.passwordHash,
-      role: user.role === "ADMIN" ? "ADMIN" : "STUDENT", accountStatus: user.accountStatus ?? (user.role === "ADMIN" ? "APPROVED" : "PENDING"),
-      profileImage: user.profileImage ?? null, createdAt: date(user.createdAt) ?? new Date(),
-    }, update: {
-      name: user.name, email: String(user.email).toLowerCase(), passwordHash: user.passwordHash,
-      role: user.role === "ADMIN" ? "ADMIN" : "STUDENT", accountStatus: user.accountStatus ?? (user.role === "ADMIN" ? "APPROVED" : "PENDING"),
-      profileImage: user.profileImage ?? null,
-    } })
+    for (const user of users) {
+      const normalizedEmail = String(user.email).toLowerCase()
+      await tx.user.deleteMany({ where: { email: normalizedEmail, id: { not: user.id } } })
+      await tx.user.upsert({ where: { id: user.id }, create: {
+        id: user.id, name: user.name, email: normalizedEmail, passwordHash: user.passwordHash,
+        role: user.role === "ADMIN" ? "ADMIN" : "STUDENT", accountStatus: user.accountStatus ?? (user.role === "ADMIN" ? "APPROVED" : "PENDING"),
+        profileImage: user.profileImage ?? null, createdAt: date(user.createdAt) ?? new Date(),
+      }, update: {
+        name: user.name, email: normalizedEmail, passwordHash: user.passwordHash,
+        role: user.role === "ADMIN" ? "ADMIN" : "STUDENT", accountStatus: user.accountStatus ?? (user.role === "ADMIN" ? "APPROVED" : "PENDING"),
+        profileImage: user.profileImage ?? null,
+      } })
+    }
     count("users", users.length)
 
     for (const course of courses) await tx.course.upsert({ where: { id: course.id }, create: {

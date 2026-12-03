@@ -1,10 +1,10 @@
-import fs from "fs/promises"
 import path from "path"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
 import { getCourses } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
+import { readStoredObject } from "@/lib/object-storage"
 
 const contentTypes: Record<string, string> = {
   ".pdf": "application/pdf",
@@ -51,12 +51,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   if (!attached) return NextResponse.json({ error: "Learning material not found." }, { status: 404 })
 
   const extension = path.extname(filename)
-  let file: Buffer
-  try {
-    file = await fs.readFile(path.join(process.cwd(), "data", "uploads", filename))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return NextResponse.json({ error: "Learning material not found." }, { status: 404 })
-    throw error
+  const file = await readStoredObject(`uploads/${filename}`)
+  if (!file) {
+    return NextResponse.json({ error: "Learning material not found." }, { status: 404 })
   }
   return new Response(new Uint8Array(file), {
     headers: {

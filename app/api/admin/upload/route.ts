@@ -1,9 +1,8 @@
 import crypto from "crypto"
-import fs from "fs/promises"
-import path from "path"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
+import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { prisma } from "@/lib/prisma"
@@ -45,14 +44,12 @@ export async function POST(request: Request) {
   const mimeType = isPdf ? "application/pdf" : file.type
 
   const filename = `${crypto.randomUUID()}${extension}`
-  const uploadDirectory = path.join(process.cwd(), "data", "uploads")
-  await fs.mkdir(uploadDirectory, { recursive: true })
-  const filePath = path.join(uploadDirectory, filename)
-  await fs.writeFile(filePath, data, { flag: "wx" })
+  const storageKey = `uploads/${filename}`
+  await putStoredObject(storageKey, data, mimeType)
   try {
-    await registerStoredAsset({ storageKey: `uploads/${filename}`, originalName: file.name, mimeType, sizeBytes: file.size, purpose: "course-material" })
+    await registerStoredAsset({ storageKey, originalName: file.name, mimeType, sizeBytes: file.size, purpose: "course-material" })
   } catch (error) {
-    await fs.rm(filePath, { force: true })
+    await deleteStoredObject(storageKey)
     throw error
   }
   return NextResponse.json({ name: file.name, url: `/api/materials/${filename}`, type: mimeType }, { status: 201 })
@@ -67,7 +64,7 @@ export async function DELETE(request: Request) {
   const storageKey = `uploads/${filename}`
   const asset = await prisma.storedAsset.findUnique({ where: { storageKey }, select: { purpose: true } })
   if (asset?.purpose !== "course-material") return NextResponse.json({ error: "This course PDF was not found." }, { status: 404 })
-  await fs.rm(path.join(process.cwd(), "data", "uploads", filename), { force: true })
+  await deleteStoredObject(storageKey)
   await removeStoredAsset(storageKey)
   return NextResponse.json({ success: true })
 }

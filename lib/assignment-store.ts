@@ -1,7 +1,6 @@
-import fs from "fs/promises"
-import path from "path"
 import crypto from "crypto"
 import { applyLatePenalty, isSubmittedLate } from "@/lib/grading"
+import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
 import { prisma } from "@/lib/prisma"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 
@@ -80,20 +79,18 @@ export async function submitAssignment(
     const submittedAt = new Date().toISOString()
     const isLate = isSubmittedLate(submittedAt, assignment.dueDate.toISOString())
     const fileKey = crypto.randomUUID()
-    const uploadDirectory = path.join(process.cwd(), "data", "assignment-submissions")
-    const filePath = path.join(uploadDirectory, `${fileKey}.pdf`)
-    await fs.mkdir(uploadDirectory, { recursive: true })
-    await fs.writeFile(filePath, pdf.bytes, { flag: "wx" })
+    const storageKey = `assignment-submissions/${fileKey}.pdf`
+    await putStoredObject(storageKey, pdf.bytes, "application/pdf")
     try {
-      await registerStoredAsset({ storageKey: `assignment-submissions/${fileKey}.pdf`, originalName: pdf.fileName, mimeType: "application/pdf", sizeBytes: pdf.fileSize, purpose: "assignment-submission" })
+      await registerStoredAsset({ storageKey, originalName: pdf.fileName, mimeType: "application/pdf", sizeBytes: pdf.fileSize, purpose: "assignment-submission" })
       const submission = await prisma.assignmentSubmission.create({ data: {
         assignmentId, studentId, fileKey, fileName: pdf.fileName, fileSize: pdf.fileSize,
         submittedAt: new Date(submittedAt), marks: null, feedback: "", isLate, latePenaltyPercent: assignment.latePenaltyPercent,
       } })
       return { submission: toSubmission(submission) }
     } catch (error) {
-      await fs.rm(filePath, { force: true })
-      await removeStoredAsset(`assignment-submissions/${fileKey}.pdf`)
+      await deleteStoredObject(storageKey)
+      await removeStoredAsset(storageKey)
       if ((error as { code?: string }).code === "P2002") return { error: "duplicate" }
       throw error
     }
@@ -120,12 +117,11 @@ export async function deleteStudentSubmissions(studentId: string) {
 }
 
 async function removeSubmissionFiles(submissions: Submission[]) {
-  const uploadDirectory = path.join(process.cwd(), "data", "assignment-submissions")
   await Promise.all(submissions.flatMap((submission) =>
     submission.fileKey && /^[0-9a-f-]{36}$/i.test(submission.fileKey)
       ? [(async () => {
         const storageKey = `assignment-submissions/${submission.fileKey}.pdf`
-        await fs.rm(path.join(uploadDirectory, `${submission.fileKey}.pdf`), { force: true })
+        await deleteStoredObject(storageKey)
         await removeStoredAsset(storageKey)
       })()]
       : [],

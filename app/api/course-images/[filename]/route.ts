@@ -1,9 +1,9 @@
-import fs from "fs/promises"
 import path from "path"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
 import { getCourses, getPublicCourses } from "@/lib/course-store"
+import { readStoredObject } from "@/lib/object-storage"
 
 const imageTypes: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png" }
 
@@ -29,17 +29,13 @@ export async function GET(
   ))
   if (!isPublic && user?.role !== "ADMIN") return NextResponse.json({ error: "This image is not available." }, { status: 403 })
 
-  try {
-    const bytes = await fs.readFile(path.join(process.cwd(), "data", "uploads", filename))
-    return new NextResponse(new Uint8Array(bytes), {
-      headers: {
-        "Content-Type": imageTypes[path.extname(filename).toLowerCase()] ?? "application/octet-stream",
-        "Cache-Control": isPublic ? "public, max-age=3600" : "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return NextResponse.json({ error: "Image not found." }, { status: 404 })
-    throw error
-  }
+  const bytes = await readStoredObject(`uploads/${filename}`)
+  if (!bytes) return NextResponse.json({ error: "Image not found." }, { status: 404 })
+  return new NextResponse(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": imageTypes[path.extname(filename).toLowerCase()] ?? "application/octet-stream",
+      "Cache-Control": isPublic ? "public, max-age=3600" : "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  })
 }
