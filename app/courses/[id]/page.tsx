@@ -13,6 +13,7 @@ import { EnrollButton } from "@/components/enroll-button"
 import { CourseSeatCount } from "@/components/course-seat-count"
 import { CourseReviews } from "@/components/course-reviews"
 import { CourseRatingSummary } from "@/components/course-rating-summary"
+import { DemoVideoFrame } from "@/components/demo-video-frame"
 import { CourseScheduleCalendar } from "@/components/course-schedule-calendar"
 import { courseWeekdays } from "@/lib/course-schedule"
 import { getCourseLearningPlan, getCourseLessons } from "@/lib/learning"
@@ -163,14 +164,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               return embedUrl ? (
                 <article key={`${lesson.moduleTitle}-${lesson.title}`} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                   <div className="aspect-video bg-slate-950">
-                    <iframe
-                      className="h-full w-full"
-                      src={embedUrl}
-                      title={`${lesson.title} — free course preview`}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                    />
+                    <DemoVideoFrame src={embedUrl} title={`${lesson.title} — free course preview`} />
                   </div>
                   <div className="p-4 sm:p-5">
                     <p className="text-xs font-semibold text-emerald-800">{lesson.moduleTitle} · Free preview</p>
@@ -290,7 +284,7 @@ function getYouTubeEmbedUrl(value: string) {
         ? url.searchParams.get("v") ?? ""
         : url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] ?? ""
     }
-    return /^[\w-]{11}$/.test(videoId) ? `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3` : null
+    return /^[\w-]{11}$/.test(videoId) ? `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&enablejsapi=1` : null
   } catch {
     return null
   }

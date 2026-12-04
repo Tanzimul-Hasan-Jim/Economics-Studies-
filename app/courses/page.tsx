@@ -30,10 +30,10 @@ function formatBatchStart(course: Pick<ManagedCourse, "kickoffAt" | "batch">) {
     const batchDate = course.batch.match(/^starts?\s+(.+)$/i)?.[1]
     startDate = batchDate ? new Date(batchDate) : null
   }
-  if (!startDate || Number.isNaN(startDate.getTime())) return "To be announced / তারিখ শিগগির জানানো হবে"
+  if (!startDate || Number.isNaN(startDate.getTime())) return "Upcoming Batch – Coming Soon"
 
-  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", dateStyle: "long" }
-  return `${startDate.toLocaleDateString("en-BD", options)} / ${startDate.toLocaleDateString("bn-BD", options)}`
+  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", dateStyle: "long", timeStyle: "short" }
+  return `${startDate.toLocaleString("en-BD", options)} / ${startDate.toLocaleString("bn-BD", options)} (Dhaka)`
 }
 
 function bilingualCourseCount(count: number) {

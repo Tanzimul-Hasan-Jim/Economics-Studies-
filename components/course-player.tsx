@@ -11,6 +11,7 @@ import { formatDhakaDateTime } from "@/lib/grading"
 import type { WeeklyCourseSchedule } from "@/lib/course-schedule"
 import { CourseScheduleCalendar } from "@/components/course-schedule-calendar"
 import { LessonQuestions } from "@/components/lesson-questions"
+import { isActiveDemoVideo, markDemoVideoPlaying, onDemoVideoMessage, pauseActiveDemoVideo, registerDemoVideo } from "@/lib/demo-video-coordination"
 
 type CourseAssignmentEvent = { id: string; title: string; dueDate: string }
 
@@ -72,6 +73,7 @@ export function CoursePlayer({
   const [clockNow, setClockNow] = useState(0)
   const playerRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
   const switchTimerRef = useRef<number | null>(null)
   const activeIndex = lessons.findIndex((lesson) => lesson.id === activeId)
   const activeLesson = activeIndex >= 0 ? lessons[activeIndex] : undefined
@@ -103,15 +105,12 @@ export function CoursePlayer({
   useEffect(() => {
     setPageOrigin(window.location.origin)
     function handlePlayerMessage(event: MessageEvent) {
+      onDemoVideoMessage(event)
       if (event.origin !== "https://www.youtube-nocookie.com" && event.origin !== "https://www.youtube.com") return
       if (typeof event.data !== "string") return
       try {
         const payload = JSON.parse(event.data) as { event?: string; info?: number | { playerState?: number } }
-        const state = payload.event === "onStateChange" && typeof payload.info === "number"
-          ? payload.info
-          : payload.event === "infoDelivery" && typeof payload.info === "object" && payload.info !== null
-            ? payload.info.playerState
-            : undefined
+        const state = payload.event === "onStateChange" && typeof payload.info === "number" ? payload.info : payload.event === "infoDelivery" && typeof payload.info === "object" && payload.info !== null ? payload.info.playerState : undefined
         if (state === 0) setVideoEnded(true)
         else if (state === 1) setVideoEnded(false)
       } catch {
@@ -124,6 +123,19 @@ export function CoursePlayer({
       if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    const frame = iframeRef.current
+    if (!video && !frame) return
+    const media = video ?? frame!
+    const unregister = registerDemoVideo(media)
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && isActiveDemoVideo(media)) pauseActiveDemoVideo()
+    }, { threshold: 0.15 })
+    observer.observe(media)
+    return () => { observer.disconnect(); unregister() }
+  }, [activeId, replayKey])
 
   useEffect(() => {
     setClockNow(Date.now())
@@ -219,12 +231,13 @@ export function CoursePlayer({
               <div className="relative aspect-video w-full bg-slate-950 text-white">
                 {activeLesson?.videoUrl && /\.(mp4|webm)(\?|$)/i.test(activeLesson.videoUrl) ? (
                   <video
+                    ref={videoRef}
                     key={`${activeLesson.id}-${replayKey}`}
                     controls
                     playsInline
                     poster={activeLesson.thumbnail}
                     onEnded={() => setVideoEnded(true)}
-                    onPlay={() => setVideoEnded(false)}
+                    onPlay={(event) => { markDemoVideoPlaying(event.currentTarget); setVideoEnded(false) }}
                     className="h-full w-full bg-black object-contain"
                     src={withCourseAccess(activeLesson.videoUrl, courseId)}
                   />
