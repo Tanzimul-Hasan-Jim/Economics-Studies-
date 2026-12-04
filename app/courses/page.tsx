@@ -343,7 +343,7 @@ export default function CoursesPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">{landingText("courses.eyebrow", t("catalog.catalog"))}</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? t("catalog.finding") : `${selectedClass ? `${selectedClass} Â· ` : studentLevel === "All" ? "" : `${studentLevel} Â· `}${formatCourseCount(filteredCourses.length, language, t)}`}</h2>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? t("catalog.finding") : `${selectedClass ? `${selectedClass} \u00b7 ` : studentLevel === "All" ? "" : `${studentLevel} \u00b7 `}${formatCourseCount(filteredCourses.length, language, t)}`}</h2>
           </div>
           {query || category !== "All" || studentLevel !== "All" || selectedClass || level !== "All" || savedOnly ? (
             <button type="button" onClick={() => { setQuery(""); setCategory("All"); setSelectedClass(null); updateStudentLevel("All"); setLevel("All"); setSavedOnly(false) }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
@@ -403,7 +403,7 @@ export default function CoursesPage() {
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:gap-2 sm:text-sm">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5"><Badge className="max-w-full bg-teal-50 text-teal-900">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="break-words font-semibold text-cyan-800">{localizedCourseCategory}</span></span>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 sm:px-2.5 sm:text-xs">
-                      <Star className="h-3 w-3 fill-current" /> {course.reviewCount ? `${course.rating.toFixed(1)} Â· ${course.reviewCount}` : t("catalog.noRatings")}
+                      <Star className="h-3 w-3 fill-current" /> {course.reviewCount ? `${course.rating.toFixed(1)} \u00b7 ${course.reviewCount}` : t("catalog.noRatings")}
                     </span>
                   </div>
                   <div>
