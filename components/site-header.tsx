@@ -19,8 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 const publicNavItems = [
-  { href: '/courses', label: 'Explore courses' },
-  { href: '/assistant', label: 'AI assistant' },
+  { href: '/courses', label: 'Explore courses / কোর্স দেখুন' },
+  { href: '/assistant', label: 'AI assistant / এআই সহায়ক' },
 ];
 
 export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
@@ -33,9 +33,9 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
   const navItems = [
     publicNavItems[0],
     ...(currentUser?.role === "ADMIN"
-      ? [{ href: "/admin", label: "Admin workspace" }]
+      ? [{ href: "/admin", label: "Admin workspace / অ্যাডমিন প্যানেল" }]
       : currentUser?.role === "STUDENT"
-        ? [{ href: "/dashboard/my-courses", label: "My learning" }]
+        ? [{ href: "/dashboard/my-courses", label: "My learning / আমার শেখা" }]
         : []),
     publicNavItems[1],
   ];
@@ -111,14 +111,14 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             </span>
           </Link>
 
-          <nav aria-label="Main navigation" className="site-nav hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/80 p-1 md:flex">
+          <nav aria-label="Main navigation / মূল নেভিগেশন" className="site-nav hidden items-center gap-0.5 rounded-full border border-slate-200/80 bg-slate-50/80 p-1 md:flex lg:gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined}
                 aria-current={pathname === item.href || pathname.startsWith(`${item.href}/`) ? 'page' : undefined}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${pathname === item.href || pathname.startsWith(`${item.href}/`) ? 'bg-white text-cyan-950 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm'}`}
+                className={`rounded-full px-2 py-2 text-xs font-semibold transition lg:px-4 lg:text-sm ${pathname === item.href || pathname.startsWith(`${item.href}/`) ? 'bg-white text-cyan-950 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm'}`}
               >
                 {item.label}
               </Link>
@@ -193,7 +193,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                 data-ripple
                 className="site-brand-gradient relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:shadow-lg"
               >
-                <span>Sign in</span>
+                <span>Sign in / প্রবেশ</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             ) : null}
@@ -216,7 +216,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             className="flex items-center justify-center gap-2 rounded-xl bg-cyan-50 px-3 py-2.5 text-sm font-bold text-cyan-900 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700 focus-visible:ring-offset-2"
           >
             <MessageCircle aria-hidden="true" className="h-4 w-4" />
-            AI study assistant
+            AI study assistant / এআই সহায়ক
           </Link>
         </div>
 
