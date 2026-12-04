@@ -24,7 +24,7 @@ export function CatalogPageEditor() {
   useEffect(() => {
     request<LandingPageSettings>()
       .then(setSettings)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Unable to load Courses page settings."))
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Unable to load landing page settings."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -49,22 +49,22 @@ export function CatalogPageEditor() {
         body: JSON.stringify(settings),
       })
       setSettings(saved)
-      setNotice("Courses page settings saved.")
+      setNotice("Landing page settings saved.")
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save Courses page settings.")
+      setError(cause instanceof Error ? cause.message : "Unable to save landing page settings.")
     } finally {
       setSaving(false)
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-20 text-slate-500"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Loading Courses page settings...</div>
-  if (!settings) return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error || "Courses page settings could not be loaded."}</div>
+  if (loading) return <div className="flex items-center justify-center py-20 text-slate-500"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Loading landing page settings...</div>
+  if (!settings) return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error || "Landing page settings could not be loaded."}</div>
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800">Student catalog · /courses</p>
-        <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Courses page settings</h2>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-800">Public landing page · /</p>
+        <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Landing page settings</h2>
         <p className="mt-1 text-sm text-slate-600">Choose which filters appear above the course list. Quick Select: Top Classes stays visible.</p>
       </div>
       <Card className="space-y-4 p-5 sm:p-6">
@@ -82,7 +82,7 @@ export function CatalogPageEditor() {
       </Card>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
       {notice ? <p role="status" className="text-sm text-emerald-700">{notice}</p> : null}
-      <Button onClick={save} disabled={saving} className="bg-slate-950 text-white hover:bg-cyan-800"><Save className="mr-2 h-4 w-4" />{saving ? "Saving..." : "Save Courses page settings"}</Button>
+      <Button onClick={save} disabled={saving} className="bg-slate-950 text-white hover:bg-cyan-800"><Save className="mr-2 h-4 w-4" />{saving ? "Saving..." : "Save landing page settings"}</Button>
     </div>
   )
 }

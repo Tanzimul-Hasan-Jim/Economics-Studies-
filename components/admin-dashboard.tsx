@@ -6,7 +6,6 @@ import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, Graduati
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { LandingPageEditor } from "@/components/landing-page-editor"
 import { CatalogPageEditor } from "@/components/catalog-page-editor"
 import { ProfileEditor } from "@/components/admin-profile-editor"
 import { CourseScheduleEditor } from "@/components/course-schedule-editor"
@@ -177,7 +176,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
-  const [tab, setTab] = useState<"courses" | "catalog" | "assignments" | "questions" | "students" | "payments" | "security" | "landing" | "profile">("courses")
+  const [tab, setTab] = useState<"courses" | "catalog" | "assignments" | "questions" | "students" | "payments" | "security" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], assignments: [], submissions: [], enrollments: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -542,13 +541,12 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   const tabs = [
     { id: "courses" as const, label: "Courses", icon: BookOpen },
-    { id: "catalog" as const, label: "Courses page", icon: LayoutDashboard },
+    { id: "catalog" as const, label: "Landing page", icon: LayoutDashboard },
     { id: "assignments" as const, label: "Assignments", icon: ClipboardList },
     { id: "questions" as const, label: "Lesson Q&A", icon: MessageCircle },
     { id: "students" as const, label: "Students & enrollments", icon: Users },
     { id: "payments" as const, label: "Payments", icon: CreditCard },
     { id: "security" as const, label: "Login security", icon: ShieldAlert },
-    { id: "landing" as const, label: "Homepage", icon: LayoutDashboard },
     { id: "profile" as const, label: "Admin profile", icon: UserRound },
   ]
 
@@ -671,7 +669,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </Card>
               </div> : null}
               <Card className="p-5 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure Courses page</Button><Button variant="outline" onClick={() => setTab("landing")}>Arrange homepage courses</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
                 <div className="space-y-3">
                   {data.courses.length ? data.courses.map((course) => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
                     <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `Scheduled · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? "Draft — not visible to students" : "Published"}</p></div>
@@ -753,7 +751,6 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "security" ? <SessionPolicyPanel /> : null}
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
-          {tab === "landing" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
           {tab === "profile" ? <ProfileEditor /> : null}
         </>
       )}

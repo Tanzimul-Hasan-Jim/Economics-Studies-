@@ -18,7 +18,7 @@ export default async function AdminPage() {
     <AdminLessonQuestionNotifier />
     <div className="mx-auto mt-6 flex max-w-7xl flex-wrap items-center gap-3 px-4 sm:px-6 lg:px-8">
       <Button asChild variant="outline" className="border-slate-300 bg-white text-slate-800">
-        <Link href="/courses" target="_blank" rel="noreferrer"><Home className="mr-2 h-4 w-4" />Open Courses page</Link>
+        <Link href="/" target="_blank" rel="noreferrer"><Home className="mr-2 h-4 w-4" />Open landing page</Link>
       </Button>
       <Button asChild className="bg-cyan-800 text-white hover:bg-cyan-700">
         <Link href="/admin/preview/courses"><Eye className="mr-2 h-4 w-4" />Preview student course view</Link>
