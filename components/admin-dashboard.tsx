@@ -8,6 +8,7 @@ import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, Graduati
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CatalogPageEditor } from "@/components/catalog-page-editor"
+import { LandingPageEditor } from "@/components/landing-page-editor"
 import { ProfileEditor } from "@/components/admin-profile-editor"
 import { CourseScheduleEditor } from "@/components/course-schedule-editor"
 import { PaymentAdminPanel } from "@/components/payment-admin-panel"
@@ -184,7 +185,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { t } = useLanguage()
-  const [tab, setTab] = useState<"courses" | "catalog" | "assignments" | "questions" | "students" | "payments" | "security" | "profile">("courses")
+  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "payments" | "security" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], assignments: [], submissions: [], enrollments: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -206,7 +207,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
@@ -561,6 +562,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const tabs = [
     { id: "courses" as const, label: t("admin.tab.courses"), icon: BookOpen },
     { id: "catalog" as const, label: t("admin.tab.catalog"), icon: LayoutDashboard },
+    { id: "showcase" as const, label: t("admin.tab.showcase"), icon: GraduationCap },
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
     { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
     { id: "students" as const, label: t("admin.tab.students"), icon: Users },
@@ -688,7 +690,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </Card>
               </div> : null}
               <Card className="p-5 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button variant="outline" onClick={() => setTab("showcase")}>Manage hero showcase</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
                 <div className="space-y-3">
                   {data.courses.length ? data.courses.map((course) => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
                     <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `Scheduled · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? "Draft — not visible to students" : "Published"}</p></div>
@@ -770,6 +772,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "security" ? <SessionPolicyPanel /> : null}
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
+          {tab === "showcase" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
           {tab === "profile" ? <ProfileEditor /> : null}
         </>
       )}

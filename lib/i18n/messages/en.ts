@@ -426,6 +426,7 @@ const en = {
   "admin.navLabel": "Admin sections",
   "admin.tab.courses": "Courses",
   "admin.tab.catalog": "Landing page",
+  "admin.tab.showcase": "Hero showcase",
   "admin.tab.assignments": "Assignments",
   "admin.tab.questions": "Lesson Q&A",
   "admin.tab.students": "Students & enrollments",

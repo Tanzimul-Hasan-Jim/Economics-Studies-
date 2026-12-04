@@ -428,6 +428,7 @@ const bn: Record<keyof typeof en, string> = {
   "admin.navLabel": "প্রশাসন বিভাগ",
   "admin.tab.courses": "কোর্স",
   "admin.tab.catalog": "ল্যান্ডিং পেজ",
+  "admin.tab.showcase": "হিরো শোকেস",
   "admin.tab.assignments": "অ্যাসাইনমেন্ট",
   "admin.tab.questions": "পাঠের প্রশ্নোত্তর",
   "admin.tab.students": "শিক্ষার্থী ও ভর্তি",
