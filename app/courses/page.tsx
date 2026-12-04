@@ -245,7 +245,7 @@ export default function CoursesPage() {
             </p>
           ) : null}
         </div>
-        <div className="hidden lg:block lg:col-span-7"><HeroShowcase showcase={heroShowcase} /></div>
+        <div className="hidden min-w-0 lg:col-span-7 lg:block"><HeroShowcase showcase={heroShowcase} /></div>
         </div>
       </RevealSection>
 

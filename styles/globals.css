@@ -122,6 +122,20 @@ html[lang="bn"] body {
 }
 
 @layer components {
+  .hero-showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(19.25rem, auto);
+    align-items: stretch;
+    gap: 1rem;
+    width: 100%;
+    min-width: 0;
+  }
+  .hero-showcase-grid > article {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+  }
   .course-card {
     transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
   }
