@@ -24,6 +24,8 @@ export default async function LiveUpdatesPage() {
     id: row.id,
     title: row.title,
     message: row.message,
+    title_bn: row.titleBn,
+    message_bn: row.messageBn,
     category: row.category,
     created_at: row.createdAt,
   }))

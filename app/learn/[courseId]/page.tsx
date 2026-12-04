@@ -36,6 +36,7 @@ export default async function LearnCoursePage({
     <CoursePlayer
       courseId={courseId}
       courseTitle={course.title}
+      courseLocalizedTitle={course.localized?.title}
       whatsappGroupUrl={course.whatsappGroupUrl && isWhatsAppGroupInviteUrl(course.whatsappGroupUrl) ? course.whatsappGroupUrl : undefined}
       lessons={lessons}
       scheduledLessons={allLessons}

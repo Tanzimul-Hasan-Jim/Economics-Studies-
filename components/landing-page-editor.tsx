@@ -24,6 +24,28 @@ const sectionLabels: Record<LandingSectionId, string> = {
 }
 
 const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
+const localizedLandingFields: { key: string; label: string; multiline?: boolean }[] = [
+  { key: "hero.eyebrow", label: "Hero eyebrow" },
+  { key: "hero.headline", label: "Hero headline 1" },
+  { key: "hero.accent", label: "Hero headline 2" },
+  { key: "hero.headlineEnd", label: "Hero headline 3" },
+  { key: "hero.description", label: "Hero description", multiline: true },
+  { key: "hero.primaryLabel", label: "Primary button" },
+  { key: "hero.secondaryLabel", label: "Secondary button" },
+  { key: "hero.studentLevelSelector.title", label: "Class picker heading" },
+  { key: "hero.studentLevelSelector.description", label: "Class picker description", multiline: true },
+  { key: "categories.eyebrow", label: "Categories eyebrow" },
+  { key: "categories.title", label: "Categories heading" },
+  { key: "courses.eyebrow", label: "Courses eyebrow" },
+  { key: "courses.title", label: "Courses heading" },
+  { key: "courses.description", label: "Courses description", multiline: true },
+  { key: "benefits.eyebrow", label: "Benefits eyebrow" },
+  { key: "benefits.title", label: "Benefits heading" },
+  { key: "benefits.description", label: "Benefits description", multiline: true },
+  { key: "closing.title", label: "Closing heading" },
+  { key: "closing.description", label: "Closing description", multiline: true },
+  { key: "closing.buttonLabel", label: "Closing button" },
+] as const
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
@@ -53,6 +75,16 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
     setSettings((current) => current ? update(current) : current)
     setError("")
     setNotice("")
+  }
+
+  function updateLocalizedContent(key: string, language: "en" | "bn", value: string) {
+    updateSettings((current) => ({
+      ...current,
+      localizedContent: {
+        ...current.localizedContent,
+        [key]: { ...current.localizedContent[key], [language]: value },
+      },
+    }))
   }
 
   function moveSection(sectionId: LandingSectionId, direction: -1 | 1) {
@@ -199,6 +231,21 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
 
       {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
       {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
+
+      <Card className="space-y-4 p-5 sm:p-6">
+        <div><h3 className="font-bold text-slate-950">Bilingual landing page copy</h3><p className="mt-1 text-sm text-slate-500">Add English and Bengali versions for public landing page text. Empty translations fall back to the existing copy.</p></div>
+        <div className="space-y-4">
+          {localizedLandingFields.map(({ key, label, multiline }) => <fieldset key={key} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+            <legend className="px-1 text-xs font-semibold text-slate-600">{label}</legend>
+            <label className="text-sm font-medium text-slate-700">English
+              {multiline ? <textarea maxLength={300} rows={2} className={inputClass} value={settings.localizedContent[key]?.en ?? ""} onChange={(event) => updateLocalizedContent(key, "en", event.target.value)} /> : <input maxLength={300} className={inputClass} value={settings.localizedContent[key]?.en ?? ""} onChange={(event) => updateLocalizedContent(key, "en", event.target.value)} />}
+            </label>
+            <label className="text-sm font-medium text-slate-700">বাংলা
+              {multiline ? <textarea maxLength={300} rows={2} className={inputClass} value={settings.localizedContent[key]?.bn ?? ""} onChange={(event) => updateLocalizedContent(key, "bn", event.target.value)} /> : <input maxLength={300} className={inputClass} value={settings.localizedContent[key]?.bn ?? ""} onChange={(event) => updateLocalizedContent(key, "bn", event.target.value)} />}
+            </label>
+          </fieldset>)}
+        </div>
+      </Card>
 
       <Card className="space-y-5 p-5 sm:p-6">
         <div><h3 className="font-bold text-slate-950">Site logo</h3><p className="mt-1 text-sm text-slate-500">Upload a logo shown in the site header and footer. JPG, PNG, or WebP up to 5 MB.</p></div>

@@ -1,13 +1,100 @@
 import { prisma } from "@/lib/prisma"
+import { z } from "zod"
 
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
 import { demoCourses } from "@/lib/demo-courses"
 import { courses as catalogCourses } from "@/lib/site-data"
+import type { LocalizedText } from "@/lib/i18n/types"
 
-export type CourseMaterial = { name: string; url: string; type: string }
-export type QuizQuestion = { prompt: string; options: string[]; correctOption: number; explanation?: string }
+export type LocalizedCourseContent = {
+  version: 1
+  title?: LocalizedText
+  category?: LocalizedText
+  shortDescription?: LocalizedText
+  description?: LocalizedText
+  batchName?: LocalizedText
+  instructor?: LocalizedText
+  features?: Array<{ id: string; title: LocalizedText; description?: LocalizedText }>
+  modules?: Array<{ id: string; title: LocalizedText; lessons?: Array<{ id: string; title: LocalizedText }> }>
+}
+const localizedTextSchema = z.object({ en: z.string().max(5000).optional(), bn: z.string().max(5000).optional() }).strict()
+const localizedOptionsSchema = z.object({ en: z.array(z.string().max(300)).max(6).optional(), bn: z.array(z.string().max(300)).max(6).optional() }).strict()
+function safeLocalizedText(value: unknown): LocalizedText | undefined {
+  const parsed = localizedTextSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
+
+function sanitizeLessonTranslations(lesson: ManagedLesson): ManagedLesson {
+  const localizedTitle = safeLocalizedText(lesson.localizedTitle)
+  return {
+    ...lesson,
+    ...(localizedTitle ? { localizedTitle } : { localizedTitle: undefined }),
+    ...(lesson.materials ? { materials: lesson.materials.map((material) => {
+      const localizedName = safeLocalizedText(material.localizedName)
+      return { ...material, ...(localizedName ? { localizedName } : { localizedName: undefined }) }
+    }) } : {}),
+    ...(lesson.submodules ? { submodules: lesson.submodules.map(sanitizeLessonTranslations) } : {}),
+  }
+}
+
+function sanitizeModuleTranslations(module: ManagedModule): ManagedModule {
+  const localizedTitle = safeLocalizedText(module.localizedTitle)
+  return {
+    ...module,
+    ...(localizedTitle ? { localizedTitle } : { localizedTitle: undefined }),
+    lessons: module.lessons.map(sanitizeLessonTranslations),
+    ...(module.liveClasses ? { liveClasses: module.liveClasses.map((liveClass) => {
+      const localizedLiveTitle = safeLocalizedText(liveClass.localizedTitle)
+      return { ...liveClass, ...(localizedLiveTitle ? { localizedTitle: localizedLiveTitle } : { localizedTitle: undefined }) }
+    }) } : {}),
+    ...(module.quiz ? (() => {
+      const localizedQuizTitle = safeLocalizedText(module.quiz?.localizedTitle)
+      return { quiz: {
+        ...module.quiz,
+        ...(localizedQuizTitle ? { localizedTitle: localizedQuizTitle } : { localizedTitle: undefined }),
+        questions: module.quiz.questions.map((question) => {
+          const localizedPrompt = safeLocalizedText(question.localizedPrompt)
+          const localizedExplanation = safeLocalizedText(question.localizedExplanation)
+          const localizedOptions = localizedOptionsSchema.safeParse(question.localizedOptions)
+          return {
+            ...question,
+            ...(localizedPrompt ? { localizedPrompt } : { localizedPrompt: undefined }),
+            ...(localizedExplanation ? { localizedExplanation } : { localizedExplanation: undefined }),
+            ...(localizedOptions.success ? { localizedOptions: localizedOptions.data } : { localizedOptions: undefined }),
+          }
+        }),
+      } }
+    })() : {}),
+  }
+}
+export const localizedCourseContentSchema = z.object({
+  version: z.literal(1),
+  title: localizedTextSchema.optional(),
+  category: localizedTextSchema.optional(),
+  shortDescription: localizedTextSchema.optional(),
+  description: localizedTextSchema.optional(),
+  batchName: localizedTextSchema.optional(),
+  instructor: localizedTextSchema.optional(),
+  features: z.array(z.object({ id: z.string().max(100), title: localizedTextSchema, description: localizedTextSchema.optional() })).max(100).optional(),
+  modules: z.array(z.object({ id: z.string().max(100), title: localizedTextSchema, lessons: z.array(z.object({ id: z.string().max(100), title: localizedTextSchema })).max(100).optional() })).max(100).optional(),
+}).strict()
+
+export function mergeLocalizedCourseContent(existing: LocalizedCourseContent | undefined, incoming: LocalizedCourseContent | undefined): LocalizedCourseContent | undefined {
+  if (!incoming) return existing
+  const result: LocalizedCourseContent = { ...existing, ...incoming, version: 1 }
+  for (const key of ["title", "category", "shortDescription", "description", "batchName", "instructor"] as const) {
+    const next = incoming[key]
+    if (next) result[key] = { ...existing?.[key], ...next }
+    else if (existing?.[key]) result[key] = existing[key]
+  }
+  return result
+}
+
+export type CourseMaterial = { name: string; url: string; type: string; localizedName?: LocalizedText }
+export type QuizQuestion = { prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] }; correctOption: number; explanation?: string; localizedExplanation?: LocalizedText }
 export type CourseQuiz = {
   title: string
+  localizedTitle?: LocalizedText
   availableOn: string
   deadlineAt?: string
   latePenaltyPercent?: number
@@ -15,10 +102,11 @@ export type CourseQuiz = {
   practice?: boolean
   questions: QuizQuestion[]
 }
-export type CourseLiveClass = { title: string; startAt: string; url?: string }
+export type CourseLiveClass = { title: string; localizedTitle?: LocalizedText; startAt: string; url?: string }
 export type ManagedLesson = {
   id?: string
   title: string
+  localizedTitle?: LocalizedText
   videoUrl?: string
   releaseAt?: string
   thumbnail?: string
@@ -29,6 +117,7 @@ export type ManagedLesson = {
 export type ManagedModule = {
   id?: string
   title: string
+  localizedTitle?: LocalizedText
   duration?: string
   startAt?: string
   lessons: ManagedLesson[]
@@ -36,6 +125,7 @@ export type ManagedModule = {
   quiz?: CourseQuiz
 }
 export type ManagedCourse = (typeof catalogCourses)[number] & {
+  localized?: LocalizedCourseContent
   studentLevel: string
   whatsappGroupUrl?: string
   published?: boolean
@@ -74,7 +164,15 @@ export async function getCourses(): Promise<ManagedCourse[]> {
   ])
   const deletedIds = new Set(deletedRows.map((row) => row.courseId))
   const savedCourses: ManagedCourse[] = rows.length
-    ? rows.map((row) => row.data as unknown as ManagedCourse)
+    ? rows.map((row) => {
+      const data = row.data as unknown as ManagedCourse
+      const localized = localizedCourseContentSchema.safeParse(data.localized)
+      return {
+        ...data,
+        ...(localized.success ? { localized: localized.data } : { localized: undefined }),
+        ...(Array.isArray(data.content) ? { content: data.content.map(sanitizeModuleTranslations) } : {}),
+      }
+    })
     : catalogCourses.map((course) => ({ ...course, studentLevel: "Honours" }))
   const normalizedCourses = savedCourses.map((course) => {
     const isTemporaryScheduleDemo = course.id === "demo-hsc-second-paper"

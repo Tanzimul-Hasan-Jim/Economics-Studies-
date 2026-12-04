@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
 
 export function readableTextColor(hex: string) {
   const red = Number.parseInt(hex.slice(1, 3), 16) / 255
@@ -44,6 +45,10 @@ const itemSchema = z.object({
 })
 
 export const landingPageSchema = z.object({
+  localizedContent: z.record(
+    z.string().trim().min(1).max(120),
+    z.object({ en: z.string().trim().max(300).optional(), bn: z.string().trim().max(300).optional() }).strict(),
+  ).default({}),
   logoUrl: z.string().trim().max(500).default("")
     .refine((value) => !value || /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value), "Upload a valid site logo image."),
   catalogFilters: z.object({
@@ -118,7 +123,12 @@ export const landingPageSchema = z.object({
 
 export type LandingPageSettings = z.infer<typeof landingPageSchema>
 
+export function resolveLandingContent(settings: LandingPageSettings, key: string, language: Language, base?: string | null, fallback = "") {
+  return resolveLocalizedField(settings.localizedContent[key], language, base, fallback)
+}
+
 export const defaultLandingPageSettings: LandingPageSettings = {
+  localizedContent: {},
   logoUrl: "",
   catalogFilters: {
     showClassFilter: true,

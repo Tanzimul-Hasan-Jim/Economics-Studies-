@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useLanguage } from "@/components/language-provider"
 
 export default function LoginPage() {
+  const { t } = useLanguage()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -82,8 +84,8 @@ export default function LoginPage() {
         throw new Error(result.error || "Unable to sign in. Please try again.")
       }
 
-      toast.success(`আবার স্বাগতম, ${result.user.name}!`, {
-        description: role === "ADMIN" ? "আপনার Admin workspace প্রস্তুত।" : "আপনার শেখার যাত্রা চালিয়ে যান।",
+      toast.success(t("auth.welcome").replace("{{name}}", result.user.name), {
+        description: role === "ADMIN" ? t("auth.adminReady") : t("auth.continueJourney"),
       })
       localStorage.setItem("economics-session-changed", String(Date.now()))
       const next = new URLSearchParams(window.location.search).get("next")
@@ -121,19 +123,19 @@ export default function LoginPage() {
           <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-cyan-100 text-cyan-800">
             <LockKeyhole className="h-5 w-5" />
           </div>
-          <CardTitle className="text-2xl font-bold">{role === "ADMIN" ? "Administrator sign in" : "Student sign in"}</CardTitle>
-          <CardDescription>Sign in to access your {role === "ADMIN" ? "course management workspace" : "economics learning dashboard"}.</CardDescription>
+          <CardTitle className="text-2xl font-bold">{role === "ADMIN" ? t("auth.adminSignIn") : t("auth.studentSignIn")}</CardTitle>
+          <CardDescription>{t("auth.signInToAccess").replace("{{area}}", t(role === "ADMIN" ? "auth.courseWorkspace" : "auth.learningDashboard"))}</CardDescription>
         </CardHeader>
         <CardContent>
           {!checkingSession && activeSession ? <div className="mb-5 rounded-xl border border-cyan-200 bg-cyan-50 p-4">
-            <p className="text-sm font-bold text-cyan-950">Already signed in as {activeSession.name} ({activeSession.role === "ADMIN" ? "Administrator" : "Student"}).</p>
+            <p className="text-sm font-bold text-cyan-950">{t("auth.alreadySignedIn").replace("{{name}}", activeSession.name).replace("{{role}}", t(activeSession.role === "ADMIN" ? "auth.admin" : "auth.student"))}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" onClick={continueExistingSession} className="rounded-full bg-cyan-800 text-white hover:bg-cyan-700">Continue to {activeSession.role === "ADMIN" ? "Admin workspace" : "Student dashboard"}</Button>
-              <Button type="button" variant="outline" disabled={isSigningOut} onClick={signOutExistingSession} className="rounded-full">{isSigningOut ? "Signing out..." : "Sign out and switch account"}</Button>
+              <Button type="button" onClick={continueExistingSession} className="rounded-full bg-cyan-800 text-white hover:bg-cyan-700">{t(activeSession.role === "ADMIN" ? "auth.continueAsAdmin" : "auth.continueAsStudent")}</Button>
+              <Button type="button" variant="outline" disabled={isSigningOut} onClick={signOutExistingSession} className="rounded-full">{isSigningOut ? t("auth.signingOut") : t("auth.signOutSwitch")}</Button>
             </div>
           </div> : null}
-          <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" aria-label="Choose account type">
-            {([["STUDENT", "Student", GraduationCap], ["ADMIN", "Admin", ShieldCheck]] as const).map(([value, label, Icon]) => (
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" aria-label={t("auth.chooseType")}>
+            {([["STUDENT", t("auth.student"), GraduationCap], ["ADMIN", t("auth.admin"), ShieldCheck]] as const).map(([value, label, Icon]) => (
               <button key={value} type="button" onClick={() => { setRole(value); setError("") }} aria-pressed={role === value}
                 className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${role === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>
                 <Icon className="h-4 w-4" /> {label}
@@ -142,7 +144,7 @@ export default function LoginPage() {
           </div>
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("auth.email")}</Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <Input
@@ -159,9 +161,9 @@ export default function LoginPage() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("auth.password")}</Label>
                 <Link href="/forgot-password" className="text-sm text-slate-600 hover:text-slate-900">
-                  Forgot password?
+                  {t("auth.forgotPassword")}
                 </Link>
               </div>
               <div className="relative">
@@ -170,7 +172,7 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t("auth.enterPassword")}
                   autoComplete="current-password"
                   className="pr-11"
                   required
@@ -192,25 +194,25 @@ export default function LoginPage() {
             ) : null}
 
             <Button type="submit" className="w-full rounded-full bg-cyan-300 text-slate-950 hover:bg-cyan-200" disabled={isSubmitting}>
-              {isSubmitting ? "Signing in..." : "Sign in"}
+              {isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </form>
 
           {suspension && role === "STUDENT" ? <div className="mt-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
-            <p className="font-semibold">This account is temporarily suspended</p>
-            <p className="text-sm">Suspension until: {new Date(suspension.until).toLocaleString()}</p>
-            {suspension.pending ? <p role="status" className="text-sm font-medium text-emerald-800">Your request is waiting for admin approval.</p> : <>
-              <label className="flex items-start gap-2 text-sm leading-5"><input type="checkbox" checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)} className="mt-1" />I agree to use this account on no more than 2 devices at once. To use a new device, I will first sign out from an existing device.</label>
-              <Button type="button" disabled={!agreementAccepted || appealSending || !email || !password} onClick={submitAppeal} className="w-full bg-cyan-800 text-white hover:bg-cyan-700">{appealSending ? "Sending request..." : "Submit for admin approval"}</Button>
+            <p className="font-semibold">{t("auth.accountSuspended")}</p>
+            <p className="text-sm">{t("auth.suspendedUntil")} {new Date(suspension.until).toLocaleString()}</p>
+            {suspension.pending ? <p role="status" className="text-sm font-medium text-emerald-800">{t("auth.appealPending")}</p> : <>
+              <label className="flex items-start gap-2 text-sm leading-5"><input type="checkbox" checked={agreementAccepted} onChange={(event) => setAgreementAccepted(event.target.checked)} className="mt-1" />{t("auth.deviceAgreement")}</label>
+              <Button type="button" disabled={!agreementAccepted || appealSending || !email || !password} onClick={submitAppeal} className="w-full bg-cyan-800 text-white hover:bg-cyan-700">{appealSending ? t("auth.sending") : t("auth.submitAppeal")}</Button>
             </>}
             {appealMessage ? <p role="status" className="text-sm text-emerald-800">{appealMessage}</p> : null}
           </div> : null}
 
           {role === "STUDENT" ? <p className="mt-6 text-center text-sm text-slate-600">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-slate-900 hover:underline">Create one</Link>
-          </p> : <p className="mt-6 text-center text-xs leading-5 text-slate-500">Admin accounts are provisioned by the site owner. If you are setting up this site, configure <code className="rounded bg-slate-100 px-1">ADMIN_EMAIL</code> and <code className="rounded bg-slate-100 px-1">ADMIN_PASSWORD</code> in the server environment first.</p>}
+            {t("auth.noAccount")} {" "}
+            <Link href="/signup" className="font-semibold text-slate-900 hover:underline">{t("auth.createOne")}</Link>
+          </p> : <p className="mt-6 text-center text-xs leading-5 text-slate-500">{t("auth.adminProvisioned")} If you are setting up this site, configure <code className="rounded bg-slate-100 px-1">ADMIN_EMAIL</code> and <code className="rounded bg-slate-100 px-1">ADMIN_PASSWORD</code> in the server environment first.</p>}
         </CardContent>
       </Card>
     </div>

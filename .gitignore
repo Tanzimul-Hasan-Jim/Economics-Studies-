@@ -33,3 +33,6 @@ next-env.d.ts
 # Local database exports, accounts, payment data, and uploaded files
 /data/
 .neon
+
+.vercel
+.env*

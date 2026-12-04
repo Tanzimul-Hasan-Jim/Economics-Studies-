@@ -9,10 +9,12 @@ export const dynamic = "force-dynamic"
 
 const createSchema = z.object({
   id: z.string().uuid().optional(),
-  title: z.string().trim().min(1).max(160),
-  message: z.string().trim().min(1).max(1000),
+  title: z.string().trim().max(160).optional().default(""),
+  message: z.string().trim().max(1000).optional().default(""),
+  titleBn: z.string().trim().max(160).optional().default(""),
+  messageBn: z.string().trim().max(1000).optional().default(""),
   category: z.string().trim().min(1).max(40).default("notice"),
-})
+}).refine((data) => Boolean(data.title || data.titleBn) && Boolean(data.message || data.messageBn), "Enter a title and message in at least one language.")
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
@@ -37,8 +39,8 @@ export async function POST(request: Request) {
 
   const id = parsed.data.id ?? crypto.randomUUID()
   const rows = await prisma.$queryRaw<Array<{ txid: string }>>`
-    INSERT INTO "live_announcements" ("id", "title", "message", "category", "created_at")
-    VALUES (${id}::uuid, ${parsed.data.title}, ${parsed.data.message}, ${parsed.data.category}, NOW())
+    INSERT INTO "live_announcements" ("id", "title", "message", "title_bn", "message_bn", "category", "created_at")
+    VALUES (${id}::uuid, ${parsed.data.title || parsed.data.titleBn}, ${parsed.data.message || parsed.data.messageBn}, ${parsed.data.titleBn || null}, ${parsed.data.messageBn || null}, ${parsed.data.category}, NOW())
     RETURNING pg_current_xact_id()::text AS txid
   `
   const row = rows[0]

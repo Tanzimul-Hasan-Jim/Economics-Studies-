@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 
 import { getCourses } from "@/lib/course-store"
 import type { CourseMaterial } from "@/lib/course-store"
+import type { LocalizedText } from "@/lib/i18n/types"
 
 export type EnrollmentRecord = {
   userId: string
@@ -15,7 +16,9 @@ export type CourseLesson = {
   id: string
   weekIndex: number
   moduleTitle: string
+  localizedModuleTitle?: LocalizedText
   title: string
+  localizedTitle?: LocalizedText
   order: number
   videoUrl?: string
   releaseAt?: string
@@ -25,10 +28,12 @@ export type CourseLesson = {
 export type CourseLearningWeek = {
   index: number
   title: string
+  localizedTitle?: LocalizedText
   startAt: string
-  liveClasses: Array<{ title: string; startAt: string; hasLink: boolean }>
+  liveClasses: Array<{ title: string; localizedTitle?: LocalizedText; startAt: string; hasLink: boolean }>
   quiz: {
     title: string
+    localizedTitle?: LocalizedText
     availableOn: string
     deadlineAt?: string
     latePenaltyPercent?: number
@@ -49,7 +54,9 @@ export async function getCourseLessons(courseId: string, includeScheduled = fals
           id: lesson.id || `${moduleIndex + 1}-${lessonIndex + 1}`,
           weekIndex: moduleIndex,
           moduleTitle: module.title,
+          localizedModuleTitle: module.localizedTitle,
           title: lesson.title,
+          localizedTitle: lesson.localizedTitle,
           order: moduleIndex * 100 + lessonIndex,
           videoUrl: lesson.videoUrl,
           releaseAt: lesson.releaseAt || module.startAt || getWeekStart(course.kickoffAt, moduleIndex),
@@ -60,7 +67,9 @@ export async function getCourseLessons(courseId: string, includeScheduled = fals
           id: submodule.id || `${moduleIndex + 1}-${lessonIndex + 1}-${submoduleIndex + 1}`,
           weekIndex: moduleIndex,
           moduleTitle: `${module.title} · ${lesson.title}`,
+          localizedModuleTitle: module.localizedTitle,
           title: submodule.title,
+          localizedTitle: submodule.localizedTitle,
           order: moduleIndex * 100 + lessonIndex * 10 + submoduleIndex,
           videoUrl: submodule.videoUrl,
           releaseAt: submodule.releaseAt || lesson.releaseAt || module.startAt || getWeekStart(course.kickoffAt, moduleIndex),
@@ -90,6 +99,7 @@ export async function getCourseLearningPlan(courseId: string) {
   if (!course) return []
   return (course.content ?? course.curriculum.map((module) => ({
     title: module.title,
+    localizedTitle: undefined,
     duration: module.duration,
     startAt: "",
     lessons: module.items.map((title) => ({ title })),
@@ -98,14 +108,17 @@ export async function getCourseLearningPlan(courseId: string) {
   }))).map((module, weekIndex): CourseLearningWeek => ({
     index: weekIndex,
     title: module.title,
+    localizedTitle: module.localizedTitle,
     startAt: module.startAt || getWeekStart(course.kickoffAt, weekIndex),
     liveClasses: (module.liveClasses ?? []).map((liveClass) => ({
       title: liveClass.title,
+      localizedTitle: liveClass.localizedTitle,
       startAt: liveClass.startAt,
       hasLink: Boolean(liveClass.url),
     })),
     quiz: module.quiz ? {
       title: module.quiz.title,
+      localizedTitle: module.quiz.localizedTitle,
       availableOn: module.quiz.availableOn,
       deadlineAt: module.quiz.deadlineAt,
       latePenaltyPercent: module.quiz.latePenaltyPercent ?? 10,

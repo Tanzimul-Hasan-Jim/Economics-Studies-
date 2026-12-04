@@ -82,6 +82,28 @@
   }
 }
 
+/* Bengali glyphs use platform-native fonts without downloading third-party font assets. */
+html[lang="bn"] body {
+  font-family: "Noto Sans Bengali", "Nirmala UI", "Vrinda", Arial, sans-serif;
+  line-height: 1.7;
+}
+
+/* Keep native form controls legible when components include light-mode utility classes. */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dark textarea,
+.dark select {
+  color-scheme: dark;
+  background-color: #1e293b;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #a8b4c5;
+  opacity: 1;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -263,6 +285,18 @@ html.dark body :is(input, textarea, select)::placeholder { color: #94a3b8 !impor
 html.dark body select option { background-color: #172033; color: #f8fafc; }
 html.dark body input[type="checkbox"],
 html.dark body input[type="radio"] { color-scheme: dark; accent-color: #67e8f9; }
+
+/* Keep semantic callouts and badges legible when their light-theme fills are
+   remapped to the dark surface palette. */
+html.dark body :is(.bg-amber-50, .bg-amber-100, .bg-rose-50, .bg-red-50, .bg-emerald-50, .bg-green-50, .bg-cyan-50, .bg-sky-50, .bg-blue-50, .bg-violet-50, .bg-purple-50, .bg-teal-50, .bg-yellow-50, .bg-orange-50) {
+  background-color: #202c40 !important;
+}
+html.dark body :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950, .text-rose-700, .text-rose-800, .text-rose-900, .text-red-600, .text-red-700, .text-red-800, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-700, .text-green-800, .text-cyan-700, .text-cyan-800, .text-cyan-900, .text-cyan-950, .text-sky-700, .text-blue-700, .text-blue-800, .text-violet-700, .text-violet-800, .text-purple-700, .text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950, .text-yellow-700, .text-orange-700) {
+  color: #bae6fd !important;
+}
+html.dark body :is(.border-amber-100, .border-amber-200, .border-rose-100, .border-rose-200, .border-red-200, .border-emerald-100, .border-emerald-200, .border-green-200, .border-cyan-100, .border-cyan-200, .border-blue-200, .border-violet-100, .border-violet-200, .border-teal-100, .border-teal-200, .border-yellow-200, .border-orange-200) {
+  border-color: #475569 !important;
+}
 
 .quiz-attempt fieldset { transition: border-color 150ms ease, background-color 150ms ease; }
 .quiz-attempt .quiz-option { color: #1e293b; transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }

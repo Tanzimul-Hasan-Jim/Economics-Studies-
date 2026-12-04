@@ -14,7 +14,7 @@ export type QuizAttempt = {
   isLate?: boolean
   latePenaltyPercent?: number
   totalQuestions: number
-  quizSnapshot?: Pick<CourseQuiz, "title" | "availableOn" | "deadlineAt" | "latePenaltyPercent" | "durationMinutes" | "practice" | "questions">
+  quizSnapshot?: Pick<CourseQuiz, "title" | "localizedTitle" | "availableOn" | "deadlineAt" | "latePenaltyPercent" | "durationMinutes" | "practice" | "questions">
 }
 
 type QuizAttemptRow = NonNullable<Awaited<ReturnType<typeof prisma.quizAttempt.findFirst>>>
@@ -41,7 +41,7 @@ export async function startQuizAttempt(
   userId: string,
   courseId: string,
   weekIndex: number,
-  quizSnapshot: Pick<CourseQuiz, "title" | "availableOn" | "deadlineAt" | "latePenaltyPercent" | "durationMinutes" | "practice" | "questions">,
+  quizSnapshot: Pick<CourseQuiz, "title" | "localizedTitle" | "availableOn" | "deadlineAt" | "latePenaltyPercent" | "durationMinutes" | "practice" | "questions">,
 ) {
   try {
     return toQuizAttempt(await prisma.quizAttempt.create({ data: { userId, courseId, weekIndex, startedAt: new Date(), totalQuestions: quizSnapshot.questions.length, quizSnapshot: quizSnapshot as never } }))

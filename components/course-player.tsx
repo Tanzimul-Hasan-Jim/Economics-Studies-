@@ -12,6 +12,8 @@ import type { WeeklyCourseSchedule } from "@/lib/course-schedule"
 import { CourseScheduleCalendar } from "@/components/course-schedule-calendar"
 import { LessonQuestions } from "@/components/lesson-questions"
 import { isActiveDemoVideo, markDemoVideoPlaying, onDemoVideoMessage, pauseActiveDemoVideo, registerDemoVideo } from "@/lib/demo-video-coordination"
+import { useLanguage } from "@/components/language-provider"
+import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 
 type CourseAssignmentEvent = { id: string; title: string; dueDate: string }
 
@@ -20,6 +22,7 @@ type ModuleGroup = CourseLearningWeek & { lessons: CourseLesson[] }
 export function CoursePlayer({
   courseId,
   courseTitle,
+  courseLocalizedTitle,
   whatsappGroupUrl,
   lessons,
   scheduledLessons,
@@ -36,6 +39,7 @@ export function CoursePlayer({
 }: {
   courseId: string
   courseTitle: string
+  courseLocalizedTitle?: LocalizedText
   whatsappGroupUrl?: string
   lessons: CourseLesson[]
   scheduledLessons?: CourseLesson[]
@@ -50,9 +54,37 @@ export function CoursePlayer({
   previewMode?: boolean
   showReviews?: boolean
 }) {
-  const modules: ModuleGroup[] = weeks.map((week) => ({
+  const { language, t } = useLanguage()
+  const displayCourseTitle = resolveLocalizedField(courseLocalizedTitle, language, courseTitle, "Course")
+  const renderLessons = lessons.map((lesson) => ({
+    ...lesson,
+    title: resolveLocalizedField(lesson.localizedTitle, language, lesson.title, "Lesson"),
+    moduleTitle: resolveLocalizedField(lesson.localizedModuleTitle, language, lesson.moduleTitle, "Chapter"),
+    materials: lesson.materials?.map((material) => ({
+      ...material,
+      name: resolveLocalizedField(material.localizedName, language, material.name, "Learning material"),
+    })),
+  }))
+  const renderScheduledLessons = (scheduledLessons ?? lessons).map((lesson) => ({
+    ...lesson,
+    title: resolveLocalizedField(lesson.localizedTitle, language, lesson.title, "Lesson"),
+    moduleTitle: resolveLocalizedField(lesson.localizedModuleTitle, language, lesson.moduleTitle, "Chapter"),
+  }))
+  const renderWeeks = weeks.map((week) => ({
     ...week,
-    lessons: lessons.filter((lesson) =>
+    title: resolveLocalizedField(week.localizedTitle, language, week.title, "Chapter"),
+    liveClasses: week.liveClasses.map((liveClass) => ({
+      ...liveClass,
+      title: resolveLocalizedField(liveClass.localizedTitle, language, liveClass.title, "Live class"),
+    })),
+    quiz: week.quiz ? {
+      ...week.quiz,
+      title: resolveLocalizedField(week.quiz.localizedTitle, language, week.quiz.title, "Quiz"),
+    } : null,
+  }))
+  const modules: ModuleGroup[] = renderWeeks.map((week) => ({
+    ...week,
+    lessons: renderLessons.filter((lesson) =>
       typeof lesson.weekIndex === "number"
         ? lesson.weekIndex === week.index
         : lesson.id.startsWith(`${week.index + 1}-`),
@@ -75,10 +107,10 @@ export function CoursePlayer({
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const switchTimerRef = useRef<number | null>(null)
-  const activeIndex = lessons.findIndex((lesson) => lesson.id === activeId)
-  const activeLesson = activeIndex >= 0 ? lessons[activeIndex] : undefined
-  const previousLesson = activeIndex > 0 ? lessons[activeIndex - 1] : undefined
-  const nextLesson = activeIndex >= 0 && activeIndex < lessons.length - 1 ? lessons[activeIndex + 1] : undefined
+  const activeIndex = renderLessons.findIndex((lesson) => lesson.id === activeId)
+  const activeLesson = activeIndex >= 0 ? renderLessons[activeIndex] : undefined
+  const previousLesson = activeIndex > 0 ? renderLessons[activeIndex - 1] : undefined
+  const nextLesson = activeIndex >= 0 && activeIndex < renderLessons.length - 1 ? renderLessons[activeIndex + 1] : undefined
   const isCourseComplete = allLessonIds.length > 0 && allLessonIds.every((lessonId) => completedIds.includes(lessonId))
 
   function registerYouTubeListener(iframe: HTMLIFrameElement | null) {
@@ -184,7 +216,7 @@ export function CoursePlayer({
         detail: { courseId, completedLessonIds: result.completedLessonIds },
       }))
       if (!isCourseComplete && allLessonIds.length > 0 && allLessonIds.every((lessonId) => result.completedLessonIds.includes(lessonId))) {
-        toast.success(`অভিনন্দন! ${courseTitle} কোর্সটি সম্পন্ন করেছেন।`, {
+        toast.success(t("course.completedToast", { course: displayCourseTitle }), {
           description: "আপনার completion certificate তৈরি আছে।",
         })
       }
@@ -203,25 +235,25 @@ export function CoursePlayer({
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500">{previewMode ? "Student course preview" : "My courses"}</p>
-            <h1 className="truncate font-bold text-slate-900">{courseTitle}</h1>
+            <p className="text-xs font-medium text-slate-500">{previewMode ? t("course.studentPreview") : t("student.myCourses")}</p>
+            <h1 className="truncate font-bold text-slate-900">{displayCourseTitle}</h1>
           </div>
           <span className="ml-auto text-sm text-slate-500">
-            {previewMode ? "Preview only" : `${allLessonIds.filter((lessonId) => completedIds.includes(lessonId)).length} / ${allLessonIds.length} lessons complete`}
+            {previewMode ? t("course.previewOnly") : t("course.lessonsComplete", { completed: allLessonIds.filter((lessonId) => completedIds.includes(lessonId)).length, total: allLessonIds.length })}
           </span>
-          {!previewMode ? <Link href={`/leaderboard/${courseId}`} aria-label="Course leaderboard" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
-            <Trophy className="h-4 w-4" /><span className="hidden sm:inline">Leaderboard</span>
+          {!previewMode ? <Link href={`/leaderboard/${courseId}`} aria-label={t("course.leaderboard")} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
+            <Trophy className="h-4 w-4" /><span className="hidden sm:inline">{t("course.leaderboard")}</span>
           </Link> : null}
-          {!previewMode && showReviews ? <Link href="#course-reviews-heading" aria-label="Go to course reviews" title="Course review" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100">
-            <Star className="h-4 w-4 fill-amber-400 text-amber-500" /><span className="hidden sm:inline">Course review</span>
+          {!previewMode && showReviews ? <Link href="#course-reviews-heading" aria-label={t("course.goToReviews")} title={t("course.review")} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-500" /><span className="hidden sm:inline">{t("course.review")}</span>
           </Link> : null}
         </div>
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-4 px-4 pb-24 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5 lg:py-5">
         <main className="min-w-0">
-          <CourseScheduleCalendar courseId={courseId} lessons={scheduledLessons ?? lessons} availableLessons={lessons} weeks={weeks} assignments={assignments} previewMode={previewMode} onOpenLesson={selectLesson} kickoffAt={kickoffAt} courseEndAt={courseEndAt} courseDuration={courseDuration} weeklySchedules={weeklySchedules} />
-          {previewMode ? <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">Read-only course preview. Progress, quizzes, notes, and live-class actions are disabled.</div> : (whatsappGroupUrl ? <a href={whatsappGroupUrl} target="_blank" rel="noopener noreferrer" className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#20bd5a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:mb-4 sm:min-h-11 sm:px-4 sm:text-sm"><MessageCircle aria-hidden="true" className="h-4 w-4 sm:h-5 sm:w-5" />কোর্সের WhatsApp গ্রুপে যোগ দিন</a> : <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 sm:mb-4 sm:text-sm">এই course-এর WhatsApp group link admin এখনো যোগ করেননি।</p>)}
+          <CourseScheduleCalendar courseId={courseId} lessons={renderScheduledLessons} availableLessons={renderLessons} weeks={renderWeeks} assignments={assignments} previewMode={previewMode} onOpenLesson={selectLesson} kickoffAt={kickoffAt} courseEndAt={courseEndAt} courseDuration={courseDuration} weeklySchedules={weeklySchedules} />
+          {previewMode ? <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">{t("course.previewReadOnly")}</div> : (whatsappGroupUrl ? <a href={whatsappGroupUrl} target="_blank" rel="noopener noreferrer" className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#20bd5a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:mb-4 sm:min-h-11 sm:px-4 sm:text-sm"><MessageCircle aria-hidden="true" className="h-4 w-4 sm:h-5 sm:w-5" />{t("course.whatsappJoin")}</a> : <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 sm:mb-4 sm:text-sm">{t("course.whatsappMissing")}</p>)}
 
           <div
             ref={playerRef}
@@ -339,7 +371,7 @@ export function CoursePlayer({
                     aria-label="Previous lesson"
                     className="h-8 px-2.5 text-xs"
                   >
-                    <ChevronLeft className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Prev</span>
+                    <ChevronLeft className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{t("course.previous")}</span>
                   </Button>
                   <Button
                     type="button"
@@ -350,7 +382,7 @@ export function CoursePlayer({
                     aria-label="Next lesson"
                     className="h-8 px-2.5 text-xs"
                   >
-                    <span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4 sm:ml-1" />
+                    <span className="hidden sm:inline">{t("course.next")}</span><ChevronRight className="h-4 w-4 sm:ml-1" />
                   </Button>
                 </div>
               </div>
@@ -427,30 +459,30 @@ export function CoursePlayer({
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-800"><FileText className="h-5 w-5" /></span>
               <div className="flex-1">
-                <h3 className="font-bold text-slate-900">Private lesson notes</h3>
-                <p className="mt-1 text-sm text-slate-500">Your notes stay in this browser and are saved per lesson.</p>
+                <h3 className="font-bold text-slate-900">{t("course.privateNotes")}</h3>
+                <p className="mt-1 text-sm text-slate-500">{t("course.notesHelp")}</p>
               </div>
             </div>
-            {previewMode ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Lesson notes are disabled in preview.</p> : <textarea
+            {previewMode ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">{t("course.notesDisabled")}</p> : <textarea
               value={lessonNote}
               onChange={(event) => { setLessonNote(event.target.value); setNoteStatus("") }}
               maxLength={10000}
               rows={5}
-              aria-label="Private lesson notes"
-              placeholder="Capture key ideas, questions, and takeaways..."
+              aria-label={t("course.privateNotes")}
+              placeholder={t("course.notesPlaceholder")}
               className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-800 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
             />}
             {!previewMode ? <div className="mt-3 flex items-center justify-between gap-3">
               <p role="status" className="text-sm text-slate-500">{noteStatus}</p>
               <Button type="button" onClick={saveLessonNote} disabled={!activeLesson} className="bg-cyan-800 text-white hover:bg-cyan-700">
-                <Save className="mr-2 h-4 w-4" /> Save note
+                <Save className="mr-2 h-4 w-4" /> {t("course.saveNote")}
               </Button>
             </div> : null}
           </section>
         </main>
 
         <aside className={`${mobileTab === "content" ? "block" : "hidden lg:block"} h-fit rounded-2xl border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto`}>
-          <h2 className="border-b border-slate-200 px-4 py-3.5 font-bold text-slate-900 sm:py-4">Course content</h2>
+          <h2 className="border-b border-slate-200 px-4 py-3.5 font-bold text-slate-900 sm:py-4">{t("course.content")}</h2>
           {modules.map((module) => {
             const isOpen = openModuleIndexes.includes(module.index)
             const completedInModule = module.lessons.filter((lesson) => completedIds.includes(lesson.id)).length
@@ -469,7 +501,7 @@ export function CoursePlayer({
                 </button>
                 {isOpen ? (
                   <div className="pb-2">
-                  {module.startAt ? <p className="px-11 pb-2 text-xs text-slate-500">Starts {new Date(module.startAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })} (Dhaka)</p> : null}
+                  {module.startAt ? <p className="px-11 pb-2 text-xs text-slate-500">{t("course.starts")} {new Date(module.startAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })} ({t("catalog.dhakaTime")})</p> : null}
                   <ul>
                     {module.lessons.map((lesson) => {
                       const isComplete = completedIds.includes(lesson.id)
@@ -484,7 +516,7 @@ export function CoursePlayer({
                           >
                             {isActive ? <PlayCircle className="h-4 w-4 shrink-0 text-amber-600" /> : isComplete ? <Check className="h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="h-4 w-4 shrink-0 text-slate-400" />}
                             <span className="flex-1">{lesson.title}</span>
-                            {isActive ? <span className="rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">Playing</span> : null}
+                            {isActive ? <span className="rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">{t("course.playing")}</span> : null}
                           </button>
                         </li>
                       )
@@ -495,14 +527,14 @@ export function CoursePlayer({
                     return <div id={`live-${module.index}-${liveIndex}`} key={`live-${module.index}-${liveIndex}`} className="mx-3 mt-2 scroll-mt-28 rounded-lg border border-violet-100 bg-violet-50 p-3">
                       <p className="flex items-center gap-2 text-sm font-semibold text-violet-950"><CalendarClock className="h-4 w-4" />{liveClass.title}</p>
                       <p className="mt-1 text-xs text-slate-600">{new Date(liveClass.startAt).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" })} · Dhaka time</p>
-                      {previewMode ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />Preview only</span> : joinIsOpen ? <a href={`/api/courses/${courseId}/live/${module.index}/${liveIndex}`} className="mt-2 inline-flex rounded-lg bg-violet-800 px-3 py-2 text-xs font-bold text-white hover:bg-violet-700">Join live class</a> : <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{liveClass.hasLink ? "Opens at scheduled time" : "Meeting link will be added by the instructor"}</span>}
+                      {previewMode ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{t("course.previewOnly")}</span> : joinIsOpen ? <a href={`/api/courses/${courseId}/live/${module.index}/${liveIndex}`} className="mt-2 inline-flex rounded-lg bg-violet-800 px-3 py-2 text-xs font-bold text-white hover:bg-violet-700">{t("course.joinLive")}</a> : <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{liveClass.hasLink ? t("course.opensScheduled") : t("course.meetingLinkMissing")}</span>}
                     </div>
                   })}
                   {module.quiz ? <div id={`quiz-${module.index}`} className="mx-3 mt-2 scroll-mt-28 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
                     <p className="flex items-center gap-2 text-sm font-semibold text-emerald-950"><ClipboardList className="h-4 w-4" />{module.quiz.title}</p>
-                    <p className="mt-1 text-xs text-slate-600">{module.quiz.questionCount} questions · {module.quiz.durationMinutes} minutes · {module.quiz.practice ? "Practice · available anytime" : `Opens ${module.quiz.availableOn} (Dhaka)`}</p>
+                    <p className="mt-1 text-xs text-slate-600">{t("quiz.questions", { count: module.quiz.questionCount })} | {module.quiz.durationMinutes} {t("catalog.minutes")} | {module.quiz.practice ? t("course.practiceQuizInfo", { count: module.quiz.questionCount }) : t("course.timedQuizInfo", { date: module.quiz.availableOn })}</p>
                     {module.quiz.deadlineAt || !module.quiz.practice && module.quiz.availableOn ? <p className="mt-1 text-xs text-slate-600">Deadline: {formatDhakaDateTime(module.quiz.deadlineAt || module.quiz.availableOn)} · {module.quiz.latePenaltyPercent ?? 10}% deducted from marks if late</p> : null}
-                    {previewMode ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />Quiz preview only</span> : module.quiz.practice || clockNow > 0 && isQuizDateOpen(module.quiz.availableOn) ? <Link href={`/quizzes/${courseId}/${module.index}`} className="mt-2 inline-flex rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">Open quiz</Link> : <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />Opens on its scheduled date</span>}
+                    {previewMode ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{t("course.quizPreviewOnly")}</span> : module.quiz.practice || clockNow > 0 && isQuizDateOpen(module.quiz.availableOn) ? <Link href={`/quizzes/${courseId}/${module.index}`} className="mt-2 inline-flex rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">{t("course.openQuiz")}</Link> : <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{t("course.quizScheduled")}</span>}
                   </div> : null}
                   </div>
                 ) : null}

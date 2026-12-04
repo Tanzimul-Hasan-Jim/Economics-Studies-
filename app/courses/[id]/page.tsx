@@ -1,6 +1,7 @@
 import Link from "next/link"
 import Image from "next/image"
 import { notFound } from "next/navigation"
+import { cookies } from "next/headers"
 import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, CheckCircle, Clock, MessageCircle, PlayCircle, Star, Users } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -18,12 +19,33 @@ import { CourseScheduleCalendar } from "@/components/course-schedule-calendar"
 import { courseWeekdays } from "@/lib/course-schedule"
 import { getCourseLearningPlan, getCourseLessons } from "@/lib/learning"
 import { getCourseAssignments } from "@/lib/assignment-store"
+import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
+import { createServerTranslator } from "@/lib/i18n/server"
 
 export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const courses = await getPublicCourses()
-  const course = courses.find((item) => item.id === id)
-  if (!course) notFound()
+  const courseRecord = courses.find((item) => item.id === id)
+  if (!courseRecord) notFound()
+  const locale = (await cookies()).get("economics-language")?.value
+  const language: Language = locale === "bn" ? "bn" : "en"
+  const t = createServerTranslator(language)
+  const course = {
+    ...courseRecord,
+    title: resolveLocalizedField(courseRecord.localized?.title, language, courseRecord.title, "Course"),
+    category: resolveLocalizedField(courseRecord.localized?.category, language, courseRecord.category, "General"),
+    description: resolveLocalizedField(courseRecord.localized?.description, language, courseRecord.description),
+    shortDescription: resolveLocalizedField(courseRecord.localized?.shortDescription, language, courseRecord.shortDescription),
+    batch: resolveLocalizedField(courseRecord.localized?.batchName, language, courseRecord.batch, "Upcoming batch"),
+    content: courseRecord.content?.map((module) => ({
+      ...module,
+      title: resolveLocalizedField(module.localizedTitle, language, module.title, "Chapter"),
+      lessons: module.lessons.map((lesson) => ({
+        ...lesson,
+        title: resolveLocalizedField(lesson.localizedTitle, language, lesson.title, "Lesson"),
+      })),
+    })),
+  }
   const previewLessons = (course.content ?? [])
     .flatMap((module) => module.lessons.map((lesson) => ({ ...lesson, moduleTitle: module.title })))
     .filter((lesson) => lesson.isPreview && lesson.videoUrl)
@@ -45,13 +67,13 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="mx-auto max-w-[1700px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-8">
       {course.discount > 0 ? <div className="relative left-1/2 z-10 mb-0 flex w-screen -translate-x-1/2 items-center justify-center gap-2 bg-emerald-600 px-3 py-3 text-center text-sm font-black text-white sm:text-base">
-        <span aria-hidden="true">✦</span> Special offer: save {course.discount}% when you enroll <span aria-hidden="true">✦</span>
+        <span aria-hidden="true">✦</span> {t("course.specialOffer", { percent: course.discount })} <span aria-hidden="true">✦</span>
       </div> : null}
 
       <section className="relative isolate mb-10 bg-transparent text-white before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-[#061a2f]">
         <div className="grid items-start gap-6 px-0 py-5 sm:gap-9 sm:py-8 lg:grid-cols-[1.25fr_0.75fr] lg:py-10">
           <div className="order-last lg:order-first">
-            <Link href={`/courses?studentLevel=${encodeURIComponent(course.studentLevel)}`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-300 transition hover:text-white"><ArrowLeft className="h-4 w-4" />Back to courses</Link>
+            <Link href={`/courses?studentLevel=${encodeURIComponent(course.studentLevel)}`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-300 transition hover:text-white"><ArrowLeft className="h-4 w-4" />{t("course.backToCourses")}</Link>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Badge className="border-0 bg-slate-700 text-amber-300">{course.studentLevel}</Badge>
               <Badge className="border-0 bg-slate-700 text-emerald-300">{course.type}</Badge>
@@ -61,12 +83,12 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">{course.description}</p>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm text-slate-300">
               <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4" /> {course.duration}</span>
-              <span className="inline-flex items-center gap-2"><Users className="h-4 w-4" /> {enrolledCount.toLocaleString()} enrolled learners</span>
+              <span className="inline-flex items-center gap-2"><Users className="h-4 w-4" /> {t("course.learnersEnrolled", { count: enrolledCount.toLocaleString(language === "bn" ? "bn-BD" : "en-BD") })}</span>
               <span>{course.level} &middot; {course.language}</span>
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <div className="[&_button]:min-h-12 [&_button]:rounded-lg [&_button]:bg-amber-400 [&_button]:px-7 [&_button]:py-3 [&_button]:text-base [&_button]:font-black [&_button]:text-slate-950 [&_button]:hover:bg-amber-300"><EnrollButton courseId={course.id} enrollmentOpen={course.enrollmentOpen !== false} /></div>
-              <a href="#course-structure-heading" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-slate-100 px-5 text-sm font-bold text-slate-900 transition hover:bg-white">View course outline <span aria-hidden="true">↓</span></a>
+              <a href="#course-structure-heading" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-slate-100 px-5 text-sm font-bold text-slate-900 transition hover:bg-white">{t("course.viewOutline")} <span aria-hidden="true">↓</span></a>
             </div>
             {isEnrolledStudent ? courseGroupLink ? (
               <a href={courseGroupLink} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#20bd5a]">
@@ -78,10 +100,10 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             <div className="mt-5 flex flex-wrap items-baseline gap-3">
               <span className="text-3xl font-black text-white">&#2547; {course.finalPrice.toLocaleString()}</span>
               {course.discount > 0 ? <span className="text-base text-slate-400 line-through">&#2547; {course.price.toLocaleString()}</span> : null}
-              {course.discount > 0 ? <span className="font-bold text-emerald-300">{course.discount}% discount</span> : null}
+              {course.discount > 0 ? <span className="font-bold text-emerald-300">{t("course.discount", { percent: course.discount })}</span> : null}
             </div>
             <div className="mt-7 grid grid-cols-1 divide-y divide-white/30 rounded-xl border border-white/40 bg-white/[0.03] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-[1.1fr_1.4fr_1.2fr_0.8fr] lg:divide-x">
-              <div className="flex items-start gap-3 p-3 sm:p-4"><CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" /><div><p className="text-sm font-bold text-white">ব্যাচ শুরু</p><p className="mt-2 inline-block rounded-md bg-slate-600 px-2 py-1 font-bold text-white">{course.kickoffAt ? new Date(course.kickoffAt).toLocaleDateString("bn-BD", { timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long" }) : course.batch}</p>{course.courseEndAt ? <p className="mt-2 text-sm text-slate-200">কোর্স শেষ: {new Date(`${course.courseEndAt}T12:00:00+06:00`).toLocaleDateString("bn-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" })}</p> : null}</div></div>
+              <div className="flex items-start gap-3 p-3 sm:p-4"><CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" /><div><p className="text-sm font-bold text-white">ব্যাচ শুরু</p><p className="mt-2 inline-block rounded-md bg-slate-600 px-2 py-1 font-bold text-white">{course.kickoffAt ? new Date(course.kickoffAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long" }) : course.batch}</p>{course.courseEndAt ? <p className="mt-2 text-sm text-slate-200">কোর্স শেষ: {new Date(`${course.courseEndAt}T12:00:00+06:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" })}</p> : null}</div></div>
               <div className="flex items-start gap-3 p-3 sm:p-4"><CalendarCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" /><div><p className="text-sm font-bold text-white">লাইভ ক্লাস</p><p className="mt-2 font-bold leading-6 text-white">{course.schedule}</p>{course.liveClassDays?.length ? <p className="mt-1 text-sm leading-5 text-slate-200">প্রতি সপ্তাহে: {course.liveClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
               <div className="flex items-start gap-3 p-3 sm:p-4"><CalendarCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" /><div><p className="text-sm font-bold text-white">সাপোর্ট ক্লাস</p><p className="mt-2 font-bold leading-6 text-white">{course.supportClassSchedule || "সময় পরে জানানো হবে"}</p>{course.supportClassDays?.length ? <p className="mt-1 text-sm leading-5 text-slate-200">প্রতি সপ্তাহে: {course.supportClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
               <div className="flex items-start gap-3 p-3 sm:p-4"><Users className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" /><div><p className="text-sm font-bold text-white">সিট বাকি</p><p className="mt-2 font-bold leading-6 text-white"><CourseSeatCount courseId={course.id} seatCapacity={course.seatCapacity ?? null} enrolledCount={enrolledCount} /></p></div></div>
@@ -94,7 +116,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               <div className="absolute inset-0 bg-slate-950/20" />
               {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label={`Watch ${previewLessons.length} free demo classes`} className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-slate-950/65 px-3 py-2.5 text-xs font-black text-white backdrop-blur-sm transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
                 <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-orange-400 text-white shadow sm:h-9 sm:w-11"><PlayCircle className="h-5 w-5 sm:h-6 sm:w-6" fill="currentColor" /></span>
-                <span>Click to watch the free demo class</span>
+                <span>{t("course.freeDemoClass")}</span>
               </a> : null}
               {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label="Play the free demo class" className="absolute inset-0 z-10 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-400 text-white shadow-xl ring-4 ring-white/60 transition group-hover:scale-110"><PlayCircle className="h-8 w-8" fill="currentColor" /></span></a> : null}
             </div>
@@ -105,26 +127,26 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             <div className="px-1 pb-1 pt-3 sm:px-2 sm:pt-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-500">Course price</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-500">{t("catalog.courseFee")}</div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-3xl font-black text-slate-900">&#2547; {course.finalPrice.toLocaleString()}</span>
                     {course.discount > 0 ? <span className="text-sm text-slate-500 line-through">&#2547; {course.price.toLocaleString()}</span> : null}
                   </div>
                 </div>
-                {course.discount > 0 ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1.5 text-xs font-black text-emerald-800">{course.discount}% OFF</span> : null}
+                {course.discount > 0 ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1.5 text-xs font-black text-emerald-800">{t("course.discount", { percent: course.discount })}</span> : null}
               </div>
-              {course.discount > 0 ? <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">Save {course.discount}% with this course offer</div> : null}
+              {course.discount > 0 ? <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{t("course.saveOffer", { percent: course.discount })}</div> : null}
               <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:text-sm">
-                <div><span className="block text-slate-500">Next batch</span><span className="mt-0.5 block font-bold text-slate-900">{course.batch}</span></div>
-                <div><span className="block text-slate-500">Schedule</span><span className="mt-0.5 block font-bold text-slate-900">{course.schedule}</span></div>
-                <div><span className="block text-slate-500">Duration</span><span className="mt-0.5 block font-bold text-slate-900">{course.duration}</span></div>
-                {course.kickoffAt ? <div><span className="block text-slate-500">Starts</span><span className="mt-0.5 block font-bold text-slate-900">{new Date(course.kickoffAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}</span></div> : null}
+                <div><span className="block text-slate-500">{t("course.nextBatch")}</span><span className="mt-0.5 block font-bold text-slate-900">{course.batch}</span></div>
+                <div><span className="block text-slate-500">{t("catalog.schedule")}</span><span className="mt-0.5 block font-bold text-slate-900">{course.schedule}</span></div>
+                <div><span className="block text-slate-500">{t("catalog.duration")}</span><span className="mt-0.5 block font-bold text-slate-900">{course.duration}</span></div>
+                {course.kickoffAt ? <div><span className="block text-slate-500">{t("course.starts")}</span><span className="mt-0.5 block font-bold text-slate-900">{new Date(course.kickoffAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}</span></div> : null}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <a href="#course-structure-heading" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-2 text-center text-xs font-bold text-slate-800 transition hover:bg-slate-200 sm:text-sm">View course outline &darr;</a>
+                <a href="#course-structure-heading" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-2 text-center text-xs font-bold text-slate-800 transition hover:bg-slate-200 sm:text-sm">{t("course.viewOutline")} &darr;</a>
                 <div className="[&_button]:min-h-12 [&_button]:w-full [&_button]:justify-center [&_button]:rounded-xl [&_button]:bg-amber-400 [&_button]:px-2 [&_button]:py-3 [&_button]:text-xs [&_button]:font-black [&_button]:text-slate-950 [&_button]:hover:bg-amber-300 sm:[&_button]:text-sm"><EnrollButton courseId={course.id} enrollmentOpen={course.enrollmentOpen !== false} /></div>
               </div>
-              <p className="mt-2 text-center text-[11px] text-slate-500">Free demo available &middot; Payment approval activates the course</p>
+              <p className="mt-2 text-center text-[11px] text-slate-500">{t("course.freeDemoAvailable")} | {t("course.paymentApproval")}</p>
             </div>
           </aside>
         </div>
@@ -152,7 +174,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         <section aria-labelledby="free-preview-heading" className="mt-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.17em] text-emerald-800">Free lesson previews</p>
+              <p className="text-xs font-bold uppercase tracking-[0.17em] text-emerald-800">{t("course.freeLessonPreviews")}</p>
               <h2 id="free-preview-heading" className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">কোর্সে ভর্তি হওয়ার আগে ক্লাস দেখুন</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">এই sample class-গুলো সবার জন্য উন্মুক্ত—কোর্সে ভর্তি বা login ছাড়াই দেখতে পারবেন।</p>
             </div>
@@ -180,7 +202,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       <section className="mt-10 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <Card className="border-slate-200 bg-white shadow-sm">
           <div className="p-6">
-            <h2 className="text-2xl font-black text-slate-900">What you&apos;ll learn</h2>
+            <h2 className="text-2xl font-black text-slate-900">{t("course.whatYouLearn")}</h2>
             <div className="mt-5 space-y-3">
               {course.learningOutcomes.map((item) => (
                 <div key={item} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
@@ -196,7 +218,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
         <Card id="course-structure-heading" className="scroll-mt-24 border-slate-200 bg-white shadow-sm">
           <div className="p-6">
-            <h2 className="text-2xl font-black text-slate-900">Course structure</h2>
+            <h2 className="text-2xl font-black text-slate-900">{t("course.courseStructure")}</h2>
             <div className="mt-5 space-y-4">
               {(course.content?.length ? course.content.map((week, index) => ({
                 title: week.title,
@@ -218,7 +240,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                 <div key={`${section.title}-${sectionIndex}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-semibold text-slate-900">{section.title}</span>
-                    <span className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">{section.startAt ? `Starts ${new Date(section.startAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}` : section.duration}</span>
+                    <span className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">{section.startAt ? `${t("course.starts")} ${new Date(section.startAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}` : section.duration}</span>
                   </div>
                   <ul className="mt-3 space-y-2 text-sm text-slate-600">
                     {section.items.map((item, index) => (
@@ -228,7 +250,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                       </li>
                     ))}
                   </ul>
-                  {section.quizInfo ? <p className="mt-3 text-xs font-semibold text-emerald-800">{section.quizInfo.practice ? `MCQ practice · ${section.quizInfo.questionCount} questions · available anytime` : `Timed quiz · ${section.quizInfo.availableOn} (Dhaka time)`}</p> : null}
+                  {section.quizInfo ? <p className="mt-3 text-xs font-semibold text-emerald-800">{section.quizInfo.practice ? t("course.practiceQuizInfo", { count: section.quizInfo.questionCount }) : t("course.timedQuizInfo", { date: section.quizInfo.availableOn })}</p> : null}
                 </div>
               ))}
             </div>
@@ -239,17 +261,17 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       <CourseReviews courseId={course.id} />
 
       <section className="mt-10 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-2xl font-black text-slate-900">You may also like</h2>
+        <h2 className="text-2xl font-black text-slate-900">{t("course.youMayLike")}</h2>
         <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {courses.filter((item) => item.id !== course.id && item.studentLevel === course.studentLevel).slice(0, 3).map((item) => (
             <Link key={item.id} href={`/courses/${item.id}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 transition hover:border-slate-300 hover:bg-slate-100">
-              <CourseArtwork course={{ title: item.title, category: item.category, image: item.image }} className="h-36 w-full" />
+              <CourseArtwork course={{ title: resolveLocalizedField(item.localized?.title, language, item.title, "Course"), category: resolveLocalizedField(item.localized?.category, language, item.category, "General"), image: item.image }} className="h-36 w-full" />
               <div className="p-4">
                 <div className="mb-2 flex items-center justify-between gap-3 text-xs text-slate-500">
-                  <span>{item.category}</span>
+                  <span>{resolveLocalizedField(item.localized?.category, language, item.category, "General")}</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700"><Star className="h-3 w-3 fill-current" /> {item.rating}</span>
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
+                <h3 className="text-lg font-bold text-slate-900">{resolveLocalizedField(item.localized?.title, language, item.title, "Course")}</h3>
                 <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
                   <span>&#2547; {item.finalPrice.toLocaleString()}</span>
                   <span>{item.level}</span>
@@ -263,7 +285,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         <div className="mx-auto flex max-w-[1700px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="hidden min-w-0 sm:block"><p className="truncate text-sm font-bold text-slate-900">{course.title}</p><p className="mt-0.5 text-xs text-slate-500">Enroll now · Course access after payment approval</p></div>
           <div className="ml-auto flex shrink-0 items-center gap-3 sm:ml-0 sm:gap-5">
-            <div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-xs">Course fee</p><p className="text-lg font-black text-slate-950 sm:text-xl">&#2547; {course.finalPrice.toLocaleString()}</p></div>
+            <div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-xs">{t("catalog.courseFee")}</p><p className="text-lg font-black text-slate-950 sm:text-xl">&#2547; {course.finalPrice.toLocaleString()}</p></div>
             <div className="[&_button]:min-h-11 [&_button]:rounded-lg [&_button]:bg-amber-400 [&_button]:px-4 [&_button]:py-2 [&_button]:text-sm [&_button]:font-black [&_button]:text-slate-950 [&_button]:hover:bg-amber-300 sm:[&_button]:px-7"><EnrollButton courseId={course.id} enrollmentOpen={course.enrollmentOpen !== false} /></div>
           </div>
         </div>

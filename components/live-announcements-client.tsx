@@ -1,10 +1,12 @@
 "use client"
 
 import { type FormEvent, startTransition, useCallback, useEffect, useOptimistic, useState } from "react"
-import { createRealtimeClient, type LiveQueryState, type SealedLiveQuery } from "@neon/realtime/client"
+import { createRealtimeClient, type SealedLiveQuery } from "@neon/realtime/client"
 import { RealtimeProvider, useLiveQuery } from "@neon/realtime-react"
 
 import type { LiveAnnouncementRow } from "@/lib/realtime"
+import { useLanguage } from "@/components/language-provider"
+import { resolveLocalizedField } from "@/lib/i18n/types"
 
 type OptimisticAnnouncement = LiveAnnouncementRow & {
   readonly pending?: boolean
@@ -14,6 +16,14 @@ type AnnouncementMutation = {
   readonly type: "create"
   readonly announcement: LiveAnnouncementRow
 }
+
+const liveStatusMessages = {
+  connecting: "live.status.connecting",
+  live: "live.status.live",
+  stale: "live.status.stale",
+  error: "live.status.error",
+  closed: "live.status.closed",
+} as const
 
 interface Props {
   realtimeUrl: string
@@ -32,26 +42,12 @@ function LocalTime({ date }: { date: Date }) {
   return <time dateTime={iso}>{formatted || iso}</time>
 }
 
-function describeStatus(status: LiveQueryState["status"]) {
-  switch (status) {
-    case "connecting":
-      return "Connecting to live updates"
-    case "live":
-      return "Live"
-    case "stale":
-      return "Refreshing subscription"
-    case "error":
-      return "Live updates stopped"
-    case "closed":
-      return "Disconnected"
-  }
-}
-
 function LiveAnnouncementsFeed({
   sealedQuery,
   initialData,
   isAdmin,
 }: Omit<Props, "realtimeUrl">) {
+  const { language, t } = useLanguage()
   const [query] = useState(sealedQuery)
   const [mutationError, setMutationError] = useState<string>()
 
@@ -84,14 +80,21 @@ function LiveAnnouncementsFeed({
     const formData = new FormData(form)
     const title = String(formData.get("title") ?? "").trim()
     const message = String(formData.get("message") ?? "").trim()
+    const titleBn = String(formData.get("titleBn") ?? "").trim()
+    const messageBn = String(formData.get("messageBn") ?? "").trim()
     const category = String(formData.get("category") ?? "notice").trim() || "notice"
 
-    if (!title || !message) return
+    if ((!title && !titleBn) || (!message && !messageBn)) {
+      setMutationError(t("live.required"))
+      return
+    }
 
     const newItem: LiveAnnouncementRow = {
       id: crypto.randomUUID(),
-      title,
-      message,
+      title: title || titleBn,
+      message: message || messageBn,
+      title_bn: titleBn || null,
+      message_bn: messageBn || null,
       category,
       created_at: new Date(),
     }
@@ -109,6 +112,8 @@ function LiveAnnouncementsFeed({
             id: newItem.id,
             title: newItem.title,
             message: newItem.message,
+            titleBn,
+            messageBn,
             category: newItem.category,
           }),
         })
@@ -122,7 +127,7 @@ function LiveAnnouncementsFeed({
           await utils.awaitTxId(result.txid, 10_000)
         }
       } catch {
-        setMutationError("Could not confirm the announcement update.")
+        setMutationError(t("live.publishFailed"))
       }
     })
   }
@@ -131,9 +136,9 @@ function LiveAnnouncementsFeed({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Live Announcements</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{t("live.title")}</h1>
           <p className="text-sm text-slate-600">
-            Streaming updates directly from Neon Postgres via Neon Realtime.
+            {t("live.description")}
           </p>
         </div>
         <span
@@ -154,13 +159,13 @@ function LiveAnnouncementsFeed({
                   : "bg-amber-500"
             }`}
           />
-          {describeStatus(status)}
+          {t(liveStatusMessages[status])}
         </span>
       </div>
 
       {status === "error" && (
         <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          Live updates stopped: {error.message}
+          {t("live.stopped")}: {error.message}
         </p>
       )}
 
@@ -169,38 +174,38 @@ function LiveAnnouncementsFeed({
           onSubmit={handlePublish}
           className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
         >
-          <h2 className="text-base font-semibold text-slate-900">Publish Live Announcement</h2>
+          <h2 className="text-base font-semibold text-slate-900">{t("live.publishTitle")}</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <input
               name="title"
-              required
               maxLength={160}
-              placeholder="Announcement title"
+              placeholder={t("live.titleEnglish")}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
             />
+            <input name="titleBn" maxLength={160} placeholder={t("live.titleBengali")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2" />
             <select
               name="category"
               defaultValue="notice"
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
-              <option value="notice">Notice</option>
-              <option value="class">Class Update</option>
-              <option value="exam">Quiz & Exam</option>
+              <option value="notice">{t("live.category.notice")}</option>
+              <option value="class">{t("live.category.class")}</option>
+              <option value="exam">{t("live.category.exam")}</option>
             </select>
           </div>
           <textarea
             name="message"
-            required
             maxLength={1000}
             rows={2}
-            placeholder="Write an update for students..."
+            placeholder={t("live.messageEnglish")}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
+          <textarea name="messageBn" maxLength={1000} rows={2} placeholder={t("live.messageBengali")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           <button
             type="submit"
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
-            Publish Live Update
+            {t("live.publish")}
           </button>
           {mutationError && (
             <p role="alert" className="text-sm text-rose-700">
@@ -212,7 +217,7 @@ function LiveAnnouncementsFeed({
 
       {announcements.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          No live announcements yet.
+          {t("live.empty")}
         </div>
       ) : (
         <ul className="space-y-3">
@@ -227,13 +232,13 @@ function LiveAnnouncementsFeed({
                   <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium uppercase text-slate-700">
                     {item.category}
                   </span>
-                  <h3 className="font-semibold text-slate-900">{item.title}</h3>
+                  <h3 className="font-semibold text-slate-900">{resolveLocalizedField({ en: item.title, bn: item.title_bn ?? undefined }, language, item.title, "Announcement")}</h3>
                 </div>
                 <span className="text-xs text-slate-500">
-                  {item.pending ? "Syncing..." : <LocalTime date={item.created_at} />}
+                  {item.pending ? t("live.syncing") : <LocalTime date={item.created_at} />}
                 </span>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.message}</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{resolveLocalizedField({ en: item.message, bn: item.message_bn ?? undefined }, language, item.message)}</p>
             </li>
           ))}
         </ul>

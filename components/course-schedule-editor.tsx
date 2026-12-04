@@ -449,8 +449,11 @@ export function CourseScheduleEditor({
                 </div>
               </div>
               <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-950 px-4 py-4 text-white">
-                <label className="min-w-40 flex-1 text-sm font-semibold">Chapter / Week title
+                <label className="min-w-40 flex-1 text-sm font-semibold">Chapter / Week title · English
                   <input className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-white outline-none focus:border-cyan-300" value={week.title} onChange={(event) => updateWeek(weekIndex, { title: event.target.value })} />
+                </label>
+                <label className="min-w-40 flex-1 text-sm font-semibold">বাংলা শিরোনাম (ঐচ্ছিক)
+                  <input className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-white outline-none focus:border-cyan-300" value={week.localizedTitle?.bn ?? ""} onChange={(event) => updateWeek(weekIndex, { localizedTitle: { ...week.localizedTitle, bn: event.target.value } })} />
                 </label>
                 <label className="w-full text-sm font-semibold sm:w-56">Start date & time
                   <input type="datetime-local" className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-white [color-scheme:dark]" value={localInputValue(week.startAt || weekStart)} onChange={(event) => updateWeek(weekIndex, { startAt: event.target.value ? new Date(event.target.value).toISOString() : "" })} />
@@ -557,8 +560,11 @@ export function CourseScheduleEditor({
                       <span className="mt-2 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-900 sm:flex"><Video className="h-4 w-4" /></span>
                       <div className="min-w-0 flex-1 space-y-3">
                         <div className="grid gap-3 md:grid-cols-2">
-                          <label className="text-sm font-medium">Video / lesson title
+                          <label className="text-sm font-medium">Lesson title · English
                             <input required className={inputClass} value={lesson.title} onChange={(event) => updateLesson(weekIndex, lessonIndex, { title: event.target.value })} placeholder="e.g. Record class: Demand and supply" />
+                          </label>
+                          <label className="text-sm font-medium">বাংলা শিরোনাম (ঐচ্ছিক)
+                            <input className={inputClass} value={lesson.localizedTitle?.bn ?? ""} onChange={(event) => updateLesson(weekIndex, lessonIndex, { localizedTitle: { ...lesson.localizedTitle, bn: event.target.value } })} />
                           </label>
                           <label className="text-sm font-medium">Publish video at (Dhaka local time)
                             <input type="datetime-local" className={inputClass} value={localInputValue(lesson.releaseAt)} onChange={(event) => updateLesson(weekIndex, lessonIndex, { releaseAt: event.target.value ? new Date(event.target.value).toISOString() : "" })} />
@@ -587,7 +593,7 @@ export function CourseScheduleEditor({
                             <label className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white transition ${uploadingNotes ? "cursor-wait bg-amber-500" : "cursor-pointer bg-amber-700 hover:bg-amber-800"}`}><Upload className="h-4 w-4" />{uploadingNotes ? "Uploading notes..." : "Upload PDF notes"}<input type="file" accept="application/pdf,.pdf" multiple disabled={uploadingNotes} className="sr-only" onChange={(event) => { void uploadLessonNotes(event.currentTarget.files, weekIndex, lessonIndex); event.currentTarget.value = "" }} /></label>
                           </div>
                           <p className="mt-2 text-[11px] text-slate-500">PDF only · up to 50 MB per file</p>
-                          {lesson.materials?.length ? <ul className="mt-3 space-y-2">{lesson.materials.map((material, materialIndex) => <li key={`${material.url}-${materialIndex}`} className="flex items-center gap-2 rounded-lg border border-amber-100 bg-white p-2.5"><FileText className="h-4 w-4 shrink-0 text-amber-700" /><a href={material.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2">{material.name}</a><Button type="button" size="sm" variant="outline" aria-label={`Remove ${material.name}`} onClick={() => void removeLessonNote(weekIndex, lessonIndex, materialIndex)} className="h-8 shrink-0 px-2 text-xs text-rose-700">Remove</Button></li>)}</ul> : <p className="mt-3 rounded-lg border border-dashed border-amber-200 bg-white/70 p-3 text-xs text-slate-500">No PDF notes attached yet.</p>}
+                          {lesson.materials?.length ? <ul className="mt-3 space-y-2">{lesson.materials.map((material, materialIndex) => <li key={`${material.url}-${materialIndex}`} className="flex items-center gap-2 rounded-lg border border-amber-100 bg-white p-2.5"><FileText className="h-4 w-4 shrink-0 text-amber-700" /><a href={material.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2">{material.name}</a><label className="min-w-36 text-xs text-slate-600">Bengali title (optional)<input className="mt-1 w-full rounded-md border border-slate-200 px-2 py-1" value={material.localizedName?.bn ?? ""} onChange={(event) => updateLesson(weekIndex, lessonIndex, { materials: (lesson.materials ?? []).map((item, index) => index === materialIndex ? { ...item, localizedName: { ...item.localizedName, bn: event.target.value } } : item) })} /></label><Button type="button" size="sm" variant="outline" aria-label={`Remove ${material.name}`} onClick={() => void removeLessonNote(weekIndex, lessonIndex, materialIndex)} className="h-8 shrink-0 px-2 text-xs text-rose-700">Remove</Button></li>)}</ul> : <p className="mt-3 rounded-lg border border-dashed border-amber-200 bg-white/70 p-3 text-xs text-slate-500">No PDF notes attached yet.</p>}
                         </div>
                       </div>
                     </div>
@@ -602,7 +608,8 @@ export function CourseScheduleEditor({
                   </div>
                   {(week.liveClasses ?? []).map((liveClass, liveIndex) => (
                     <div key={`live-${weekIndex}-${liveIndex}`} className="mb-3 grid gap-3 rounded-lg border border-violet-100 bg-white p-3 last:mb-0 md:grid-cols-2">
-                      <label className="text-sm font-medium">Class title<input className={inputClass} value={liveClass.title} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { title: event.target.value })} placeholder="e.g. Week 1 live Q&A" /></label>
+                      <label className="text-sm font-medium">Class title · English<input className={inputClass} value={liveClass.title} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { title: event.target.value })} placeholder="e.g. Week 1 live Q&A" /></label>
+                      <label className="text-sm font-medium">Class title · বাংলা<input className={inputClass} value={liveClass.localizedTitle?.bn ?? ""} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { localizedTitle: { ...liveClass.localizedTitle, bn: event.target.value } })} /></label>
                       <label className="text-sm font-medium">Start date & time<input type="datetime-local" className={inputClass} value={localInputValue(liveClass.startAt)} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { startAt: event.target.value ? new Date(event.target.value).toISOString() : "" })} /></label>
                       <label className="text-sm font-medium md:col-span-2">Secure meeting URL (HTTPS)<input type="url" className={inputClass} value={liveClass.url ?? ""} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { url: event.target.value })} placeholder="Paste Zoom, Google Meet, or Discord link when available" /></label>
                     </div>
@@ -617,7 +624,8 @@ export function CourseScheduleEditor({
                   {quiz ? (
                     <div className="space-y-4">
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <label className="text-sm font-medium lg:col-span-2">Quiz title<input className={inputClass} value={quiz.title} onChange={(event) => updateQuiz(weekIndex, { ...quiz, title: event.target.value })} placeholder="Week 1 knowledge check" /></label>
+                        <label className="text-sm font-medium">Quiz title · English<input className={inputClass} value={quiz.title} onChange={(event) => updateQuiz(weekIndex, { ...quiz, title: event.target.value })} placeholder="Week 1 knowledge check" /></label>
+                        <label className="text-sm font-medium">Quiz title · বাংলা<input className={inputClass} value={quiz.localizedTitle?.bn ?? ""} onChange={(event) => updateQuiz(weekIndex, { ...quiz, localizedTitle: { ...quiz.localizedTitle, bn: event.target.value } })} /></label>
                         <label className="text-sm font-medium">Available date (Dhaka)<input type="date" disabled={quiz.practice} className={`${inputClass} disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500`} value={quiz.availableOn} onChange={(event) => updateQuiz(weekIndex, { ...quiz, availableOn: event.target.value })} /></label>
                         <label className="text-sm font-medium">Time limit (minutes)<input type="number" min={1} max={240} className={inputClass} value={quiz.durationMinutes} onChange={(event) => updateQuiz(weekIndex, { ...quiz, durationMinutes: Number(event.target.value) })} /></label>
                         <label className="text-sm font-medium lg:col-span-2">Submission deadline (Dhaka time)<input type="datetime-local" className={inputClass} value={toDhakaDateTimeInput(quiz.deadlineAt)} onChange={(event) => updateQuiz(weekIndex, { ...quiz, deadlineAt: fromDhakaDateTimeInput(event.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">If blank, scheduled quizzes are due by the end of their available date; practice quizzes stay open.</span></label>
@@ -742,9 +750,15 @@ export function CourseScheduleEditor({
                         <div key={`question-${questionIndex}`} className="space-y-3 rounded-lg border border-emerald-100 bg-white p-3">
                           <div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">Question {questionIndex + 1}</span><Button type="button" size="sm" variant="outline" onClick={() => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.filter((_, index) => index !== questionIndex) })}><Trash2 className="h-4 w-4" /></Button></div>
                           <label className="block text-sm font-medium">Question text<textarea className={inputClass} rows={2} value={question.prompt} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, prompt: event.target.value } : item) })} /></label>
+                          <label className="block text-sm font-medium">বাংলা প্রশ্ন (ঐচ্ছিক)<textarea className={inputClass} rows={2} value={question.localizedPrompt?.bn ?? ""} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, localizedPrompt: { ...item.localizedPrompt, bn: event.target.value } } : item) })} /></label>
                           <div className="grid gap-2 sm:grid-cols-2">
                             {question.options.map((option, optionIndex) => <label key={`option-${optionIndex}`} className="text-xs font-semibold text-slate-600">Option {optionIndex + 1}
                               <input className={inputClass} value={option} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, options: item.options.map((text, currentIndex) => currentIndex === optionIndex ? event.target.value : text) } : item) })} />
+                            </label>)}
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {question.options.map((_, optionIndex) => <label key={`option-bn-${optionIndex}`} className="text-xs font-semibold text-slate-600">বিকল্প {optionIndex + 1} · বাংলা
+                              <input className={inputClass} value={question.localizedOptions?.bn?.[optionIndex] ?? ""} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, localizedOptions: { ...item.localizedOptions, bn: item.options.map((_, currentIndex) => currentIndex === optionIndex ? event.target.value : item.localizedOptions?.bn?.[currentIndex] ?? "") } } : item) })} />
                             </label>)}
                           </div>
                           <label className="block text-sm font-medium">Correct answer
@@ -753,6 +767,7 @@ export function CourseScheduleEditor({
                             </select>
                           </label>
                           <label className="block text-sm font-medium">Why is this answer correct? (shown after submitting)<textarea maxLength={2000} rows={3} className={inputClass} value={question.explanation ?? ""} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, explanation: event.target.value } : item) })} placeholder="Explain the reasoning so students can understand their result without asking the teacher." /></label>
+                          <label className="block text-sm font-medium">বাংলায় ব্যাখ্যা (ঐচ্ছিক)<textarea maxLength={2000} rows={3} className={inputClass} value={question.localizedExplanation?.bn ?? ""} onChange={(event) => updateQuiz(weekIndex, { ...quiz, questions: quiz.questions.map((item, index) => index === questionIndex ? { ...item, localizedExplanation: { ...item.localizedExplanation, bn: event.target.value } } : item) })} /></label>
                         </div>
                       ))}
                       <Button type="button" variant="outline" onClick={() => updateQuiz(weekIndex, { ...quiz, questions: [...quiz.questions, blankQuizQuestion()] })}><Plus className="mr-2 h-4 w-4" /> Add question</Button>

@@ -6,19 +6,32 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { formatDhakaDateTime } from "@/lib/grading"
+import { useLanguage } from "@/components/language-provider"
+import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 
-type PublicQuiz = { title: string; durationMinutes: number; practice: boolean; deadlineAt: string; latePenaltyPercent: number; questions: Array<{ prompt: string; options: string[] }> }
+type PublicQuiz = { title: string; localizedTitle?: LocalizedText; durationMinutes: number; practice: boolean; deadlineAt: string; latePenaltyPercent: number; questions: Array<{ prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] } }> }
 type QuizReviewQuestion = {
   prompt: string
+  localizedPrompt?: LocalizedText
   options: string[]
+  localizedOptions?: { en?: string[]; bn?: string[] }
   selectedOption: number
   correctOption: number
   explanation: string
+  localizedExplanation?: LocalizedText
   isCorrect: boolean
 }
 type Attempt = { startedAt: string; submittedAt?: string; score?: number; rawScore?: number; isLate?: boolean; latePenaltyPercent?: number; totalQuestions: number; answers?: number[] }
 
+function translatedQuestion(question: QuizReviewQuestion | PublicQuiz["questions"][number], language: "en" | "bn") {
+  return {
+    prompt: resolveLocalizedField(question.localizedPrompt, language, question.prompt, "Question"),
+    options: question.options.map((option, index) => resolveLocalizedField({ en: question.localizedOptions?.en?.[index], bn: question.localizedOptions?.bn?.[index] }, language, option, option)),
+  }
+}
+
 export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex }: { courseId: string; courseTitle: string; moduleTitle: string; weekIndex: number }) {
+  const { language, t } = useLanguage()
   const [quiz, setQuiz] = useState<PublicQuiz | null>(null)
   const [attempt, setAttempt] = useState<Attempt | null>(null)
   const [review, setReview] = useState<QuizReviewQuestion[] | null>(null)
@@ -33,7 +46,7 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
   const refresh = useCallback(async () => {
     const response = await fetch(url, { cache: "no-store" })
     const result = await response.json()
-    if (!response.ok) throw new Error(result.error || "Unable to load this quiz.")
+    if (!response.ok) throw new Error(result.error || t("quiz.loadFailed"))
     const loadedQuiz = result.quiz as PublicQuiz
     const loadedAttempt = result.attempt as Attempt | null
     setQuiz(loadedQuiz)
@@ -47,17 +60,17 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
     })
     setAnswers(nextAnswers)
     answersRef.current = nextAnswers
-  }, [url])
+  }, [t, url])
 
   useEffect(() => {
     let active = true
     void refresh().catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Unable to load this quiz.")
+      if (active) setError(cause instanceof Error ? cause.message : t("quiz.loadFailed"))
     }).finally(() => {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [refresh])
+  }, [refresh, t])
 
   async function start() {
     setBusy(true)
@@ -71,7 +84,7 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
           setReview(Array.isArray(result.review) ? result.review as QuizReviewQuestion[] : null)
           return
         }
-        throw new Error(result.error || "Unable to start the quiz.")
+        throw new Error(result.error || t("quiz.startFailed"))
       }
       await refresh()
     } catch (cause) {
@@ -98,20 +111,20 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
           setReview(Array.isArray(result.review) ? result.review as QuizReviewQuestion[] : null)
           return
         }
-        throw new Error(result.error || "Unable to submit the quiz.")
+        throw new Error(result.error || t("quiz.submitFailed"))
       }
       const submittedAttempt = result.attempt as Attempt
       setAttempt(submittedAttempt)
       setReview(result.review as QuizReviewQuestion[])
-      toast.success("অভিনন্দন! কুইজ সম্পন্ন হয়েছে।", {
-        description: `আপনার ফলাফল ${submittedAttempt.score ?? 0} / ${submittedAttempt.totalQuestions}। নিচে উত্তর ও ব্যাখ্যা দেখুন।`,
+      toast.success(t("quiz.toastTitle"), {
+        description: t("quiz.toastDescription", { score: submittedAttempt.score ?? 0, total: submittedAttempt.totalQuestions }),
       })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to submit the quiz.")
     } finally {
       setBusy(false)
     }
-  }, [busy, url])
+  }, [busy, t, url])
 
   useEffect(() => {
     if (!attempt || attempt.submittedAt || remainingMs <= 0) return
@@ -134,13 +147,13 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
     const questions = review.map((item, index) => {
       const selectedAnswer = item.selectedOption >= 0 ? item.options[item.selectedOption] : "No answer"
       const correctAnswer = item.options[item.correctOption]
-      return `<article class="question"><h2>Question ${index + 1}</h2><p class="prompt">${escapeHtml(item.prompt)}</p><p><strong>Your answer:</strong> ${escapeHtml(selectedAnswer)}</p><p><strong>Correct answer:</strong> ${escapeHtml(correctAnswer)}</p><p class="explanation"><strong>Why:</strong> ${escapeHtml(item.explanation || "The instructor has not added an explanation for this question yet.")}</p><p class="${item.isCorrect ? "correct" : "incorrect"}">${item.isCorrect ? "Correct" : "Incorrect"}</p></article>`
+      return `<article class="question"><h2>${escapeHtml(t("quiz.question", { number: index + 1 }))}</h2><p class="prompt">${escapeHtml(item.prompt)}</p><p><strong>${escapeHtml(t("quiz.yourAnswer"))}</strong> ${escapeHtml(selectedAnswer)}</p><p><strong>${escapeHtml(t("quiz.correctAnswer"))}</strong> ${escapeHtml(correctAnswer)}</p><p class="explanation"><strong>${escapeHtml(t("quiz.whyCorrect"))}</strong> ${escapeHtml(item.explanation || t("quiz.noExplanation"))}</p><p class="${item.isCorrect ? "correct" : "incorrect"}">${escapeHtml(t(item.isCorrect ? "quiz.correct" : "quiz.incorrect"))}</p></article>`
     }).join("\n")
     const score = attempt.score ?? 0
     const safeTitle = `${courseTitle} ${moduleTitle} ${quiz?.title ?? "quiz"}`
     const rawScore = attempt.rawScore ?? score
     const lateNotice = attempt.isLate ? `<p>Raw score: ${rawScore} / ${attempt.totalQuestions} · Late penalty: ${attempt.latePenaltyPercent ?? 0}%</p>` : ""
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(safeTitle)} - Exam result</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:850px;margin:40px auto;padding:0 20px;color:#0f172a}h1{font-size:26px}header{border-bottom:2px solid #0e7490;padding-bottom:18px;margin-bottom:24px}.score{font-size:20px;font-weight:bold;color:#065f46}.question{border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:16px 0;break-inside:avoid}.prompt{font-weight:bold}.explanation{background:#f0fdfa;padding:12px;border-radius:8px}.correct{color:#047857;font-weight:bold}.incorrect{color:#b91c1c;font-weight:bold}@media print{body{margin:0 auto}}</style></head><body><header><h1>${escapeHtml(quiz?.title ?? "Quiz result")}</h1><p>${escapeHtml(courseTitle)} · ${escapeHtml(moduleTitle)}</p><p class="score">Final score: ${score} / ${attempt.totalQuestions}</p>${lateNotice}<p>Submitted: ${escapeHtml(new Date(attempt.submittedAt).toLocaleString())}</p></header>${questions}</body></html>`
+    const html = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(safeTitle)} - ${escapeHtml(t("quiz.resultTitle"))}</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:850px;margin:40px auto;padding:0 20px;color:#0f172a}h1{font-size:26px}header{border-bottom:2px solid #0e7490;padding-bottom:18px;margin-bottom:24px}.score{font-size:20px;font-weight:bold;color:#065f46}.question{border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:16px 0;break-inside:avoid}.prompt{font-weight:bold}.explanation{background:#f0fdfa;padding:12px;border-radius:8px}.correct{color:#047857;font-weight:bold}.incorrect{color:#b91c1c;font-weight:bold}@media print{body{margin:0 auto}}</style></head><body><header><h1>${escapeHtml(quiz?.title ?? "Quiz result")}</h1><p>${escapeHtml(courseTitle)} · ${escapeHtml(moduleTitle)}</p><p class="score">${escapeHtml(t("quiz.score", { score, total: attempt.totalQuestions }))}</p>${lateNotice}<p>${escapeHtml(t("quiz.submittedAt", { date: new Date(attempt.submittedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-BD") }))}</p></header>${questions}</body></html>`
     const blob = new Blob([html], { type: "text/html;charset=utf-8" })
     const downloadUrl = URL.createObjectURL(blob)
     const link = document.createElement("a")
@@ -152,7 +165,7 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
   }
 
-  if (loading) return <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 text-slate-600"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Loading quiz...</div>
+  if (loading) return <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 text-slate-600"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />{t("quiz.loading")}</div>
   if (error && !quiz) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">{error}</p>
   if (!quiz) return null
   if (attempt?.submittedAt) {
@@ -160,26 +173,26 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
     return <section className="space-y-5">
       <div className="rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-sm">
         <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-700" />
-        <h2 className="mt-3 text-2xl font-black text-slate-950">Quiz submitted</h2>
-        <p className="mt-2 text-lg font-semibold text-emerald-900">Score: {score} / {attempt.totalQuestions}</p>
-        <p className="mt-1 text-sm text-slate-600">This result is final. Only one attempt is allowed for this quiz.</p>
-        {attempt.isLate ? <p className="mt-2 text-sm font-medium text-amber-800">Raw score: {attempt.rawScore ?? score} / {attempt.totalQuestions} · {attempt.latePenaltyPercent ?? 0}% late deduction applied.</p> : null}
+        <h2 className="mt-3 text-2xl font-black text-slate-950">{t("quiz.submitted")}</h2>
+        <p className="mt-2 text-lg font-semibold text-emerald-900">{t("quiz.score", { score, total: attempt.totalQuestions })}</p>
+        <p className="mt-1 text-sm text-slate-600">{t("quiz.final")}</p>
+        {attempt.isLate ? <p className="mt-2 text-sm font-medium text-amber-800">{t("quiz.rawScore", { score: attempt.rawScore ?? score, total: attempt.totalQuestions, percent: attempt.latePenaltyPercent ?? 0 })}</p> : null}
         <Button type="button" onClick={downloadExamCopy} disabled={!review} className="mt-4 bg-cyan-800 text-white hover:bg-cyan-700">
           <Download className="mr-2 h-4 w-4" /> Download my exam copy
         </Button>
-        {!review ? <p className="mt-2 text-xs text-slate-500">Exam review is loading. Refresh this page if the download button is unavailable.</p> : null}
+        {!review ? <p className="mt-2 text-xs text-slate-500">{t("quiz.reviewLoading")}</p> : null}
       </div>
       {review?.map((question, index) => (
         <article key={index} className={`rounded-2xl border bg-white p-5 shadow-sm ${question.isCorrect ? "border-emerald-200" : "border-rose-200"}`}>
           <div className="flex items-start gap-3">
             {question.isCorrect ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" /> : <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Question {index + 1} · {question.isCorrect ? "Correct" : "Incorrect"}</p>
-              <h3 className="mt-1 font-bold leading-6 text-slate-950">{question.prompt}</h3>
-              <p className="mt-3 text-sm text-slate-700"><strong>Your answer:</strong> {question.selectedOption >= 0 ? question.options[question.selectedOption] : "Not answered (time expired)"}</p>
-              <p className="mt-1 text-sm text-emerald-900"><strong>Correct answer:</strong> {question.options[question.correctOption]}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{t("quiz.question", { number: index + 1 })} | {t(question.isCorrect ? "quiz.correct" : "quiz.incorrect")}</p>
+              <h3 className="mt-1 font-bold leading-6 text-slate-950">{translatedQuestion(question, language).prompt}</h3>
+              <p className="mt-3 text-sm text-slate-700"><strong>{t("quiz.yourAnswer")}</strong> {question.selectedOption >= 0 ? translatedQuestion(question, language).options[question.selectedOption] : t("quiz.notAnswered")}</p>
+              <p className="mt-1 text-sm text-emerald-900"><strong>{t("quiz.correctAnswer")}</strong> {translatedQuestion(question, language).options[question.correctOption]}</p>
               <div className="mt-3 rounded-xl bg-cyan-50 p-3 text-sm leading-6 text-cyan-950">
-                <strong>Why this is correct:</strong> {question.explanation || "The instructor has not added an explanation for this question yet."}
+                <strong>{t("quiz.whyCorrect")}</strong> {resolveLocalizedField(question.localizedExplanation, language, question.explanation, t("quiz.noExplanation"))}
               </div>
             </div>
           </div>
@@ -189,9 +202,9 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
   }
   if (!attempt) return <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
     <Clock3 className="mx-auto h-9 w-9 text-cyan-800" />
-    <p className="mt-3 text-slate-600">{quiz.practice ? "Practice mode: your timer starts when you begin, and you can start this quiz anytime." : "Your timer starts when you begin. You can start this quiz from its scheduled open date onward; late submissions receive the configured deduction."}</p>
+    <p className="mt-3 text-slate-600">{quiz.practice ? t("quiz.practiceIntro") : t("quiz.examIntro")}</p>
     {quiz.deadlineAt ? <p className="mt-2 text-sm text-slate-600">Deadline: {formatDhakaDateTime(quiz.deadlineAt)} (Dhaka) · Late submissions lose {quiz.latePenaltyPercent}% of earned marks.</p> : null}
-    <Button type="button" disabled={busy} onClick={start} className="mt-5 bg-slate-950 text-white">{busy ? "Starting..." : "Start quiz"}</Button>
+    <Button type="button" disabled={busy} onClick={start} className="mt-5 bg-slate-950 text-white">{busy ? t("quiz.starting") : t("quiz.start")}</Button>
   </section>
 
   const minutes = Math.floor(remainingMs / 60_000)
@@ -199,22 +212,22 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
   return <form onSubmit={(event) => { event.preventDefault(); if (answersRef.current.every((answer) => answer >= 0)) void submit(answersRef.current) }} className="quiz-attempt space-y-4">
     {error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
     <div className="sticky top-20 z-10 flex items-center justify-between rounded-xl border border-cyan-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-      <span className="font-semibold text-slate-800">{quiz.questions.length} questions</span>
+      <span className="font-semibold text-slate-800">{t("quiz.questions", { count: quiz.questions.length })}</span>
       <span role="timer" aria-live="off" className={`rounded-lg px-3 py-1 font-mono text-lg font-black ${remainingMs < 60_000 ? "bg-red-50 text-red-700" : "bg-cyan-50 text-cyan-950"}`}>{String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}</span>
     </div>
     {quiz.questions.map((question, questionIndex) => <fieldset key={questionIndex} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <legend className="px-1 text-sm font-bold text-cyan-900">Question {questionIndex + 1}</legend>
-      <p className="mt-2 font-semibold leading-6 text-slate-950">{question.prompt}</p>
+      <p className="mt-2 font-semibold leading-6 text-slate-950">{translatedQuestion(question, language).prompt}</p>
       <div className="mt-4 space-y-2">
-        {question.options.map((option, optionIndex) => <label key={optionIndex} className={`quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${answers[questionIndex] === optionIndex ? "is-selected border-cyan-500 bg-cyan-50" : "border-slate-200 hover:bg-slate-50"}`}>
+        {translatedQuestion(question, language).options.map((option, optionIndex) => <label key={optionIndex} className={`quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${answers[questionIndex] === optionIndex ? "is-selected border-cyan-500 bg-cyan-50" : "border-slate-200 hover:bg-slate-50"}`}>
           <input type="radio" name={`question-${questionIndex}`} value={optionIndex} checked={answers[questionIndex] === optionIndex} onChange={() => chooseAnswer(questionIndex, optionIndex)} className="quiz-radio mt-0.5 accent-cyan-800" aria-label={option} />
           <span>{option}</span>
         </label>)}
       </div>
     </fieldset>)}
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-sm text-slate-600">{answers.filter((answer) => answer >= 0).length} / {quiz.questions.length} answered</span>
-      <Button type="submit" disabled={busy || answers.some((answer) => answer < 0)} className="bg-cyan-800 text-white hover:bg-cyan-700">{busy ? "Submitting..." : "Submit quiz"}</Button>
+      <span className="text-sm text-slate-600">{t("quiz.answered", { answered: answers.filter((answer) => answer >= 0).length, total: quiz.questions.length })}</span>
+      <Button type="submit" disabled={busy || answers.some((answer) => answer < 0)} className="bg-cyan-800 text-white hover:bg-cyan-700">{busy ? t("quiz.submitting") : t("quiz.submit")}</Button>
     </div>
   </form>
 }

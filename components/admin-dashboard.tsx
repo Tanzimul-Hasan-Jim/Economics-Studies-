@@ -13,11 +13,12 @@ import { CourseScheduleEditor } from "@/components/course-schedule-editor"
 import { PaymentAdminPanel } from "@/components/payment-admin-panel"
 import { SessionPolicyPanel } from "@/components/session-policy-panel"
 import { AdminLessonQuestions } from "@/components/admin-lesson-questions"
-import type { ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
+import type { LocalizedCourseContent, ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
 import { getCoursePaymentCode } from "@/lib/course-payment"
 import { omitKeys } from "@/lib/utils"
 import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
 import { prepareThumbnailImage } from "@/lib/thumbnail-image"
+import { useLanguage } from "@/components/language-provider"
 import {
   courseWeekdays,
   getCourseCalendarDayGap,
@@ -40,6 +41,7 @@ type CourseDraft = {
   liveClassDays: number[]; supportClassDays: number[]; seatCapacity: number | null
   kickoffAt: string; courseEndAt: string; publishAt: string; reviewOpenAt: string; price: number; discount: number
   featuredOrder: number; image: string; learningOutcomes: string; published: boolean; enrollmentOpen: boolean; content: string
+  localized: LocalizedCourseContent
 }
 
 const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
@@ -48,6 +50,7 @@ const emptyCourse: CourseDraft = {
   description: "", shortDescription: "", instructor: "", duration: "", batch: "Self-paced",
   schedule: "On-demand", supportClassSchedule: "", liveClassDays: [], supportClassDays: [], seatCapacity: null, kickoffAt: "", courseEndAt: "", publishAt: "", reviewOpenAt: "", price: 0, discount: 0,
   featuredOrder: 0, image: "/placeholder.jpg", learningOutcomes: "", published: false, enrollmentOpen: true,
+  localized: { version: 1 },
   content: JSON.stringify(Array.from({ length: 6 }, (_, index) => ({
     title: `Week ${index + 1}`,
     duration: "",
@@ -58,6 +61,8 @@ const emptyCourse: CourseDraft = {
 }
 
 function WeekdayPicker({ label, selectedDays, onChange }: { label: string; selectedDays: number[]; onChange: (days: number[]) => void }) {
+  const { t } = useLanguage()
+  const weekdayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const
   return (
     <fieldset className="rounded-xl border border-slate-200 bg-white p-3 sm:col-span-2 dark:border-slate-700 dark:bg-slate-900">
       <legend className="px-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{label}</legend>
@@ -68,7 +73,7 @@ function WeekdayPicker({ label, selectedDays, onChange }: { label: string; selec
             <button
               key={day.value}
               type="button"
-              aria-label={day.fullLabel}
+              aria-label={t(`catalog.day.${weekdayKeys[day.value]}`)}
               aria-pressed={checked}
               onClick={() => onChange(
                 checked
@@ -78,7 +83,7 @@ function WeekdayPicker({ label, selectedDays, onChange }: { label: string; selec
               className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1.5 rounded-lg border-2 px-3 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 ${checked ? "border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-cyan-400 dark:bg-cyan-700 dark:text-white" : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"}`}
             >
               {checked ? <Check aria-hidden="true" className="h-4 w-4" /> : null}
-              {day.label}
+              {t(`catalog.day.${weekdayKeys[day.value]}`).slice(0, 3)}
             </button>
           )
         })}
@@ -178,6 +183,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
+  const { t } = useLanguage()
   const [tab, setTab] = useState<"courses" | "catalog" | "assignments" | "questions" | "students" | "payments" | "security" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], assignments: [], submissions: [], enrollments: [] })
   const [loading, setLoading] = useState(true)
@@ -304,6 +310,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       enrollmentOpen: course.enrollmentOpen !== false,
       learningOutcomes: (course.learningOutcomes ?? []).join("\n"),
       published: course.published !== false,
+      localized: course.localized ?? { version: 1 },
       content: JSON.stringify(course.content ?? course.curriculum.map((module) => ({
         title: module.title,
         duration: module.duration,
@@ -419,6 +426,15 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       publishAt: fields.publishAt ? new Date(fields.publishAt).toISOString() : "",
       reviewOpenAt: fields.reviewOpenAt ? new Date(fields.reviewOpenAt).toISOString() : "",
       learningOutcomes: learningOutcomes.split("\n").map((item) => item.trim()).filter(Boolean),
+      localized: {
+        ...courseDraft.localized,
+        version: 1 as const,
+        title: { ...courseDraft.localized.title, en: courseDraft.title },
+        category: { ...courseDraft.localized.category, en: courseDraft.category },
+        shortDescription: { ...courseDraft.localized.shortDescription, en: courseDraft.shortDescription },
+        description: { ...courseDraft.localized.description, en: courseDraft.description },
+        batchName: { ...courseDraft.localized.batchName, en: courseDraft.batch },
+      },
     }
     const copiedAssignmentCount = copyAssignmentsFromId
       ? data.assignments.filter((assignment) => assignment.courseId === copyAssignmentsFromId).length
@@ -543,34 +559,34 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   }
 
   const tabs = [
-    { id: "courses" as const, label: "Courses", icon: BookOpen },
-    { id: "catalog" as const, label: "Landing page", icon: LayoutDashboard },
-    { id: "assignments" as const, label: "Assignments", icon: ClipboardList },
-    { id: "questions" as const, label: "Lesson Q&A", icon: MessageCircle },
-    { id: "students" as const, label: "Students & enrollments", icon: Users },
-    { id: "payments" as const, label: "Payments", icon: CreditCard },
-    { id: "security" as const, label: "Login security", icon: ShieldAlert },
-    { id: "profile" as const, label: "Admin profile", icon: UserRound },
+    { id: "courses" as const, label: t("admin.tab.courses"), icon: BookOpen },
+    { id: "catalog" as const, label: t("admin.tab.catalog"), icon: LayoutDashboard },
+    { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
+    { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
+    { id: "students" as const, label: t("admin.tab.students"), icon: Users },
+    { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
+    { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
+    { id: "profile" as const, label: t("admin.tab.profile"), icon: UserRound },
   ]
 
   return (
     <div ref={dashboardRef} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
         <div>
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-cyan-800"><ShieldCheck className="h-4 w-4" /> Secure administrator workspace</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">Welcome, {adminName}</h1>
-          <p className="mt-1 text-slate-600">Manage course content, learners, enrollments, submissions, and grades. Press Ctrl+S to save the form you are editing.</p>
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-cyan-800"><ShieldCheck className="h-4 w-4" /> {t("admin.secureWorkspace")}</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{t("admin.welcome", { name: adminName })}</h1>
+          <p className="mt-1 text-slate-600">{t("admin.description")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><BookOpen className="mr-2 inline h-4 w-4 text-cyan-700" />{data.courses.length} courses</span>
-          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><Users className="mr-2 inline h-4 w-4 text-indigo-700" />{data.students.length} students</span>
-          {tab === "courses" ? <Button onClick={startCourseCreation} className="rounded-full bg-slate-950 text-white hover:bg-cyan-800"><Plus className="mr-2 h-4 w-4" />Create new course</Button> : null}
+          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><BookOpen className="mr-2 inline h-4 w-4 text-cyan-700" />{data.courses.length} {t("admin.coursesCount")}</span>
+          <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-medium text-slate-700"><Users className="mr-2 inline h-4 w-4 text-indigo-700" />{data.students.length} {t("admin.studentsCount")}</span>
+          {tab === "courses" ? <Button onClick={startCourseCreation} className="rounded-full bg-slate-950 text-white hover:bg-cyan-800"><Plus className="mr-2 h-4 w-4" />{t("admin.createCourse")}</Button> : null}
         </div>
       </header>
 
       {error ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
       {notice ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
-      <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm" aria-label="Admin sections">
+      <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm" aria-label={t("admin.navLabel")}>
         {tabs.map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"}`}>
             <Icon className="h-4 w-4" />{label}
@@ -578,51 +594,51 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         ))}
       </nav>
 
-      {loading ? <div className="flex items-center justify-center py-20 text-slate-500"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Loading secure admin data...</div> : (
+          {loading ? <div className="flex items-center justify-center py-20 text-slate-500"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />{t("admin.loading")}</div> : (
         <>
           {tab === "courses" ? (
             <div className="space-y-6">
               {courseEditorOpen ? <div ref={courseEditorRef} className="scroll-mt-24">
               <Card className="mx-auto max-w-4xl p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div><h2 className="text-xl font-bold">{editingId ? "Edit course" : "Create a new course"}</h2><p className="mt-1 text-sm text-slate-500">Add the course details below, then save or publish it.</p></div>
-                  <div className="flex gap-2">{editingId ? <Button asChild type="button" variant="outline"><Link href={`/admin/preview/courses/${encodeURIComponent(editingId)}`}>Preview course routine</Link></Button> : null}<Button type="button" variant="outline" onClick={() => { setCourseEditorOpen(false); setEditingId(null); setError(""); setNotice("") }}>Close</Button></div>
+                  <div><h2 className="text-xl font-bold">{editingId ? t("admin.editCourse") : t("admin.createCourseTitle")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.courseSaveHelp")}</p></div>
+                  <div className="flex gap-2">{editingId ? <Button asChild type="button" variant="outline"><Link href={`/admin/preview/courses/${encodeURIComponent(editingId)}`}>{t("admin.previewRoutine")}</Link></Button> : null}<Button type="button" variant="outline" onClick={() => { setCourseEditorOpen(false); setEditingId(null); setError(""); setNotice("") }}>{t("admin.close")}</Button></div>
                 </div>
                 <form className="mt-4 space-y-3" onSubmit={saveCourse}>
                   <nav aria-label="Course editor sections" className="sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
-                    <a href="#course-overview" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Course overview</a>
-                    <a href="#course-curriculum" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Curriculum &amp; PDF notes</a>
+                    <a href="#course-overview" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">{t("admin.courseOverview")}</a>
+                    <a href="#course-curriculum" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">{t("admin.curriculumNotes")}</a>
                   </nav>
                   <section id="course-overview" className="scroll-mt-36 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
                     <div className="mb-1">
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">01 · Course setup</p>
-                      <h3 className="mt-1 text-lg font-bold text-slate-950">Course overview</h3>
-                      <p className="mt-1 text-sm text-slate-600">Set the public details, pricing, schedule, and visibility before adding lessons.</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">01 · {t("admin.courseSetup")}</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-950">{t("admin.courseOverview")}</h3>
+                      <p className="mt-1 text-sm text-slate-600">{t("admin.courseSetupHelp")}</p>
                     </div>
-                  <label className="block text-sm font-medium">Course title<input required maxLength={120} className={inputClass} value={courseDraft.title} onChange={(e) => setCourseDraft({ ...courseDraft, title: e.target.value })} /></label>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.enLabel")}<input required={!courseDraft.localized.title?.bn} maxLength={120} className={inputClass} value={courseDraft.title} onChange={(e) => setCourseDraft((current) => ({ ...current, title: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.bnLabel")}<input required={!courseDraft.title} maxLength={120} className={inputClass} value={courseDraft.localized.title?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, title: { ...current.localized.title, bn: e.target.value } } }))} /></label></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Student group / class
+                    <label className="block text-sm font-medium">{t("admin.studentGroup")}
                       <input required list="student-level-options" maxLength={80} className={inputClass} value={courseDraft.studentLevel} onChange={(e) => setCourseDraft({ ...courseDraft, studentLevel: e.target.value })} placeholder="SSC, HSC, Honours, Masters..." />
                       <datalist id="student-level-options">{[...new Set(data.courses.map((course) => course.studentLevel).filter(Boolean))].map((studentLevel) => <option key={studentLevel} value={studentLevel} />)}</datalist>
-                      <span className="mt-1 block text-xs font-normal text-slate-500">Choose an existing group or type a new one. New groups appear in the student filter automatically.</span>
+                      <span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.studentGroupHelp")}</span>
                     </label>
-                    <label className="block text-sm font-medium">Category<input required className={inputClass} value={courseDraft.category} onChange={(e) => setCourseDraft({ ...courseDraft, category: e.target.value })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.enLabel")}<input required={!courseDraft.localized.category?.bn} className={inputClass} value={courseDraft.category} onChange={(e) => setCourseDraft((current) => ({ ...current, category: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.bnLabel")}<input required={!courseDraft.category} className={inputClass} value={courseDraft.localized.category?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, category: { ...current.localized.category, bn: e.target.value } } }))} /></label>
                   </div>
-                  <label className="block text-sm font-medium">Course WhatsApp group invite link (optional)<input type="url" maxLength={500} className={inputClass} value={courseDraft.whatsappGroupUrl} onChange={(e) => setCourseDraft({ ...courseDraft, whatsappGroupUrl: e.target.value })} placeholder="https://chat.whatsapp.com/your-group-invite" /><span className="mt-1 block text-xs font-normal text-slate-500">Students enrolled in this course can join its WhatsApp group from their course player. Use an invite link from chat.whatsapp.com.</span></label>
-                  {editingId ? <p className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">Student payment reference code: <strong className="font-mono">{getCoursePaymentCode(editingId)}</strong>. Ask students to enter this code in the Send Money Reference field.</p> : null}
+                  <label className="block text-sm font-medium">{t("admin.whatsappLink")}<input type="url" maxLength={500} className={inputClass} value={courseDraft.whatsappGroupUrl} onChange={(e) => setCourseDraft({ ...courseDraft, whatsappGroupUrl: e.target.value })} placeholder="https://chat.whatsapp.com/your-group-invite" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.whatsappHelp")}</span></label>
+                  {editingId ? <p className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">{t("admin.paymentReference")}: <strong className="font-mono">{getCoursePaymentCode(editingId)}</strong>. {t("admin.paymentReferenceHelp")}</p> : null}
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Course difficulty<select className={inputClass} value={courseDraft.level} onChange={(e) => setCourseDraft({ ...courseDraft, level: e.target.value as CourseDraft["level"] })}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
-                    <label className="block text-sm font-medium">Course format<select className={inputClass} value={courseDraft.type} onChange={(e) => setCourseDraft({ ...courseDraft, type: e.target.value as CourseDraft["type"] })}><option>Live</option><option>Hybrid</option><option>Recorded</option></select></label>
+                    <label className="block text-sm font-medium">{t("admin.courseDifficulty")}<select className={inputClass} value={courseDraft.level} onChange={(e) => setCourseDraft({ ...courseDraft, level: e.target.value as CourseDraft["level"] })}><option value="Beginner">{t("catalog.level.beginner")}</option><option value="Intermediate">{t("catalog.level.intermediate")}</option><option value="Advanced">{t("catalog.level.advanced")}</option></select></label>
+                    <label className="block text-sm font-medium">{t("admin.courseFormat")}<select className={inputClass} value={courseDraft.type} onChange={(e) => setCourseDraft({ ...courseDraft, type: e.target.value as CourseDraft["type"] })}><option value="Live">{t("catalog.live")}</option><option value="Hybrid">{t("catalog.hybrid")}</option><option value="Recorded">{t("catalog.recorded")}</option></select></label>
                     <label className="block text-sm font-medium">Language<input required className={inputClass} value={courseDraft.language} onChange={(e) => setCourseDraft({ ...courseDraft, language: e.target.value })} /></label>
                   </div>
-                  <label className="block text-sm font-medium">Short description<input required className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft({ ...courseDraft, shortDescription: e.target.value })} /></label>
-                  <label className="block text-sm font-medium">Full description<textarea required rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft({ ...courseDraft, description: e.target.value })} /></label>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.enLabel")}<input required={!courseDraft.localized.shortDescription?.bn} className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft((current) => ({ ...current, shortDescription: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.bnLabel")}<input required={!courseDraft.shortDescription} className={inputClass} value={courseDraft.localized.shortDescription?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, shortDescription: { ...current.localized.shortDescription, bn: e.target.value } } }))} /></label></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.enLabel")}<textarea required={!courseDraft.localized.description?.bn} rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft((current) => ({ ...current, description: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.bnLabel")}<textarea required={!courseDraft.description} rows={3} className={inputClass} value={courseDraft.localized.description?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, description: { ...current.localized.description, bn: e.target.value } } }))} /></label></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Instructor<input required className={inputClass} value={courseDraft.instructor} onChange={(e) => setCourseDraft({ ...courseDraft, instructor: e.target.value })} /></label>
-                    <label className="block text-sm font-medium">Duration (auto-calculated)<input readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-100 dark:bg-slate-800`} value={courseDraft.duration} placeholder="Set the batch start and course end dates" /><span className="mt-1 block text-xs font-normal text-slate-500">Calculated in weeks from the start and end dates. This field cannot be edited.</span></label>
+                    <label className="block text-sm font-medium">{t("admin.instructor")}<input required className={inputClass} value={courseDraft.instructor} onChange={(e) => setCourseDraft({ ...courseDraft, instructor: e.target.value })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.durationAuto")}<input readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-100 dark:bg-slate-800`} value={courseDraft.duration} placeholder={t("admin.durationHelp")} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.durationHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Batch / cohort<input required className={inputClass} value={courseDraft.batch} onChange={(e) => setCourseDraft({ ...courseDraft, batch: e.target.value })} placeholder="e.g. November 2026 batch" /></label>
+                    <label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.enLabel")}<input required={!courseDraft.localized.batchName?.bn} className={inputClass} value={courseDraft.batch} onChange={(e) => setCourseDraft((current) => ({ ...current, batch: e.target.value }))} placeholder="e.g. November 2026 batch" /></label><label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.bnLabel")}<input required={!courseDraft.batch} className={inputClass} value={courseDraft.localized.batchName?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, batchName: { ...current.localized.batchName, bn: e.target.value } } }))} /></label>
                     <label className="block text-sm font-medium">Live class time &amp; details<input required className={inputClass} value={courseDraft.schedule} onChange={(e) => setCourseDraft({ ...courseDraft, schedule: e.target.value })} placeholder="e.g. 10:00–11:30 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
                     <label className="block text-sm font-medium">Support class time &amp; details<input className={inputClass} value={courseDraft.supportClassSchedule} onChange={(e) => setCourseDraft({ ...courseDraft, supportClassSchedule: e.target.value })} placeholder="e.g. 10:00–11:00 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
                     <WeekdayPicker label="Live class days" selectedDays={courseDraft.liveClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, liveClassDays: days }))} />

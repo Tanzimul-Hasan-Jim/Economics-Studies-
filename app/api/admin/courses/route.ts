@@ -4,33 +4,38 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { courses as catalogCourses } from "@/lib/site-data"
-import { deleteCourse, getCourses, isWhatsAppGroupInviteUrl, saveCourses, type ManagedCourse } from "@/lib/course-store"
+import { deleteCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, mergeLocalizedCourseContent, saveCourses, type ManagedCourse } from "@/lib/course-store"
 import { dispatchCourseNotifications } from "@/lib/course-notifications"
 import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
 
 export const dynamic = "force-dynamic"
 
+const localizedTextSchema = z.object({ en: z.string().trim().max(5000).optional(), bn: z.string().trim().max(5000).optional() }).strict()
 const lessonSchema = z.object({
   id: z.string().trim().min(1).max(100).optional(),
   title: z.string().trim().min(1).max(200),
+  localizedTitle: localizedTextSchema.optional(),
   videoUrl: z.string().trim().refine((value) => !value || value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid video URL.").optional().default(""),
   releaseAt: z.string().trim().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Enter a valid video release date and time.").optional().default(""),
   thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").optional().default(""),
   isPreview: z.boolean().optional().default(false),
   materials: z.array(z.object({
     name: z.string().trim().min(1).max(200),
+    localizedName: localizedTextSchema.optional(),
     url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL."),
     type: z.string().trim().min(1).max(50),
   })).default([]),
   submodules: z.array(z.object({
     id: z.string().trim().min(1).max(100).optional(),
     title: z.string().trim().min(1).max(200),
+    localizedTitle: localizedTextSchema.optional(),
     videoUrl: z.string().trim().refine((value) => !value || value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid video URL.").optional().default(""),
     releaseAt: z.string().trim().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Enter a valid video release date and time.").optional().default(""),
     thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").optional().default(""),
     materials: z.array(z.object({
       name: z.string().trim().min(1).max(200),
+      localizedName: localizedTextSchema.optional(),
       url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL."),
       type: z.string().trim().min(1).max(50),
     })).default([]),
@@ -38,6 +43,7 @@ const lessonSchema = z.object({
 })
 const quizSchema = z.object({
   title: z.string().trim().min(1).max(160),
+  localizedTitle: localizedTextSchema.optional(),
   availableOn: z.string().date().or(z.literal("")).default(""),
   deadlineAt: z.string().trim().refine((value) => !value || getDeadlineTimestamp(value) !== null, "Enter a valid quiz deadline in Dhaka time.").default(""),
   latePenaltyPercent: z.number().finite().min(0).max(100).default(10),
@@ -45,9 +51,12 @@ const quizSchema = z.object({
   practice: z.boolean().default(false),
   questions: z.array(z.object({
     prompt: z.string().trim().min(1).max(1000),
+    localizedPrompt: localizedTextSchema.optional(),
     options: z.array(z.string().trim().min(1).max(300)).min(2).max(6),
+    localizedOptions: z.object({ en: z.array(z.string().max(300)).max(6).optional(), bn: z.array(z.string().max(300)).max(6).optional() }).strict().optional(),
     correctOption: z.number().int().min(0),
     explanation: z.string().trim().max(2000).optional().default(""),
+    localizedExplanation: localizedTextSchema.optional(),
   }).refine((question) => question.correctOption < question.options.length, "Choose a correct answer for every quiz question.")).min(1).max(100),
 }).refine((quiz) => quiz.practice || Boolean(quiz.availableOn), {
   path: ["availableOn"],
@@ -55,12 +64,14 @@ const quizSchema = z.object({
 })
 const liveClassSchema = z.object({
   title: z.string().trim().min(1).max(160),
+  localizedTitle: localizedTextSchema.optional(),
   startAt: z.string().trim().refine((value) => !Number.isNaN(Date.parse(value)), "Enter a valid live class date and time."),
   url: z.string().trim().refine((value) => !value || /^https:\/\//i.test(value), "Live class links must use HTTPS.").optional().default(""),
 })
 const moduleSchema = z.object({
   id: z.string().trim().min(1).max(100).optional(),
   title: z.string().trim().min(1).max(120),
+  localizedTitle: localizedTextSchema.optional(),
   duration: z.string().trim().max(80).optional().default(""),
   startAt: z.string().trim().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Enter a valid week start date.").optional().default(""),
   lessons: z.array(lessonSchema).max(100),
@@ -69,18 +80,19 @@ const moduleSchema = z.object({
 })
 
 const courseSchema = z.object({
-  title: z.string().trim().min(2).max(120),
+  localized: localizedCourseContentSchema.optional(),
+  title: z.string().trim().max(120).optional().default(""),
   studentLevel: z.string().trim().min(2).max(80).default("Honours"),
   whatsappGroupUrl: z.string().trim().max(500).refine((value) => !value || isWhatsAppGroupInviteUrl(value), "Enter an HTTPS WhatsApp group invite link from chat.whatsapp.com.").default(""),
-  category: z.string().trim().min(2).max(80),
+  category: z.string().trim().max(80).optional().default(""),
   level: z.enum(["Beginner", "Intermediate", "Advanced"]),
   type: z.enum(["Live", "Hybrid", "Recorded"]),
   language: z.string().trim().min(2).max(80),
-  description: z.string().trim().min(10).max(5000),
-  shortDescription: z.string().trim().min(5).max(250),
+  description: z.string().trim().max(5000).optional().default(""),
+  shortDescription: z.string().trim().max(250).optional().default(""),
   instructor: z.string().trim().min(2).max(120),
   duration: z.string().trim().max(80).optional().default(""),
-  batch: z.string().trim().min(1).max(120),
+  batch: z.string().trim().max(120).optional().default(""),
   schedule: z.string().trim().min(1).max(240),
   supportClassSchedule: z.string().trim().max(240).optional().default(""),
   liveClassDays: z.array(z.number().int().min(0).max(6)).max(7).default([]).refine((days) => new Set(days).size === days.length, "Choose each live class day only once."),
@@ -108,10 +120,48 @@ const courseSchema = z.object({
   published: z.boolean(),
   content: z.array(moduleSchema).max(50),
 }).superRefine((course, context) => {
+  for (const field of ["title", "category", "description", "shortDescription", "batch"] as const) {
+    const localized = course.localized?.[field === "batch" ? "batchName" : field]
+    if (!(course[field]?.trim() || localized?.en?.trim() || localized?.bn?.trim())) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `Enter ${field} in English or Bengali.` })
+    }
+  }
   if (getCourseDurationWeeksBetween(course.kickoffAt, course.courseEndAt) === null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["courseEndAt"], message: "Set a course end date on or after the batch start date, within 10 years." })
   }
 })
+
+function synchronizeCourseText(input: z.infer<typeof courseSchema>, existing?: ManagedCourse) {
+  const localized = mergeLocalizedCourseContent(existing?.localized, input.localized) ?? { version: 1 as const }
+  const fields = {
+    title: "title",
+    category: "category",
+    description: "description",
+    shortDescription: "shortDescription",
+    batch: "batchName",
+  } as const
+  const canonical: Record<keyof typeof fields, string> = {
+    title: "",
+    category: "",
+    description: "",
+    shortDescription: "",
+    batch: "",
+  }
+
+  for (const [baseField, localizedField] of Object.entries(fields) as Array<[keyof typeof fields, typeof fields[keyof typeof fields]]>) {
+    const baseValue = input[baseField].trim()
+    const supplied = input.localized?.[localizedField]
+    const previous = existing?.localized?.[localizedField]
+    const english = baseValue || (supplied && Object.hasOwn(supplied, "en") ? supplied.en?.trim() : previous?.en?.trim()) || ""
+    const bengali = supplied?.bn?.trim() || previous?.bn?.trim() || ""
+    localized[localizedField] = {
+      ...(english ? { en: english } : {}),
+      ...(bengali ? { bn: bengali } : {}),
+    }
+    canonical[baseField] = english || bengali || baseValue
+  }
+  return { localized, canonical }
+}
 
 function slugify(value: string) {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
@@ -140,6 +190,8 @@ export async function POST(request: Request) {
   if (!copySource.success) return NextResponse.json({ error: copySource.error.issues[0]?.message ?? "Invalid source course." }, { status: 400 })
 
   const input = parsed.data
+  const synchronized = synchronizeCourseText(input)
+  const resolvedTitle = synchronized.canonical.title
   const durationWeeks = getCourseDurationWeeksBetween(input.kickoffAt, input.courseEndAt)
   if (durationWeeks === null) return NextResponse.json({ error: "Set a valid batch start and course end date." }, { status: 400 })
   const copyAssignmentsFromId = copySource.data.copyAssignmentsFromId
@@ -147,12 +199,18 @@ export async function POST(request: Request) {
   const sourceCourse = copyAssignmentsFromId ? allCourses.find((course) => course.id === copyAssignmentsFromId) : undefined
   if (copyAssignmentsFromId && !sourceCourse) return NextResponse.json({ error: "Source course not found." }, { status: 404 })
   const id = crypto.randomUUID()
-  const slug = `${slugify(input.title)}-${id.slice(0, 8)}`
+  const slug = `${slugify(resolvedTitle)}-${id.slice(0, 8)}`
   const course: ManagedCourse = {
     ...(allCourses[0] ?? catalogCourses[0]),
     id,
     slug,
     ...input,
+    localized: synchronized.localized,
+    title: resolvedTitle,
+    category: synchronized.canonical.category,
+    description: synchronized.canonical.description,
+    shortDescription: synchronized.canonical.shortDescription,
+    batch: synchronized.canonical.batch,
     duration: `${durationWeeks} weeks`,
     kickoffAt: input.kickoffAt ? new Date(input.kickoffAt).toISOString() : "",
     publishAt: input.publishAt ? new Date(input.publishAt).toISOString() : "",
@@ -193,12 +251,20 @@ export async function PUT(request: Request) {
   if (index < 0) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
   const input = envelope.data.course
+  const existing = allCourses[index]
+  const synchronized = synchronizeCourseText(input, existing)
+  const resolvedTitle = synchronized.canonical.title
   const durationWeeks = getCourseDurationWeeksBetween(input.kickoffAt, input.courseEndAt)
   if (durationWeeks === null) return NextResponse.json({ error: "Set a valid batch start and course end date." }, { status: 400 })
-  const existing = allCourses[index]
   allCourses[index] = {
     ...existing,
     ...input,
+    localized: synchronized.localized,
+    title: resolvedTitle,
+    category: synchronized.canonical.category,
+    description: synchronized.canonical.description,
+    shortDescription: synchronized.canonical.shortDescription,
+    batch: synchronized.canonical.batch,
     duration: `${durationWeeks} weeks`,
     kickoffAt: input.kickoffAt ? new Date(input.kickoffAt).toISOString() : "",
     publishAt: input.publishAt ? new Date(input.publishAt).toISOString() : "",

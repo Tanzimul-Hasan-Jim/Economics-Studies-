@@ -6,6 +6,8 @@ export interface LiveAnnouncementRow {
   id: string
   title: string
   message: string
+  title_bn: string | null
+  message_bn: string | null
   category: string
   created_at: Date
 }
@@ -42,7 +44,7 @@ export function getRealtimeServer() {
 
 export function liveAnnouncementsQuery(limit = 20) {
   return rawSql<LiveAnnouncementRow>(
-    `SELECT id, title, message, category, created_at
+    `SELECT id, title, message, title_bn, message_bn, category, created_at
      FROM live_announcements
      ORDER BY created_at DESC
      LIMIT $1`,

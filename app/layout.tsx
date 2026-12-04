@@ -9,6 +9,9 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { getLandingPageSettings } from '@/lib/landing-page-store';
 import { readableTextColor } from '@/lib/landing-page';
 import type { CSSProperties } from 'react';
+import { cookies } from 'next/headers';
+import { LanguageProvider } from '@/components/language-provider';
+import type { Language } from '@/lib/i18n/types';
 
 export const metadata: Metadata = {
   title: {
@@ -22,6 +25,8 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = (await cookies()).get('economics-language')?.value;
+  const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
   const { colors, logoUrl } = await getLandingPageSettings();
   const themeStyle = {
     '--site-primary': colors.primary,
@@ -47,9 +52,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     '--site-hero-contrast-dark': '#f8fafc',
   } as CSSProperties;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={initialLanguage} suppressHydrationWarning>
       <body style={themeStyle} className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="economics-studies-theme">
+          <LanguageProvider initialLanguage={initialLanguage}>
           <div className="relative min-h-screen overflow-x-clip">
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
@@ -59,6 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
           <WhatsAppSupport />
           <Toaster position="top-center" richColors closeButton />
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

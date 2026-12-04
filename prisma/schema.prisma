@@ -368,6 +368,8 @@ model LiveAnnouncement {
   id        String   @id @default(uuid()) @db.Uuid
   title     String   @db.VarChar(160)
   message   String   @db.VarChar(1000)
+  titleBn   String?  @map("title_bn") @db.VarChar(160)
+  messageBn String?  @map("message_bn") @db.VarChar(1000)
   category  String   @default("notice") @db.VarChar(40)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
