@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatDhakaDateTime, getDeadlineTimestamp } from "@/lib/grading"
 import { useLanguage } from "@/components/language-provider"
+import { parseGoogleDriveFileId } from "@/lib/google-drive"
 
 type Submission = { id: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
 type Assignment = {
@@ -24,7 +25,8 @@ async function fetchAssignments(): Promise<Assignment[]> {
 export function StudentAssignments() {
   const { t } = useLanguage()
   const [assignments, setAssignments] = useState<Assignment[]>([])
-  const [files, setFiles] = useState<Record<string, File | undefined>>({})
+  const [links, setLinks] = useState<Record<string, string>>({})
+  const [sharingConfirmed, setSharingConfirmed] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState("")
   const [error, setError] = useState("")
@@ -46,32 +48,26 @@ export function StudentAssignments() {
     event.preventDefault()
     setError("")
     setNotice("")
-    const file = files[assignment.id]
-    if (!file) {
-      setError(t("assignment.choosePdf"))
+    const link = links[assignment.id]?.trim() ?? ""
+    if (!parseGoogleDriveFileId(link)) {
+      setError(t("assignment.driveLinkInvalid"))
       return
     }
-    if (!file.name.toLowerCase().endsWith(".pdf") || !["", "application/pdf", "application/octet-stream"].includes(file.type)) {
-      setError(t("assignment.pdfOnly"))
-      return
-    }
-    if (file.size === 0 || file.size > assignment.maxFileSizeMb * 1024 * 1024) {
-      setError(t("assignment.pdfMax", { size: assignment.maxFileSizeMb }))
+    if (!sharingConfirmed[assignment.id]) {
+      setError(t("assignment.driveConsentRequired"))
       return
     }
     setBusyId(assignment.id)
     try {
-      const body = new FormData()
-      body.append("assignmentId", assignment.id)
-      body.append("file", file)
       const response = await fetch("/api/assignments/submissions", {
         method: "POST",
-        body,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignmentId: assignment.id, link }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Unable to submit your assignment.")
       setAssignments(await fetchAssignments())
-      setFiles((current) => ({ ...current, [assignment.id]: undefined }))
+      setLinks((current) => ({ ...current, [assignment.id]: "" }))
       setNotice(t("assignment.submitSuccess"))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to submit your assignment.")
@@ -95,7 +91,15 @@ export function StudentAssignments() {
             {assignment.submission.marks === null ? <p className="mt-3 text-sm font-medium text-amber-800">{t("assignment.awaiting")}</p> : <div className="mt-3 border-t border-emerald-200 pt-3"><p className="font-bold text-emerald-900">{t("assignment.finalMarks", { marks: assignment.submission.marks, total: assignment.maxMarks })}</p>{assignment.submission.isLate && assignment.submission.rawMarks != null ? <p className="mt-1 text-sm text-slate-600">{t("assignment.rawMarks", { marks: assignment.submission.rawMarks, percent: assignment.submission.latePenaltyPercent ?? 0 })}</p> : null}<p className="mt-1 text-sm text-slate-700">{assignment.submission.feedback || t("assignment.noFeedback")}</p></div>}
           </div> : <form className="mt-4" onSubmit={(event) => submit(event, assignment)}>
             {getDeadlineTimestamp(assignment.dueDate) !== null && Date.now() > (getDeadlineTimestamp(assignment.dueDate) ?? 0) ? <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("assignment.deadlinePassed", { percent: assignment.latePenaltyPercent ?? 0 })}</p> : <p className="mb-3 text-xs text-slate-500">{t("assignment.lateAccepted", { percent: assignment.latePenaltyPercent ?? 0 })}</p>}
-            <label className="block text-sm font-semibold text-slate-700">{t("assignment.uploadPdf")}<input type="file" required accept="application/pdf,.pdf" onChange={(event) => setFiles((current) => ({ ...current, [assignment.id]: event.target.files?.[0] }))} className="mt-2 block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-amber-50 file:px-3 file:py-2 file:font-semibold file:text-amber-900" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("assignment.pdfLimit", { size: assignment.maxFileSizeMb })}</span></label>
+            <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+              <p className="font-bold">{t("assignment.driveInstructionsTitle")}</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-5">
+                {(["assignment.driveStep1", "assignment.driveStep2", "assignment.driveStep3", "assignment.driveStep4", "assignment.driveStep5", "assignment.driveStep6", "assignment.driveStep7"] as const).map((key) => <li key={key}>{t(key)}</li>)}
+              </ol>
+              <p className="mt-2 text-xs">{t("assignment.driveExample")}</p>
+            </div>
+            <label className="block text-sm font-semibold text-slate-700">{t("assignment.driveLinkLabel")}<input type="url" required inputMode="url" autoComplete="url" value={links[assignment.id] ?? ""} onChange={(event) => setLinks((current) => ({ ...current, [assignment.id]: event.target.value }))} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" className="mt-2 block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm" /></label>
+            <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={sharingConfirmed[assignment.id] ?? false} onChange={(event) => setSharingConfirmed((current) => ({ ...current, [assignment.id]: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>{t("assignment.driveSharingConsent")}</span></label>
             <Button type="submit" disabled={busyId === assignment.id} className="mt-3 bg-slate-900 text-white">{busyId === assignment.id ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}{busyId === assignment.id ? t("assignment.submitting") : t("assignment.submit")}</Button>
           </form>}
         </Card>)}

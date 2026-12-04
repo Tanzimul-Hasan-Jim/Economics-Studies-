@@ -18,7 +18,7 @@ import type { LocalizedCourseContent, ManagedCourse, ManagedLesson, ManagedModul
 import { getCoursePaymentCode } from "@/lib/course-payment"
 import { omitKeys } from "@/lib/utils"
 import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
-import { prepareThumbnailImage } from "@/lib/thumbnail-image"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 import { useLanguage } from "@/components/language-provider"
 import {
   courseWeekdays,
@@ -191,8 +191,6 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
-  const [thumbnailUploadStatus, setThumbnailUploadStatus] = useState("")
-  const [thumbnailUploadError, setThumbnailUploadError] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [copyAssignmentsFromId, setCopyAssignmentsFromId] = useState<string | null>(null)
   const [courseEditorOpen, setCourseEditorOpen] = useState(false)
@@ -407,10 +405,6 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   async function saveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (/drive\.google\.com/i.test(courseDraft.image)) {
-      showError(new Error("Google Drive share links are web pages, not image files. Upload the image here or use a direct image URL."))
-      return
-    }
     let content: unknown
     try {
       content = JSON.parse(courseDraft.content)
@@ -463,15 +457,13 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, successMessage)
   }
 
-  async function uploadMaterial(file?: File, thumbnail = false, rethrow = false, onStage?: (message: string) => void) {
+  async function uploadMaterial(file?: File, rethrow = false) {
     if (!file) return
     setBusy(true)
     setError("")
     try {
       const form = new FormData()
-      if (thumbnail) onStage?.(`Preparing ${file.name}…`)
-      form.set("file", thumbnail ? await prepareThumbnailImage(file) : file)
-      if (thumbnail) onStage?.("Uploading thumbnail…")
+      form.set("file", file)
       const material = await api<{ name: string; url: string; type: string }>("/api/admin/upload", { method: "POST", body: form })
       return material
     } catch (cause) {
@@ -480,22 +472,6 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       return undefined
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function uploadCover(file?: File) {
-    if (!file) return
-    setThumbnailUploadError("")
-    setNotice("")
-    try {
-      const uploaded = await uploadMaterial(file, true, true, setThumbnailUploadStatus)
-      if (!uploaded) throw new Error("The upload did not return an image. Please try again.")
-      setCourseDraft((draft) => ({ ...draft, image: uploaded.url.replace("/api/materials/", "/api/course-images/") }))
-      setThumbnailUploadStatus(`${file.name} uploaded. Save the course to keep the change.`)
-      setNotice("Course thumbnail uploaded. Save the course to keep the change.")
-    } catch (cause) {
-      setThumbnailUploadStatus("")
-      setThumbnailUploadError(cause instanceof Error ? cause.message : "Thumbnail upload failed. Please try again.")
     }
   }
 
@@ -658,12 +634,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                     <label className="block text-sm font-medium">Discount (%)<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
                   </div>
                   <label className="block text-sm font-medium">What students will learn (one outcome per line)<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
-                  <label className="block text-sm font-medium">Course thumbnail URL<input type="text" required className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} /></label>
-                  {/drive\.google\.com/i.test(courseDraft.image) ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Google Drive share links open a web page and cannot be shown as thumbnails. Upload an image file below or paste a direct image URL.</p> : null}
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-3 text-sm font-semibold ${busy ? "cursor-wait border-slate-300 bg-slate-100 text-slate-500" : "border-violet-300 bg-violet-50 text-violet-900"}`}><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
-                  {thumbnailUploadStatus ? <p role="status" aria-live="polite" className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-950">{thumbnailUploadStatus}</p> : null}
-                  {thumbnailUploadError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{thumbnailUploadError}</p> : null}
-                  {courseDraft.image && !/drive\.google\.com/i.test(courseDraft.image) ? <Image src={courseDraft.image} alt="Course thumbnail preview" width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  <label className="block text-sm font-medium">Course thumbnail Google Drive link (JPG, PNG, WEBP)<input type="url" required inputMode="url" className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
+                  {courseDraft.image ? <Image src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt="Course thumbnail preview" width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>
                   </section>
@@ -678,7 +650,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       kickoffAt={courseDraft.kickoffAt}
                       onChange={updateCourseContent}
                       onUpload={async (file) => {
-                        const uploaded = await uploadMaterial(file, file.type.startsWith("image/"), true)
+                        const uploaded = await uploadMaterial(file, true)
                         if (!uploaded) throw new Error("Choose a file to upload.")
                         setNotice(`${uploaded.name} uploaded. Save the course to keep the change.`)
                         return uploaded
@@ -707,10 +679,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 <label className="block text-sm font-medium">Title<input required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
                 <label className="block text-sm font-medium">Instructions<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
                 <label className="block text-sm font-medium">Course<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-                <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label><label className="block text-sm font-medium">Maximum PDF size (MB)<input type="number" min="1" max="50" step="1" required className={inputClass} value={assignmentDraft.maxFileSizeMb} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxFileSizeMb: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Students can submit one PDF up to this size (1–50 MB).</span></label></div>
+                <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label></div>
                 <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? "Save changes" : "Create assignment"}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>Cancel</Button> : null}</div>
               </form>
-              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => <div id={`admin-assignment-${item.id}`} key={item.id} className="scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF up to {item.maxFileSizeMb} MB</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setEditingAssignmentId(item.id); setAssignmentDraft({ title: item.title, description: item.description, courseId: item.courseId, dueDate: toDhakaDateTimeInput(item.dueDate), maxMarks: item.maxMarks, latePenaltyPercent: item.latePenaltyPercent ?? 10, maxFileSizeMb: item.maxFileSizeMb ?? 10 }) }}>Edit</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>)}</div></div>
+              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => <div id={`admin-assignment-${item.id}`} key={item.id} className="scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF via Google Drive link</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setEditingAssignmentId(item.id); setAssignmentDraft({ title: item.title, description: item.description, courseId: item.courseId, dueDate: toDhakaDateTimeInput(item.dueDate), maxMarks: item.maxMarks, latePenaltyPercent: item.latePenaltyPercent ?? 10, maxFileSizeMb: item.maxFileSizeMb ?? 10 }) }}>Edit</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>)}</div></div>
               </Card>
               <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Student submissions</h2><p className="mt-1 text-sm text-slate-500">Review work, assign marks, and provide feedback.</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
                 const grade = grades[submission.id] ?? { marks: "", feedback: "" }

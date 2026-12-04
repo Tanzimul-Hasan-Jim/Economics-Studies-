@@ -3,6 +3,7 @@
 import { Atom, ChartNoAxesCombined, Globe2, Landmark, Dumbbell, type LucideIcon } from "lucide-react"
 import Image from "next/image"
 import type { ManagedCourse } from "@/lib/course-store"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 
 const courseThemes: { match: RegExp; gradient: string; icon: LucideIcon; motif: string }[] = [
   { match: /\bssc\b/i, gradient: "from-cyan-950 via-blue-900 to-indigo-950", icon: Atom, motif: "SSC · ECONOMICS" },
@@ -18,8 +19,7 @@ const courseThemes: { match: RegExp; gradient: string; icon: LucideIcon; motif: 
 
 function getImageSource(image: string) {
   if (!image || /placeholder\.(?:svg|jpe?g|png)$/i.test(image)) return null
-  if (/drive\.google\.com/i.test(image)) return null
-  return image
+  return googleDriveImageUrlFromShareLink(image) ?? (/drive\.google\.com/i.test(image) ? null : image)
 }
 
 export function CourseArtwork({ course, className = "" }: { course: Pick<ManagedCourse, "title" | "category" | "image">; className?: string }) {

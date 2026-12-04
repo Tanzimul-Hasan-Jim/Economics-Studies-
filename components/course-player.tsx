@@ -14,6 +14,7 @@ import { LessonQuestions } from "@/components/lesson-questions"
 import { isActiveDemoVideo, markDemoVideoPlaying, onDemoVideoMessage, pauseActiveDemoVideo, registerDemoVideo } from "@/lib/demo-video-coordination"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
+import { parseGoogleDriveFileId } from "@/lib/google-drive"
 
 type CourseAssignmentEvent = { id: string; title: string; dueDate: string }
 
@@ -102,6 +103,7 @@ export function CoursePlayer({
   const [isSaving, setIsSaving] = useState(false)
   const [lessonNote, setLessonNote] = useState("")
   const [noteStatus, setNoteStatus] = useState("")
+  const [activeMaterial, setActiveMaterial] = useState<{ name: string; fileId: string } | null>(null)
   const [clockNow, setClockNow] = useState(0)
   const playerRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -174,6 +176,8 @@ export function CoursePlayer({
     const interval = window.setInterval(() => setClockNow(Date.now()), 1000)
     return () => window.clearInterval(interval)
   }, [])
+
+  useEffect(() => setActiveMaterial(null), [activeId])
 
   useEffect(() => {
     if (!activeId) return
@@ -267,7 +271,7 @@ export function CoursePlayer({
                     key={`${activeLesson.id}-${replayKey}`}
                     controls
                     playsInline
-                    poster={activeLesson.thumbnail}
+                    poster={getLessonThumbnailUrl(activeLesson.thumbnail ?? "", courseId)}
                     onEnded={() => setVideoEnded(true)}
                     onPlay={(event) => { markDemoVideoPlaying(event.currentTarget); setVideoEnded(false) }}
                     className="h-full w-full bg-black object-contain"
@@ -439,8 +443,17 @@ export function CoursePlayer({
               {previewMode ? "This is the course experience shared by its students. Preview mode does not save progress or submissions." : "Work through this lesson, review its notes, and mark it complete to keep your learning progress up to date."}
             </p>
             {activeLesson?.materials?.length ? <div className="mt-4 flex flex-wrap gap-2">
-              {activeLesson.materials.map((material) => <a key={`${material.url}-${material.name}`} href={withCourseAccess(material.url, courseId)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{material.name}</a>)}
+              {activeLesson.materials.map((material) => {
+                const driveFileId = parseGoogleDriveFileId(material.url)
+                return driveFileId
+                  ? <Button key={`${material.url}-${material.name}`} type="button" variant="outline" onClick={() => setActiveMaterial({ name: material.name, fileId: driveFileId })} className="rounded-lg">{material.name}</Button>
+                  : <a key={`${material.url}-${material.name}`} href={withCourseAccess(material.url, courseId)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{material.name}</a>
+              })}
             </div> : null}
+            {activeMaterial ? <section className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={activeMaterial.name}>
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2"><p className="truncate text-sm font-semibold text-slate-800">{activeMaterial.name}</p><Button type="button" variant="outline" size="sm" onClick={() => setActiveMaterial(null)}>Close</Button></div>
+              <iframe title={activeMaterial.name} src={`/api/course-material-preview?courseId=${encodeURIComponent(courseId)}&fileId=${encodeURIComponent(activeMaterial.fileId)}`} className="h-[560px] w-full bg-slate-100" referrerPolicy="no-referrer" />
+            </section> : null}
             {error ? <p role="alert" className="mt-3 text-sm text-red-600">{error}</p> : null}
             <Button onClick={markComplete} disabled={previewMode || !activeLesson || completedIds.includes(activeId) || isSaving} className="mt-5 bg-slate-900 text-white hover:bg-slate-700">
               {isSaving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
@@ -550,6 +563,12 @@ export function CoursePlayer({
 function withCourseAccess(url: string, courseId: string) {
   if (!url.startsWith("/api/materials/")) return url
   return `${url}${url.includes("?") ? "&" : "?"}courseId=${encodeURIComponent(courseId)}`
+}
+
+function getLessonThumbnailUrl(url: string, courseId: string) {
+  const fileId = parseGoogleDriveFileId(url)
+  if (fileId) return `/api/drive-images/${encodeURIComponent(fileId)}?courseId=${encodeURIComponent(courseId)}`
+  return withCourseAccess(url, courseId)
 }
 
 function isQuizDateOpen(value: string) {

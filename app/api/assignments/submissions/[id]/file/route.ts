@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getAssignments } from "@/lib/assignment-store"
 import { readStoredObject } from "@/lib/object-storage"
+import { googleDrivePreviewUrl, parseGoogleDriveFileId } from "@/lib/google-drive"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -16,12 +17,19 @@ export async function GET(
   const { id } = await params
   const { submissions } = await getAssignments()
   const submission = submissions.find((item) => item.id === id && item.fileKey)
-  if (!submission?.fileKey || !/^[0-9a-f-]{36}$/i.test(submission.fileKey)) {
+  if (!submission?.fileKey) {
     return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
   }
   if (user.role !== "ADMIN" && (user.role !== "STUDENT" || submission.studentId !== user.id)) {
     return NextResponse.json({ error: "You cannot view this submission." }, { status: 403 })
   }
+
+  if (submission.fileKey.startsWith("drive:")) {
+    const fileId = parseGoogleDriveFileId(`https://drive.google.com/file/d/${submission.fileKey.slice("drive:".length)}/view`)
+    if (!fileId) return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
+    return NextResponse.redirect(googleDrivePreviewUrl(fileId), 302)
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(submission.fileKey)) return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
 
   const bytes = await readStoredObject(`assignment-submissions/${submission.fileKey}.pdf`)
   if (!bytes) {

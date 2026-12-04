@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronUp, FileText, Gr
 import { Button } from "@/components/ui/button"
 import type { CourseLiveClass, CourseQuiz, ManagedLesson, ManagedModule, QuizQuestion } from "@/lib/course-store"
 import { fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
+import { googleDriveImageUrlFromShareLink, parseGoogleDriveFileId } from "@/lib/google-drive"
 
 const inputClass = "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
 
@@ -111,7 +112,8 @@ export function CourseScheduleEditor({
   const [modules, setModules] = useState<ManagedModule[]>([])
   const [parseError, setParseError] = useState("")
   const [uploadError, setUploadError] = useState("")
-  const [uploadingNotes, setUploadingNotes] = useState(false)
+  const [noteLinkDrafts, setNoteLinkDrafts] = useState<Record<string, string>>({})
+  const [noteNameDrafts, setNoteNameDrafts] = useState<Record<string, string>>({})
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({})
   const [draggedWeekIndex, setDraggedWeekIndex] = useState<number | null>(null)
   const [draggedLesson, setDraggedLesson] = useState<{ weekIndex: number; lessonIndex: number } | null>(null)
@@ -287,37 +289,35 @@ export function CourseScheduleEditor({
     update(modules.map((week, currentWeekIndex) => currentWeekIndex === weekIndex ? { ...week, quiz } : week))
   }
 
-  async function uploadForLesson(file: File | undefined, weekIndex: number, lessonIndex: number, kind: "video" | "thumbnail") {
+  async function uploadForLesson(file: File | undefined, weekIndex: number, lessonIndex: number) {
     if (!file) return
     setUploadError("")
     try {
       const uploaded = await onUpload(file)
-      updateLesson(weekIndex, lessonIndex, kind === "video"
-        ? { videoUrl: uploaded.url, title: modules[weekIndex]?.lessons[lessonIndex]?.title || uploaded.name.replace(/\.[^.]+$/, "") }
-        : { thumbnail: uploaded.url.replace("/api/materials/", "/api/course-images/") })
+      updateLesson(weekIndex, lessonIndex, { videoUrl: uploaded.url, title: modules[weekIndex]?.lessons[lessonIndex]?.title || uploaded.name.replace(/\.[^.]+$/, "") })
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : "Unable to upload this file.")
     }
   }
 
-  async function uploadLessonNotes(files: FileList | null, weekIndex: number, lessonIndex: number) {
-    if (!files?.length) return
-    setUploadError("")
-    setUploadingNotes(true)
-    const materials = [...(modules[weekIndex]?.lessons[lessonIndex]?.materials ?? [])]
-    try {
-      for (const file of Array.from(files)) {
-        if (!file.name.toLowerCase().endsWith(".pdf")) throw new Error(`${file.name}: choose a PDF file.`)
-        if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name}: PDF notes must be 50 MB or smaller.`)
-        const uploaded = await onUpload(file)
-        materials.push({ name: uploaded.name, url: uploaded.url, type: uploaded.type })
-        updateLesson(weekIndex, lessonIndex, { materials: [...materials] })
-      }
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : "Unable to upload PDF notes.")
-    } finally {
-      setUploadingNotes(false)
+  function addLessonNoteLink(weekIndex: number, lessonIndex: number) {
+    const key = `${weekIndex}-${lessonIndex}`
+    const link = noteLinkDrafts[key]?.trim() ?? ""
+    const fileId = parseGoogleDriveFileId(link)
+    if (!fileId) {
+      setUploadError("Enter a valid Google Drive sharing link for a PDF note.")
+      return
     }
+    setUploadError("")
+    const materials = [...(modules[weekIndex]?.lessons[lessonIndex]?.materials ?? [])]
+    if (materials.some((material) => parseGoogleDriveFileId(material.url) === fileId)) {
+      setUploadError("This Google Drive note is already attached to this lesson.")
+      return
+    }
+    materials.push({ name: noteNameDrafts[key]?.trim() || "PDF notes", url: link, type: "application/pdf" })
+    updateLesson(weekIndex, lessonIndex, { materials })
+    setNoteLinkDrafts((current) => ({ ...current, [key]: "" }))
+    setNoteNameDrafts((current) => ({ ...current, [key]: "" }))
   }
 
   async function removeLessonNote(weekIndex: number, lessonIndex: number, materialIndex: number) {
@@ -580,19 +580,22 @@ export function CourseScheduleEditor({
                         <div className="grid gap-3 sm:grid-cols-2">
                           <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-white px-3 py-3 text-sm font-semibold text-cyan-900 hover:bg-cyan-50">
                             <Upload className="h-4 w-4" /> Upload video
-                            <input type="file" accept="video/mp4,video/webm" className="sr-only" onChange={(event) => { void uploadForLesson(event.target.files?.[0], weekIndex, lessonIndex, "video"); event.currentTarget.value = "" }} />
+                            <input type="file" accept="video/mp4,video/webm" className="sr-only" onChange={(event) => { void uploadForLesson(event.target.files?.[0], weekIndex, lessonIndex); event.currentTarget.value = "" }} />
                           </label>
-                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-violet-300 bg-white px-3 py-3 text-sm font-semibold text-violet-900 hover:bg-violet-50">
-                            <Upload className="h-4 w-4" /> Upload lesson thumbnail (16:9)
-                            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void uploadForLesson(event.target.files?.[0], weekIndex, lessonIndex, "thumbnail"); event.currentTarget.value = "" }} />
+                          <label className="block text-sm font-medium">Lesson thumbnail Google Drive link (JPG, PNG, WEBP)
+                            <input type="url" inputMode="url" className={inputClass} value={lesson.thumbnail ?? ""} onChange={(event) => updateLesson(weekIndex, lessonIndex, { thumbnail: event.target.value })} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" />
                           </label>
                         </div>
-                        {lesson.thumbnail ? <Image src={lesson.thumbnail} alt={`Thumbnail for ${lesson.title || "lesson"}`} width={640} height={360} unoptimized className="aspect-video w-full max-w-sm rounded-lg border border-slate-200 bg-slate-950 object-cover" /> : null}
+                        {lesson.thumbnail ? <Image src={googleDriveImageUrlFromShareLink(lesson.thumbnail) ?? lesson.thumbnail} alt={`Thumbnail for ${lesson.title || "lesson"}`} width={640} height={360} unoptimized className="aspect-video w-full max-w-sm rounded-lg border border-slate-200 bg-slate-950 object-cover" /> : null}
                         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4 dark:border-amber-900 dark:bg-amber-950/40">
                           <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><FileText className="h-4 w-4 text-amber-700" />PDF lesson notes</h4><p className="mt-1 text-xs leading-5 text-slate-600">Add as many notes as needed. Students enrolled in this course can open them from this lesson.</p></div>
-                            <label className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white transition ${uploadingNotes ? "cursor-wait bg-amber-500" : "cursor-pointer bg-amber-700 hover:bg-amber-800"}`}><Upload className="h-4 w-4" />{uploadingNotes ? "Uploading notes..." : "Upload PDF notes"}<input type="file" accept="application/pdf,.pdf" multiple disabled={uploadingNotes} className="sr-only" onChange={(event) => { void uploadLessonNotes(event.currentTarget.files, weekIndex, lessonIndex); event.currentTarget.value = "" }} /></label>
+                            <span className="text-xs text-slate-500">Paste a Google Drive PDF sharing link below. Save the course to validate and publish it.</span>
                           </div>
-                          <p className="mt-2 text-[11px] text-slate-500">PDF only · up to 50 MB per file</p>
+                          <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+                            <input className={inputClass} value={noteNameDrafts[`${weekIndex}-${lessonIndex}`] ?? ""} onChange={(event) => setNoteNameDrafts((current) => ({ ...current, [`${weekIndex}-${lessonIndex}`]: event.target.value }))} placeholder="Note title" aria-label="Note title" />
+                            <input type="url" inputMode="url" className={inputClass} value={noteLinkDrafts[`${weekIndex}-${lessonIndex}`] ?? ""} onChange={(event) => setNoteLinkDrafts((current) => ({ ...current, [`${weekIndex}-${lessonIndex}`]: event.target.value }))} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" aria-label="Google Drive PDF sharing link" />
+                            <Button type="button" variant="outline" onClick={() => addLessonNoteLink(weekIndex, lessonIndex)}><Plus className="mr-1 h-4 w-4" />Add note</Button>
+                          </div>
                           {lesson.materials?.length ? <ul className="mt-3 space-y-2">{lesson.materials.map((material, materialIndex) => <li key={`${material.url}-${materialIndex}`} className="flex items-center gap-2 rounded-lg border border-amber-100 bg-white p-2.5"><FileText className="h-4 w-4 shrink-0 text-amber-700" /><a href={material.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2">{material.name}</a><label className="min-w-36 text-xs text-slate-600">Bengali title (optional)<input className="mt-1 w-full rounded-md border border-slate-200 px-2 py-1" value={material.localizedName?.bn ?? ""} onChange={(event) => updateLesson(weekIndex, lessonIndex, { materials: (lesson.materials ?? []).map((item, index) => index === materialIndex ? { ...item, localizedName: { ...item.localizedName, bn: event.target.value } } : item) })} /></label><Button type="button" size="sm" variant="outline" aria-label={`Remove ${material.name}`} onClick={() => void removeLessonNote(weekIndex, lessonIndex, materialIndex)} className="h-8 shrink-0 px-2 text-xs text-rose-700">Remove</Button></li>)}</ul> : <p className="mt-3 rounded-lg border border-dashed border-amber-200 bg-white/70 p-3 text-xs text-slate-500">No PDF notes attached yet.</p>}
                         </div>
                       </div>

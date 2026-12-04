@@ -1,8 +1,7 @@
-import crypto from "crypto"
 import { applyLatePenalty, isSubmittedLate } from "@/lib/grading"
-import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
+import { deleteStoredObject } from "@/lib/object-storage"
 import { prisma } from "@/lib/prisma"
-import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
+import { removeStoredAsset } from "@/lib/stored-assets"
 
 export type Assignment = {
   id: string
@@ -79,33 +78,26 @@ export async function deleteAssignment(id: string) {
   await removeSubmissionFiles(removed.map(toSubmission))
 }
 
-export async function submitAssignment(
+export async function submitAssignmentDriveLink(
   assignmentId: string,
   studentId: string,
-  pdf: { fileName: string; fileSize: number; bytes: Buffer },
-): Promise<{ submission: Submission } | { error: "not_found" | "duplicate" | "file_too_large"; maxFileSizeMb?: number }> {
+  fileId: string,
+): Promise<{ submission: Submission } | { error: "not_found" | "duplicate" }> {
   const assignment = await prisma.assignment.findUnique({ where: { id: assignmentId } })
   if (!assignment) return { error: "not_found" }
   if (await prisma.assignmentSubmission.findUnique({ where: { assignmentId_studentId: { assignmentId, studentId } } })) return { error: "duplicate" }
-  if (pdf.fileSize > assignment.maxFileSizeMb * 1024 * 1024) return { error: "file_too_large", maxFileSizeMb: assignment.maxFileSizeMb }
-    const submittedAt = new Date().toISOString()
-    const isLate = isSubmittedLate(submittedAt, assignment.dueDate.toISOString())
-    const fileKey = crypto.randomUUID()
-    const storageKey = `assignment-submissions/${fileKey}.pdf`
-    await putStoredObject(storageKey, pdf.bytes, "application/pdf")
-    try {
-      await registerStoredAsset({ storageKey, originalName: pdf.fileName, mimeType: "application/pdf", sizeBytes: pdf.fileSize, purpose: "assignment-submission" })
-      const submission = await prisma.assignmentSubmission.create({ data: {
-        assignmentId, studentId, fileKey, fileName: pdf.fileName, fileSize: pdf.fileSize,
-        submittedAt: new Date(submittedAt), marks: null, feedback: "", isLate, latePenaltyPercent: assignment.latePenaltyPercent,
-      } })
-      return { submission: toSubmission(submission) }
-    } catch (error) {
-      await deleteStoredObject(storageKey)
-      await removeStoredAsset(storageKey)
-      if ((error as { code?: string }).code === "P2002") return { error: "duplicate" }
-      throw error
-    }
+  const submittedAt = new Date()
+  const isLate = isSubmittedLate(submittedAt.toISOString(), assignment.dueDate.toISOString())
+  try {
+    const submission = await prisma.assignmentSubmission.create({ data: {
+      assignmentId, studentId, fileKey: `drive:${fileId}`, fileName: "Google Drive PDF", fileSize: null,
+      submittedAt, marks: null, feedback: "", isLate, latePenaltyPercent: assignment.latePenaltyPercent,
+    } })
+    return { submission: toSubmission(submission) }
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") return { error: "duplicate" }
+    throw error
+  }
 }
 
 export async function evaluateSubmission(

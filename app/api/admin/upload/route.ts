@@ -10,22 +10,10 @@ import { prisma } from "@/lib/prisma"
 export const runtime = "nodejs"
 
 const allowedTypes = new Map([
-  ["application/pdf", { extension: ".pdf", mimeType: "application/pdf" }],
   ["video/mp4", { extension: ".mp4", mimeType: "video/mp4" }],
   ["video/webm", { extension: ".webm", mimeType: "video/webm" }],
-  ["image/jpeg", { extension: ".jpg", mimeType: "image/jpeg" }],
-  ["image/jpg", { extension: ".jpg", mimeType: "image/jpeg" }],
-  ["image/png", { extension: ".png", mimeType: "image/png" }],
-  ["image/webp", { extension: ".webp", mimeType: "image/webp" }],
-  ["text/plain", { extension: ".txt", mimeType: "text/plain" }],
-  ["application/msword", { extension: ".doc", mimeType: "application/msword" }],
-  ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", { extension: ".docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }],
 ])
 const maxFileSize = 50 * 1024 * 1024
-
-function hasPdfSignature(data: Buffer) {
-  return data.subarray(0, 1024).includes(Buffer.from("%PDF-"))
-}
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
@@ -43,11 +31,9 @@ export async function POST(request: Request) {
   const file = formData.get("file")
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 })
   if (file.size === 0 || file.size > maxFileSize) return NextResponse.json({ error: "Files must be between 1 byte and 50 MB." }, { status: 400 })
-  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name)
-  const resolvedType = isPdf ? { extension: ".pdf", mimeType: "application/pdf" } : allowedTypes.get(file.type)
-  if (!resolvedType) return NextResponse.json({ error: "Upload a PDF, video, image, text, or Word document." }, { status: 400 })
+  const resolvedType = allowedTypes.get(file.type)
+  if (!resolvedType) return NextResponse.json({ error: "Only MP4 or WebM lesson videos can be uploaded. Add PDFs and thumbnails with Google Drive sharing links." }, { status: 400 })
   const data = Buffer.from(await file.arrayBuffer())
-  if (isPdf && !hasPdfSignature(data)) return NextResponse.json({ error: "The selected file is not a valid PDF." }, { status: 400 })
   const { extension, mimeType } = resolvedType
 
   const filename = `${crypto.randomUUID()}${extension}`

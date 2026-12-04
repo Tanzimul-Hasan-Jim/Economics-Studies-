@@ -2,30 +2,26 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
-import { evaluateSubmission, getAssignments, submitAssignment } from "@/lib/assignment-store"
+import { evaluateSubmission, getAssignments, submitAssignmentDriveLink } from "@/lib/assignment-store"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getUserEnrollments } from "@/lib/learning"
 import { isSubmittedLate } from "@/lib/grading"
-import { requestBodyTooLarge } from "@/lib/request-guards"
+import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to submit your work." }, { status: 401 })
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
-  if (requestBodyTooLarge(request, 50 * 1024 * 1024 + 256 * 1024)) return NextResponse.json({ error: "Assignment file is larger than the 50 MB limit." }, { status: 413 })
-  let formData: FormData
+  let body: unknown
   try {
-    formData = await request.formData()
+    body = await request.json()
   } catch {
-    return NextResponse.json({ error: "Upload the assignment as a PDF file." }, { status: 400 })
+    return NextResponse.json({ error: "Enter a Google Drive sharing link for your assignment PDF." }, { status: 400 })
   }
-  const parsed = z.object({ assignmentId: z.string().min(1) }).safeParse({ assignmentId: formData.get("assignmentId") })
-  if (!parsed.success) return NextResponse.json({ error: "Choose an assignment before uploading your PDF." }, { status: 400 })
-  const file = formData.get("file")
-  if (!(file instanceof File)) return NextResponse.json({ error: "Choose a PDF file to submit." }, { status: 400 })
-  if (!file.name.toLowerCase().endsWith(".pdf") || !["", "application/pdf", "application/octet-stream"].includes(file.type)) {
-    return NextResponse.json({ error: "Assignment submissions must be PDF files." }, { status: 400 })
-  }
+  const parsed = z.object({ assignmentId: z.string().trim().min(1), link: z.string().trim().min(1).max(1000) }).safeParse(body)
+  if (!parsed.success) return NextResponse.json({ error: "Choose an assignment and enter its Google Drive sharing link." }, { status: 400 })
+  const fileId = parseGoogleDriveFileId(parsed.data.link)
+  if (!fileId) return NextResponse.json({ error: "Use a Google Drive file sharing link, such as https://drive.google.com/file/d/FILE_ID/view." }, { status: 400 })
   const data = await getAssignments()
   const assignment = data.assignments.find((item) => item.id === parsed.data.assignmentId)
   if (!assignment) return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
@@ -35,22 +31,11 @@ export async function POST(request: Request) {
   if (data.submissions.some((item) => item.assignmentId === assignment.id && item.studentId === user.id)) {
     return NextResponse.json({ error: "You have already submitted this assignment." }, { status: 409 })
   }
-  const maxBytes = assignment.maxFileSizeMb * 1024 * 1024
-  if (file.size === 0 || file.size > maxBytes) {
-    return NextResponse.json({ error: `Choose a PDF between 1 byte and ${assignment.maxFileSizeMb} MB.` }, { status: 400 })
-  }
-  const bytes = Buffer.from(await file.arrayBuffer())
-  if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
-    return NextResponse.json({ error: "The uploaded file is not a valid PDF." }, { status: 400 })
-  }
-  const result = await submitAssignment(assignment.id, user.id, {
-    fileName: file.name.slice(0, 255),
-    fileSize: file.size,
-    bytes,
-  })
+  const verification = await verifyPublicDriveFile(fileId, "pdf")
+  if (!verification.ok) return NextResponse.json({ error: verification.reason === "wrong_type" ? "That Google Drive file is not a PDF. Share a PDF file instead." : "The PDF link is inaccessible. In Google Drive, set General access to Anyone with the link and role to Viewer, then try again." }, { status: 400 })
+  const result = await submitAssignmentDriveLink(assignment.id, user.id, fileId)
   if ("error" in result) {
     if (result.error === "duplicate") return NextResponse.json({ error: "You have already submitted this assignment." }, { status: 409 })
-    if (result.error === "file_too_large") return NextResponse.json({ error: `Choose a PDF no larger than ${result.maxFileSizeMb} MB.` }, { status: 400 })
     return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
   }
   await triggerDueCourseNotifications(assignment.courseId)

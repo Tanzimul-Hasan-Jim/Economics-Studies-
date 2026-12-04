@@ -8,6 +8,7 @@ import { deleteCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseCont
 import { dispatchCourseNotifications } from "@/lib/course-notifications"
 import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
+import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 
 export const dynamic = "force-dynamic"
 
@@ -18,12 +19,12 @@ const lessonSchema = z.object({
   localizedTitle: localizedTextSchema.optional(),
   videoUrl: z.string().trim().refine((value) => !value || value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid video URL.").optional().default(""),
   releaseAt: z.string().trim().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Enter a valid video release date and time.").optional().default(""),
-  thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").optional().default(""),
+  thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").refine((value) => !/drive\.google\.com/i.test(value) || Boolean(parseGoogleDriveFileId(value)), "Enter a valid Google Drive image sharing link for the thumbnail.").optional().default(""),
   isPreview: z.boolean().optional().default(false),
   materials: z.array(z.object({
     name: z.string().trim().min(1).max(200),
     localizedName: localizedTextSchema.optional(),
-    url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL."),
+    url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL.").refine((value) => !/drive\.google\.com/i.test(value) || Boolean(parseGoogleDriveFileId(value)), "Enter a valid Google Drive PDF sharing link for notes."),
     type: z.string().trim().min(1).max(50),
   })).default([]),
   submodules: z.array(z.object({
@@ -32,11 +33,11 @@ const lessonSchema = z.object({
     localizedTitle: localizedTextSchema.optional(),
     videoUrl: z.string().trim().refine((value) => !value || value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid video URL.").optional().default(""),
     releaseAt: z.string().trim().refine((value) => !value || !Number.isNaN(Date.parse(value)), "Enter a valid video release date and time.").optional().default(""),
-    thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").optional().default(""),
+    thumbnail: z.string().trim().refine((value) => !value || value.startsWith("/api/course-images/") || value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid lesson thumbnail.").refine((value) => !/drive\.google\.com/i.test(value) || Boolean(parseGoogleDriveFileId(value)), "Enter a valid Google Drive image sharing link for the thumbnail.").optional().default(""),
     materials: z.array(z.object({
       name: z.string().trim().min(1).max(200),
       localizedName: localizedTextSchema.optional(),
-      url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL."),
+      url: z.string().trim().refine((value) => value.startsWith("/api/materials/") || /^https?:\/\//i.test(value), "Provide a valid material URL.").refine((value) => !/drive\.google\.com/i.test(value) || Boolean(parseGoogleDriveFileId(value)), "Enter a valid Google Drive PDF sharing link for notes."),
       type: z.string().trim().min(1).max(50),
     })).default([]),
   })).default([]),
@@ -108,14 +109,7 @@ const courseSchema = z.object({
   featuredOrder: z.number().int().min(0).max(99).default(0),
   image: z.string().trim()
     .refine((value) => value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value), "Provide a valid image URL.")
-    .refine((value) => {
-      try {
-        const hostname = new URL(value).hostname.toLowerCase()
-        return hostname !== "drive.google.com" && !hostname.endsWith(".drive.google.com")
-      } catch {
-        return true
-      }
-    }, "Google Drive share links are web pages, not image files. Upload an image or use a direct image URL."),
+    .refine((value) => !/drive\.google\.com/i.test(value) || Boolean(parseGoogleDriveFileId(value)), "Enter a valid Google Drive image sharing link."),
   learningOutcomes: z.array(z.string().trim().min(1).max(250)).max(30),
   published: z.boolean(),
   content: z.array(moduleSchema).max(50),
@@ -130,6 +124,30 @@ const courseSchema = z.object({
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["courseEndAt"], message: "Set a course end date on or after the batch start date, within 10 years." })
   }
 })
+
+async function validateDriveCourseFiles(course: z.infer<typeof courseSchema>) {
+  const files = new Map<string, "pdf" | "image">()
+  const collect = (lesson: { thumbnail?: string; materials?: Array<{ url: string }> }) => {
+    const thumbnailId = lesson.thumbnail ? parseGoogleDriveFileId(lesson.thumbnail) : null
+    if (thumbnailId) files.set(thumbnailId, "image")
+    for (const material of lesson.materials ?? []) {
+      const fileId = parseGoogleDriveFileId(material.url)
+      if (fileId) files.set(fileId, "pdf")
+    }
+  }
+  const coverId = parseGoogleDriveFileId(course.image)
+  if (coverId) files.set(coverId, "image")
+  for (const courseModule of course.content) for (const lesson of courseModule.lessons) {
+    collect(lesson)
+    for (const submodule of lesson.submodules ?? []) collect(submodule)
+  }
+  const checks = await Promise.all([...files].map(async ([fileId, kind]) => ({ fileId, ...(await verifyPublicDriveFile(fileId, kind)) })))
+  const invalid = checks.find((check) => !check.ok)
+  if (!invalid) return null
+  return invalid.reason === "wrong_type"
+    ? `Google Drive file ${invalid.fileId} is not a valid ${files.get(invalid.fileId) === "pdf" ? "PDF" : "JPG, PNG, or WEBP image"}.`
+    : `Google Drive file ${invalid.fileId} is not publicly accessible. Set General access to Anyone with the link and role to Viewer.`
+}
 
 function synchronizeCourseText(input: z.infer<typeof courseSchema>, existing?: ManagedCourse) {
   const localized = mergeLocalizedCourseContent(existing?.localized, input.localized) ?? { version: 1 as const }
@@ -186,6 +204,8 @@ export async function POST(request: Request) {
   const body: unknown = await request.json()
   const parsed = courseSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
+  const driveFileError = await validateDriveCourseFiles(parsed.data)
+  if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
   const copySource = z.object({ copyAssignmentsFromId: z.string().min(1).optional() }).safeParse(body)
   if (!copySource.success) return NextResponse.json({ error: copySource.error.issues[0]?.message ?? "Invalid source course." }, { status: 400 })
 
@@ -245,6 +265,8 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => null) as unknown
   const envelope = z.object({ id: z.string().min(1), course: courseSchema }).safeParse(body)
   if (!envelope.success) return NextResponse.json({ error: envelope.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
+  const driveFileError = await validateDriveCourseFiles(envelope.data.course)
+  if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
 
   const allCourses = await getCourses()
   const index = allCourses.findIndex((course) => course.id === envelope.data.id)
