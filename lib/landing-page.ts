@@ -46,6 +46,10 @@ const itemSchema = z.object({
 export const landingPageSchema = z.object({
   logoUrl: z.string().trim().max(500).default("")
     .refine((value) => !value || /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value), "Upload a valid site logo image."),
+  catalogFilters: z.object({
+    showClassFilter: z.boolean().default(true),
+    showLevelFilter: z.boolean().default(true),
+  }).default({ showClassFilter: true, showLevelFilter: true }),
   colors: z.object({
     primary: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
     accent: z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid 6-digit hex color."),
@@ -116,6 +120,10 @@ export type LandingPageSettings = z.infer<typeof landingPageSchema>
 
 export const defaultLandingPageSettings: LandingPageSettings = {
   logoUrl: "",
+  catalogFilters: {
+    showClassFilter: true,
+    showLevelFilter: true,
+  },
   colors: {
     primary: "#2563eb",
     accent: "#7c3aed",

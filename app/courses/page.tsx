@@ -16,6 +16,7 @@ import { RevealSection } from "@/components/reveal-section"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
+type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
 const topClassStyles = {
   HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
   SSC: { colors: "from-emerald-500 via-green-600 to-emerald-700", active: "ring-emerald-300" },
@@ -36,6 +37,7 @@ export default function CoursesPage() {
   const [savedError, setSavedError] = useState("")
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState("")
+  const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -46,11 +48,19 @@ export default function CoursesPage() {
     }
     const requestedCategory = new URLSearchParams(window.location.search).get("category")
     const requestedStudentLevel = new URLSearchParams(window.location.search).get("studentLevel")
-    fetch("/api/courses")
-      .then(async (response) => {
+    const settingsRequest = fetch("/api/catalog-settings")
+      .then(async (response) => response.ok ? await response.json() as CatalogFilterVisibility : null)
+      .catch(() => null)
+    Promise.all([
+      fetch("/api/courses").then(async (response) => {
         if (!response.ok) throw new Error("Unable to load the course catalog.")
-        const courses: ManagedCourse[] = await response.json()
+        return await response.json() as ManagedCourse[]
+      }),
+      settingsRequest,
+    ])
+      .then(([courses, filterVisibility]) => {
         setCatalog(courses)
+        if (filterVisibility) setCatalogFilterVisibility(filterVisibility)
         if (requestedCategory && courses.some((course) => course.category === requestedCategory)) {
           setCategory(requestedCategory)
         }
@@ -197,26 +207,26 @@ export default function CoursesPage() {
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> Filter courses
         </div>
-        <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:justify-end">
-          <label className="text-xs font-semibold text-slate-600">
-            আপনার শ্রেণি / স্তর
-            <select aria-label="Filter by student group" value={studentLevel} onChange={(event) => updateStudentLevel(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
-              <option value="All">সব শ্রেণি / স্তর</option>
+        <div className={`grid flex-1 gap-3 sm:grid-cols-2 lg:justify-end ${catalogFilterVisibility.showClassFilter && catalogFilterVisibility.showLevelFilter ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+          {catalogFilterVisibility.showClassFilter ? <label className="text-xs font-semibold text-slate-600">
+            Class
+            <select aria-label="Filter by class" value={studentLevel} onChange={(event) => updateStudentLevel(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
+              <option value="All">All Classes</option>
               {studentLevels.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
-          </label>
+          </label> : null}
           <label className="text-xs font-semibold text-slate-600">
-            Category
-            <select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
+            Subject
+            <select aria-label="Filter by subject" value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
               {categories.map((item) => <option key={item}>{item}</option>)}
             </select>
           </label>
-          <label className="text-xs font-semibold text-slate-600">
+          {catalogFilterVisibility.showLevelFilter ? <label className="text-xs font-semibold text-slate-600">
             Level
             <select aria-label="Filter by level" value={level} onChange={(event) => setLevel(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
               {levels.map((item) => <option key={item}>{item}</option>)}
             </select>
-          </label>
+          </label> : null}
           <label className="text-xs font-semibold text-slate-600">
             Sort by
             <select aria-label="Sort courses" value={sort} onChange={(event) => setSort(event.target.value as CourseSort)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
