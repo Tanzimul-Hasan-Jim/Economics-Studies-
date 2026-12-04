@@ -15,11 +15,13 @@ import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
+import { defaultLandingPageSettings } from "@/lib/landing-page"
+import { HeroShowcase } from "@/components/hero-showcase"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
-type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText> }
+type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase }
 const topClassStyles = {
   HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
   SSC: { colors: "from-emerald-500 via-green-600 to-emerald-700", active: "ring-emerald-300" },
@@ -96,6 +98,7 @@ export default function CoursesPage() {
   const [catalogError, setCatalogError] = useState("")
   const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
+  const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -121,6 +124,7 @@ export default function CoursesPage() {
         if (settings) {
           setCatalogFilterVisibility(settings)
           setLandingCopy(settings.localizedContent ?? {})
+          if (settings.heroShowcase?.items?.length) setHeroShowcase(settings.heroShowcase)
         }
         if (requestedCategory && courses.some((course) => course.category === requestedCategory)) {
           setCategory(requestedCategory)
@@ -207,10 +211,11 @@ export default function CoursesPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <RevealSection className="relative isolate overflow-hidden rounded-[2rem] bg-[#07111f] px-6 py-8 text-white shadow-xl shadow-slate-950/10 sm:px-10 sm:py-10">
+      <RevealSection className="relative isolate overflow-hidden rounded-[2rem] bg-[#07111f] px-5 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_10%,_rgba(34,211,238,0.22),_transparent_36%),radial-gradient(ellipse_at_72%_100%,_rgba(99,102,241,0.16),_transparent_40%)]" />
         <div aria-hidden="true" className="particle-field" />
-        <div className="relative z-10">
+        <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="min-w-0 lg:col-span-5">
           <Badge className="border border-cyan-200/20 bg-cyan-300/10 text-cyan-100">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
           <h1 className="mt-4 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
           <p className="mt-3 max-w-2xl leading-6 text-slate-300">{landingText("hero.description", t("catalog.heroDescription"))}</p>
@@ -232,6 +237,8 @@ export default function CoursesPage() {
               {t("catalog.searching")}: <strong className="text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.found")}`}
             </p>
           ) : null}
+        </div>
+        <HeroShowcase showcase={heroShowcase} />
         </div>
       </RevealSection>
 

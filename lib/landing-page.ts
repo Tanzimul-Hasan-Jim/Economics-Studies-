@@ -1,5 +1,8 @@
 import { z } from "zod"
 import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
+import { defaultShowcaseItems, heroShowcaseSchema } from "@/lib/hero-showcase-data"
+export { getDistinctShowcaseItems, getVisibleShowcaseItems, showcaseCategories } from "@/lib/hero-showcase-data"
+export type { HeroShowcaseItem, ShowcaseCategory, ShowcasePanel } from "@/lib/hero-showcase-data"
 
 export function readableTextColor(hex: string) {
   const red = Number.parseInt(hex.slice(1, 3), 16) / 255
@@ -45,6 +48,7 @@ const itemSchema = z.object({
 })
 
 export const landingPageSchema = z.object({
+  heroShowcase: heroShowcaseSchema,
   localizedContent: z.record(
     z.string().trim().min(1).max(120),
     z.object({ en: z.string().trim().max(300).optional(), bn: z.string().trim().max(300).optional() }).strict(),
@@ -128,6 +132,7 @@ export function resolveLandingContent(settings: LandingPageSettings, key: string
 }
 
 export const defaultLandingPageSettings: LandingPageSettings = {
+  heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, items: defaultShowcaseItems },
   localizedContent: {},
   logoUrl: "",
   catalogFilters: {

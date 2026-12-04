@@ -4,13 +4,14 @@ import Link from "next/link"
 import Image from "next/image"
 import { FormEvent, useEffect, useState, type DragEvent as ReactDragEvent } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LoaderCircle, Save, Upload } from "lucide-react"
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LoaderCircle, Plus, Save, Trash2, Upload } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { sortStudentLevels } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
-import { readableTextColor, type LandingPageSettings, type LandingSectionId } from "@/lib/landing-page"
+import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
+import { HeroShowcase } from "@/components/hero-showcase"
 
 type CourseEnrollment = { courseId: string }
 
@@ -46,6 +47,22 @@ const localizedLandingFields: { key: string; label: string; multiline?: boolean 
   { key: "closing.description", label: "Closing description", multiline: true },
   { key: "closing.buttonLabel", label: "Closing button" },
 ] as const
+const showcaseCategoryLabels: Record<ShowcaseCategory, string> = {
+  "course-highlight": "Course Highlights",
+  "upcoming-class": "Upcoming Classes",
+  "learning-benefit": "Learning Benefits",
+  "important-update": "Important Updates",
+}
+function toLocalDateTime(value: string | null) {
+  if (!value) return ""
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 16)
+}
+function fromLocalDateTime(value: string) {
+  return value ? new Date(value).toISOString() : null
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
@@ -60,6 +77,7 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [logoUploading, setLogoUploading] = useState(false)
+  const [showcaseUploadingId, setShowcaseUploadingId] = useState("")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [draggedCourseId, setDraggedCourseId] = useState<string | null>(null)
@@ -175,6 +193,44 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
     }
   }
 
+  async function uploadShowcaseImage(itemId: string, file?: File) {
+    if (!file) return
+    setShowcaseUploadingId(itemId)
+    setError("")
+    try {
+      const form = new FormData()
+      form.set("file", file)
+      form.set("purpose", "showcase")
+      const result = await request<{ url: string }>("/api/admin/site-images", { method: "POST", body: form })
+      updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, items: current.heroShowcase.items.map((item) => item.id === itemId ? { ...item, imageUrl: result.url } : item) } }))
+      setNotice("Showcase image uploaded. Save and publish to display it.")
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Showcase image upload failed.")
+    } finally {
+      setShowcaseUploadingId("")
+    }
+  }
+
+  function updateShowcaseItem(itemId: string, update: (item: HeroShowcaseItem) => HeroShowcaseItem) {
+    updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, items: current.heroShowcase.items.map((item) => item.id === itemId ? update(item) : item) } }))
+  }
+
+  function createShowcaseItem() {
+    const id = `showcase-${crypto.randomUUID()}`
+    const item: HeroShowcaseItem = { id, category: "course-highlight", panel: "left", order: (settings?.heroShowcase.items.length ?? 0) * 10 + 10, enabled: false, status: "draft", startsAt: null, endsAt: null, title: { en: "", bn: "" }, description: { en: "", bn: "" }, imageUrl: "", actionLabel: { en: "", bn: "" }, actionUrl: "/courses" }
+    updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, items: [...current.heroShowcase.items, item] } }))
+  }
+
+  function moveShowcaseItem(index: number, direction: -1 | 1) {
+    updateSettings((current) => {
+      const items = [...current.heroShowcase.items]
+      const next = index + direction
+      if (next < 0 || next >= items.length) return current
+      ;[items[index], items[next]] = [items[next], items[index]]
+      return { ...current, heroShowcase: { ...current.heroShowcase, items: items.map((entry, position) => ({ ...entry, order: (position + 1) * 10 })) } }
+    })
+  }
+
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!settings) return
@@ -257,6 +313,56 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
           </label>
           {settings.logoUrl ? <Button type="button" variant="outline" onClick={() => updateSettings((current) => ({ ...current, logoUrl: "" }))}>Remove logo</Button> : null}
         </div>
+      </Card>
+
+      <Card className="space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-bold text-slate-950">Hero showcase · two-panel preview</h3><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Manage rotating content for the two hero panels. The four categories below are permanent. Both panels rotate independently; content marked for both is kept out of simultaneous duplicates when other items are available.</p></div>
+          <Button type="button" variant="outline" onClick={createShowcaseItem}><Plus aria-hidden="true" className="mr-2 h-4 w-4" />Add content</Button>
+        </div>
+        <div className="rounded-2xl bg-[#07111f] p-3 sm:p-5">
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-white/80">Left rotation interval (seconds)<input type="number" min={3} max={120} className={inputClass} value={settings.heroShowcase.leftIntervalSeconds} onChange={(event) => updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, leftIntervalSeconds: Number(event.target.value) } }))} /></label>
+            <label className="text-xs font-semibold text-white/80">Right rotation interval (seconds)<input type="number" min={3} max={120} className={inputClass} value={settings.heroShowcase.rightIntervalSeconds} onChange={(event) => updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, rightIntervalSeconds: Number(event.target.value) } }))} /></label>
+          </div>
+          <HeroShowcase showcase={settings.heroShowcase} />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {settings.heroShowcase.items.map((item, index) => <fieldset key={item.id} className="min-w-0 space-y-3 rounded-2xl border border-slate-200 p-4">
+            <legend className="px-1 text-xs font-bold text-slate-600">Showcase item {index + 1} · {showcaseCategoryLabels[item.category]}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Permanent category<select className={inputClass} value={item.category} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, category: event.target.value as ShowcaseCategory }))}>{showcaseCategories.map((category) => <option key={category} value={category}>{showcaseCategoryLabels[category]}</option>)}</select></label>
+              <label className="text-xs font-semibold text-slate-700">Panel<select className={inputClass} value={item.panel} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, panel: event.target.value as HeroShowcaseItem["panel"] }))}><option value="left">Left panel</option><option value="right">Right panel</option><option value="both">Both panels</option></select></label>
+              <label className="text-xs font-semibold text-slate-700">Display order<input type="number" min={0} max={1000} className={inputClass} value={item.order} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, order: Number(event.target.value) }))} /></label>
+              <label className="text-xs font-semibold text-slate-700">Status<select className={inputClass} value={item.status} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, status: event.target.value as HeroShowcaseItem["status"] }))}><option value="draft">Draft</option><option value="published">Published</option></select></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["en", "bn"] as const).map((language) => <div key={language} className="space-y-2 rounded-xl bg-slate-50 p-3">
+                <p className="text-xs font-bold text-slate-700">{language === "en" ? "English" : "বাংলা"}</p>
+                <label className="block text-xs font-medium text-slate-600">Title<input maxLength={100} className={inputClass} value={item.title[language]} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, title: { ...current.title, [language]: event.target.value } }))} /></label>
+                <label className="block text-xs font-medium text-slate-600">Description<textarea maxLength={240} rows={3} className={inputClass} value={item.description[language]} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, description: { ...current.description, [language]: event.target.value } }))} /></label>
+                <label className="block text-xs font-medium text-slate-600">Button label<input maxLength={40} className={inputClass} value={item.actionLabel[language]} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, actionLabel: { ...current.actionLabel, [language]: event.target.value } }))} /></label>
+              </div>)}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Destination URL<input maxLength={500} className={inputClass} value={item.actionUrl} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, actionUrl: event.target.value }))} /></label>
+              <div className="flex items-end gap-2"><label className="flex-1 text-xs font-semibold text-slate-700">Image (JPG/PNG/WebP)<span className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-sm">{showcaseUploadingId === item.id ? "Uploading…" : item.imageUrl ? "Image selected" : "No image selected"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(showcaseUploadingId)} className="max-w-32 text-xs" onChange={(event) => { void uploadShowcaseImage(item.id, event.target.files?.[0]); event.currentTarget.value = "" }} /></span></label></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Publish from (optional)<input type="datetime-local" className={inputClass} value={toLocalDateTime(item.startsAt)} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, startsAt: fromLocalDateTime(event.target.value) }))} /></label>
+              <label className="text-xs font-semibold text-slate-700">Unpublish at (optional)<input type="datetime-local" className={inputClass} value={toLocalDateTime(item.endsAt)} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, endsAt: fromLocalDateTime(event.target.value) }))} /></label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={item.enabled} onChange={(event) => updateShowcaseItem(item.id, (current) => ({ ...current, enabled: event.target.checked }))} className="h-4 w-4 accent-cyan-700" />Enabled</label>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={index === 0} onClick={() => moveShowcaseItem(index, -1)}><ArrowUp className="mr-1 h-3.5 w-3.5" />Move up</Button>
+                <Button type="button" size="sm" variant="outline" disabled={index === settings.heroShowcase.items.length - 1} onClick={() => moveShowcaseItem(index, 1)}><ArrowDown className="mr-1 h-3.5 w-3.5" />Move down</Button>
+                <Button type="button" size="sm" variant="outline" className="text-red-700" onClick={() => updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, items: current.heroShowcase.items.filter((entry) => entry.id !== item.id) } }))}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove item</Button>
+              </div>
+            </div>
+          </fieldset>)}
+        </div>
+        <p className="text-xs leading-5 text-slate-500">Categories are fixed and cannot be removed. Draft, disabled, and out-of-window items are hidden from visitors. Save the landing page to publish your changes.</p>
       </Card>
 
       <Card className="space-y-5 p-5 sm:p-6">

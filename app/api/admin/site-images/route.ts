@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   const formData = await request.formData()
   const purpose = formData.get("purpose")
-  if (purpose !== "logo" && purpose !== "profile") return NextResponse.json({ error: "Choose a logo or profile image upload." }, { status: 400 })
+  if (purpose !== "logo" && purpose !== "profile" && purpose !== "showcase") return NextResponse.json({ error: "Choose a logo, profile, or showcase image upload." }, { status: 400 })
   const file = formData.get("file")
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 })
   const type = imageTypes.get(file.type)
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   let missingAccount = false
 
   try {
-    await registerStoredAsset({ storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : "profile-image" })
+    await registerStoredAsset({ storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : purpose === "showcase" ? "hero-showcase" : "profile-image" })
     if (purpose === "profile") {
       const account = await prisma.user.findUnique({ where: { id: user.id }, select: { profileImage: true } })
       if (!account) {
