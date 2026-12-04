@@ -50,7 +50,7 @@ function formatBatchStart(course: Pick<ManagedCourse, "kickoffAt" | "batch">, la
     startDate = batchDate ? new Date(batchDate) : null
   }
   if (!startDate || Number.isNaN(startDate.getTime())) return t("catalog.upcomingBatch")
-  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", dateStyle: "long", timeStyle: "short" }
+  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" }
   return startDate.toLocaleString(language === "bn" ? "bn-BD" : "en-BD", options) + " (" + t("catalog.dhakaTime") + ")"
 }
 function formatCourseCount(count: number, language: "en" | "bn", t: Translate) {
@@ -76,12 +76,6 @@ function localizedDuration(value: string, language: "en" | "bn", t: Translate) {
 function localizedSchedule(value: string, language: "en" | "bn", t: Translate) {
   return value.replace(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (day) => language === "bn" ? t(dayKeys[day]) : day)
 }
-function localizedBatch(value: string, t: Translate) {
-  if (/^starts?\s+/i.test(value)) return t("catalog.scheduledBatch")
-  if (/^self-paced$/i.test(value)) return t("catalog.selfPaced")
-  return value
-}
-
 export default function CoursesPage() {
   const { language, t } = useLanguage()
   const [catalog, setCatalog] = useState<ManagedCourse[]>([])
@@ -209,17 +203,30 @@ export default function CoursesPage() {
     window.history.replaceState(null, "", url)
   }
 
+  function showAllCourses() {
+    setQuery("")
+    setCategory("All")
+    setSelectedClass(null)
+    updateStudentLevel("All")
+    setLevel("All")
+    setSavedOnly(false)
+    catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto w-full max-w-screen-2xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
       <RevealSection className="relative isolate overflow-hidden rounded-[2rem] bg-[#07111f] px-5 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_10%,_rgba(34,211,238,0.22),_transparent_36%),radial-gradient(ellipse_at_72%_100%,_rgba(99,102,241,0.16),_transparent_40%)]" />
         <div aria-hidden="true" className="particle-field" />
         <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="min-w-0 lg:col-span-5">
-          <Badge className="border border-cyan-200/20 bg-cyan-300/10 text-cyan-100">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
-          <h1 className="mt-4 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
-          <p className="mt-3 max-w-2xl leading-6 text-slate-300">{landingText("hero.description", t("catalog.heroDescription"))}</p>
-          <div className="relative mt-6 max-w-xl">
+          <div className="hidden lg:block">
+            <Badge className="border border-cyan-200/20 bg-cyan-300/10 text-cyan-100">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
+            <h1 className="mt-4 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
+            <p className="mt-3 max-w-2xl leading-6 text-slate-300">{landingText("hero.description", t("catalog.heroDescription"))}</p>
+          </div>
+          <h1 className="max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:hidden">{language === "bn" ? "বইয়ের গণ্ডি পেরিয়ে, সীমাহীন জ্ঞানের পথে।" : "Beyond Books, Beyond Boundaries."}</h1>
+          <div className="relative mt-4 max-w-xl lg:mt-6">
             <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
             <Input
               value={query}
@@ -238,7 +245,7 @@ export default function CoursesPage() {
             </p>
           ) : null}
         </div>
-        <HeroShowcase showcase={heroShowcase} />
+        <div className="hidden lg:block lg:col-span-7"><HeroShowcase showcase={heroShowcase} /></div>
         </div>
       </RevealSection>
 
@@ -276,6 +283,16 @@ export default function CoursesPage() {
             {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}`}
           </p>
         ) : null}
+      </section>
+
+      <section aria-label={language === "bn" ? "সব কোর্স দেখুন" : "See all courses"} className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-cyan-100 bg-white px-4 py-3 shadow-sm lg:hidden">
+        <div className="min-w-0">
+          <h2 className="text-sm font-extrabold text-slate-900">{language === "bn" ? "সব কোর্স একসাথে দেখুন" : "Explore all courses"}</h2>
+          <p className="mt-0.5 text-xs text-slate-500">{formatCourseCount(catalog.length, language, t)}</p>
+        </div>
+        <button type="button" onClick={showAllCourses} className="shrink-0 rounded-full bg-slate-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-cyan-800">
+          {language === "bn" ? "সব কোর্স দেখুন" : "See all courses"}<ArrowRight aria-hidden="true" className="ml-1 inline h-3.5 w-3.5" />
+        </button>
       </section>
 
       <RevealSection className="mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:flex-row sm:items-center sm:p-5">
@@ -335,7 +352,7 @@ export default function CoursesPage() {
           ) : null}
         </div>
         {catalogLoading ? (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label={t("catalog.loading")}>
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label={t("catalog.loading")}>
             {Array.from({ length: 3 }, (_, index) => (
               <div key={index} className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="h-44 animate-pulse rounded-2xl bg-slate-100" />
@@ -353,21 +370,19 @@ export default function CoursesPage() {
             <button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-full bg-rose-800 px-4 py-2 font-semibold text-white transition hover:bg-rose-900">{t("catalog.tryAgain")}</button>
           </div>
         ) : filteredCourses.length ? (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredCourses.map((course) => {
               const localizedTitle = resolveLocalizedField(course.localized?.title, language, course.title, "Course")
               const localizedCourseCategory = resolveLocalizedField(course.localized?.category, language, course.category, "General")
               const localizedDescription = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription)
-              const localizedBatchBase = localizedBatch(course.batch, t)
-              const localizedBatchName = resolveLocalizedField(course.localized?.batchName, language, localizedBatchBase || course.batch, t("catalog.upcomingBatch"))
               return (
-              <Card key={course.id} className="course-card group overflow-hidden rounded-3xl border-slate-200/80 bg-white shadow-sm">
-                <div className="flex items-center gap-2 border-b border-cyan-100 bg-cyan-50 px-4 py-2.5 text-xs font-semibold text-cyan-950 sm:text-sm">
+              <Card key={course.id} className="course-card group w-full min-w-0 overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
+                <div className="flex min-w-0 items-start gap-1.5 border-b border-cyan-100 bg-cyan-50 px-2 py-2 text-[11px] font-semibold leading-4 text-cyan-950 sm:items-center sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
                   <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-cyan-700" />
-                  <span>{t("catalog.batchStarts")}: <time dateTime={course.kickoffAt || undefined}>{formatBatchStart(course, language, t)}</time></span>
+                  <span className="min-w-0">{t("catalog.batchStarts")}: <time dateTime={course.kickoffAt || undefined}>{formatBatchStart(course, language, t)}</time></span>
                 </div>
                 <div className="relative overflow-hidden bg-slate-100">
-                  <CourseArtwork course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full transition duration-500 group-hover:scale-[1.02]" />
+                  <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full transition duration-500 group-hover:scale-[1.02]" />
                   <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2">
                     <Badge className="rounded-full border border-white/70 bg-white/90 text-slate-900 shadow-sm backdrop-blur">{localizedTerm(course.level, language, t)}</Badge>
                     {(course.content ?? []).some((module) => module.lessons.some((lesson) => lesson.isPreview && lesson.videoUrl)) ? (
@@ -384,33 +399,29 @@ export default function CoursesPage() {
                     <Bookmark className={`h-4 w-4 ${savedCourseIds.includes(course.id) ? "fill-current" : ""}`} />
                   </button>
                 </div>
-                <div className="space-y-4 p-5">
-                  <div className="flex items-center justify-between gap-3 text-sm text-slate-500">
-                    <span className="flex flex-wrap items-center gap-2"><Badge className="bg-teal-50 text-teal-900">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="font-semibold text-cyan-800">{localizedCourseCategory}</span></span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                <div className="min-w-0 space-y-2 p-2 sm:space-y-3 sm:p-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:gap-2 sm:text-sm">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5"><Badge className="max-w-full bg-teal-50 text-teal-900">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="break-words font-semibold text-cyan-800">{localizedCourseCategory}</span></span>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 sm:px-2.5 sm:text-xs">
                       <Star className="h-3 w-3 fill-current" /> {course.reviewCount ? `${course.rating.toFixed(1)} Â· ${course.reviewCount}` : t("catalog.noRatings")}
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold tracking-tight text-slate-950">{localizedTitle}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{localizedDescription}</p>
+                    <h3 className="break-words text-sm font-bold leading-5 tracking-tight text-slate-950 sm:text-lg sm:leading-6">{localizedTitle}</h3>
+                    <p className="mt-1 line-clamp-3 break-words text-xs leading-4 text-slate-600 sm:text-sm sm:leading-5">{localizedDescription}</p>
                   </div>
-                  {course.latestReviewComment ? <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{t("catalog.latestReview")}</p>
-                    <blockquote className="mt-1 line-clamp-3 break-words text-sm leading-6 text-slate-700">“{course.latestReviewComment}”</blockquote>
-                  </div> : null}
-                  <div className="flex justify-between text-sm text-slate-600">
-                    <span>{t("catalog.duration")}: {localizedDuration(course.duration, language, t)} · {course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-slate-600 sm:text-xs">
+                    <span>{localizedDuration(course.duration, language, t)}</span>
+                    <span>{course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
                     <span>{formatStudentCount(course.students, language, t)}</span>
                   </div>
-                  <div className="text-xs leading-5 text-slate-500">{t("catalog.batchLabel")}: {localizedBatchName} · {t("catalog.scheduleLabel")}: {localizedSchedule(course.schedule, language, t)}</div>
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+                  <div className="break-words text-[11px] leading-4 text-slate-500 sm:text-xs sm:leading-5">{t("catalog.scheduleLabel")}: {localizedSchedule(course.schedule, language, t)}</div>
+                  <div className="flex min-w-0 flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pt-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("catalog.courseFee")}</p>
-                      <div className="flex flex-wrap items-baseline gap-2"><p className="text-xl font-black text-slate-950">৳ {formatNumber(course.finalPrice, language)}</p>{course.discount > 0 ? <span className="text-xs text-slate-400 line-through">৳ {formatNumber(course.price, language)}</span> : null}</div>
-                      {course.discount > 0 ? <p className="text-xs font-semibold text-emerald-700">{formatNumber(course.discount, language)}% {t("catalog.discountOff")}</p> : null}
+                      <div className="flex flex-wrap items-baseline gap-x-1.5"><p className="text-base font-black text-slate-950 sm:text-lg">৳ {formatNumber(course.finalPrice, language)}</p>{course.discount > 0 ? <><span className="text-[10px] font-semibold text-emerald-700">{formatNumber(course.discount, language)}% {t("catalog.discountOff")}</span><span className="text-[10px] text-slate-400 line-through">৳ {formatNumber(course.price, language)}</span></> : null}</div>
                     </div>
-                    <Button asChild className="rounded-full bg-slate-950 text-white transition group-hover:bg-cyan-700">
+                    <Button asChild className="h-8 w-full rounded-full bg-slate-950 px-2 text-[11px] text-white transition group-hover:bg-cyan-700 sm:h-9 sm:w-auto sm:px-3 sm:text-sm">
                       <Link data-ripple href={`/courses/${course.id}`}>{t("catalog.viewCourse")}<ArrowRight className="ml-2 h-4 w-4" /></Link>
                     </Button>
                   </div>

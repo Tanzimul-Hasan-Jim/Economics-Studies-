@@ -22,16 +22,18 @@ function getImageSource(image: string) {
   return googleDriveImageUrlFromShareLink(image) ?? (/drive\.google\.com/i.test(image) ? null : image)
 }
 
-export function CourseArtwork({ course, className = "" }: { course: Pick<ManagedCourse, "title" | "category" | "image">; className?: string }) {
+export function CourseArtwork({ course, className = "", compact = false }: { course: Pick<ManagedCourse, "title" | "category" | "image">; className?: string; compact?: boolean }) {
   const theme = courseThemes.find(({ match }) => match.test(`${course.title} ${course.category}`)) ?? courseThemes[8]
   const Icon = theme.icon
   const image = getImageSource(course.image)
+  const aspectClass = compact ? "aspect-[1.9/1]" : "aspect-video"
+  const compactMinHeight = compact ? "min-h-0" : "min-h-36"
 
   // Preserve the full YouTube thumbnail artwork (including any baked-in text).
   // A blurred copy fills any letterbox area without stretching or cutting it off.
   if (image) {
     return (
-      <div className={`group/course relative isolate aspect-video min-w-0 overflow-hidden bg-slate-950 ${className}`} aria-hidden="true">
+      <div className={`group/course relative isolate ${aspectClass} min-w-0 overflow-hidden bg-slate-950 ${className}`} aria-hidden="true">
         <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="scale-110 object-cover opacity-55 blur-2xl" onError={(event) => { event.currentTarget.hidden = true }} />
         <div className="absolute inset-0 bg-slate-950/20" />
         <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="z-10 object-contain drop-shadow-xl transition-transform duration-500 group-hover/course:scale-[1.015]" />
@@ -40,7 +42,7 @@ export function CourseArtwork({ course, className = "" }: { course: Pick<Managed
   }
 
   return (
-    <div className={`site-course-artwork-gradient relative isolate flex aspect-video min-h-36 items-end overflow-hidden ${className}`} aria-hidden="true">
+    <div className={`site-course-artwork-gradient relative isolate flex ${aspectClass} ${compactMinHeight} items-end overflow-hidden ${className}`} aria-hidden="true">
       <div className="pointer-events-none absolute inset-0 z-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:28px_28px]" />
       <div className="pointer-events-none absolute -right-10 -top-20 z-0 h-56 w-56 rounded-full border border-white/20 bg-white/10 blur-[1px]" />
       <div className="pointer-events-none absolute -right-2 top-8 z-0 h-40 w-40 rounded-full border border-white/20" />
