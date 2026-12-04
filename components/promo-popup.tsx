@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
@@ -44,7 +45,7 @@ export function PromoPopup() {
         <button aria-label="Close promotion" className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-slate-600 shadow-sm transition hover:bg-white" onClick={dismiss}>
           <X className="h-4 w-4" />
         </button>
-        <img src="/placeholder.jpg" alt="Seasonal learning promotion" className="h-52 w-full object-cover" />
+        <Image src="/placeholder.jpg" alt="Seasonal learning promotion" width={1280} height={600} sizes="(max-width: 768px) 100vw, 800px" className="h-52 w-full object-cover" />
         <div className="space-y-4 p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-600">Limited offer</p>
           <h3 className="text-2xl font-black text-slate-900">Get 30% off your first Economics Studies bundle</h3>

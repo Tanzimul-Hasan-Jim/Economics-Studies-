@@ -7,6 +7,7 @@ import { getPaymentRequests } from "@/lib/payment-store"
 import { getQuizAttempts } from "@/lib/quiz-store"
 import { sendLearningEmail, smtpConfigured } from "@/lib/email"
 import { prisma } from "@/lib/prisma"
+import { omitKeys } from "@/lib/utils"
 
 let operationQueue: Promise<void> = Promise.resolve()
 
@@ -469,8 +470,8 @@ export function getStudentLearningNotifications(userId: string) {
     const readIds = new Set(deliveries.read[userId] ?? [])
     return events
       .filter((event) => event.recipientId === userId)
-      .map(({ recipientId: _recipientId, emailSubject: _emailSubject, emailBody: _emailBody, emailAfterActivation: _emailAfterActivation, ...event }) => ({
-        ...event,
+      .map((event) => ({
+        ...omitKeys(event, ["recipientId", "emailSubject", "emailBody", "emailAfterActivation"]),
         isRead: readIds.has(event.id),
       }))
       .sort((a, b) => b.availableAt.localeCompare(a.availableAt))

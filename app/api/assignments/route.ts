@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser, readUsers } from "@/lib/auth"
-import { getAssignments, saveAssignment, submitAssignment, updateAssignment } from "@/lib/assignment-store"
+import { getAssignments, saveAssignment, updateAssignment } from "@/lib/assignment-store"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getUserEnrollments } from "@/lib/learning"
 import { getCourses } from "@/lib/course-store"

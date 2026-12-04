@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Image from "next/image"
 import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronUp, FileText, GripVertical, LoaderCircle, Plus, Sparkles, Trash2, Upload, Video } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -580,7 +581,7 @@ export function CourseScheduleEditor({
                             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void uploadForLesson(event.target.files?.[0], weekIndex, lessonIndex, "thumbnail"); event.currentTarget.value = "" }} />
                           </label>
                         </div>
-                        {lesson.thumbnail ? <img src={lesson.thumbnail} alt={`Thumbnail for ${lesson.title || "lesson"}`} className="aspect-video w-full max-w-sm rounded-lg border border-slate-200 bg-slate-950 object-cover" /> : null}
+                        {lesson.thumbnail ? <Image src={lesson.thumbnail} alt={`Thumbnail for ${lesson.title || "lesson"}`} width={640} height={360} unoptimized className="aspect-video w-full max-w-sm rounded-lg border border-slate-200 bg-slate-950 object-cover" /> : null}
                         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4 dark:border-amber-900 dark:bg-amber-950/40">
                           <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><FileText className="h-4 w-4 text-amber-700" />PDF lesson notes</h4><p className="mt-1 text-xs leading-5 text-slate-600">Add as many notes as needed. Students enrolled in this course can open them from this lesson.</p></div>
                             <label className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white transition ${uploadingNotes ? "cursor-wait bg-amber-500" : "cursor-pointer bg-amber-700 hover:bg-amber-800"}`}><Upload className="h-4 w-4" />{uploadingNotes ? "Uploading notes..." : "Upload PDF notes"}<input type="file" accept="application/pdf,.pdf" multiple disabled={uploadingNotes} className="sr-only" onChange={(event) => { void uploadLessonNotes(event.currentTarget.files, weekIndex, lessonIndex); event.currentTarget.value = "" }} /></label>

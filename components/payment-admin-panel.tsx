@@ -1,6 +1,7 @@
 "use client"
 
 import { FormEvent, useCallback, useEffect, useState } from "react"
+import Image from "next/image"
 import { Archive, Check, CreditCard, LoaderCircle, Upload, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -237,7 +238,7 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           {paymentProviders.map((provider) => <div key={provider} className="rounded-xl border border-slate-200 p-4">
             <p className="font-semibold text-slate-900">{paymentProviderLabels[provider]}</p>
-            {settings[provider].qrKey ? <img src={`/api/payment-qr/${provider}?v=${encodeURIComponent(settings[provider].qrKey)}`} alt={`${paymentProviderLabels[provider]} QR code preview`} className="mt-3 h-36 w-36 rounded-lg border border-slate-200 bg-white object-contain p-2" /> : <p className="mt-3 text-sm text-slate-500">No QR uploaded</p>}
+            {settings[provider].qrKey ? <Image src={`/api/payment-qr/${provider}?v=${encodeURIComponent(settings[provider].qrKey)}`} alt={`${paymentProviderLabels[provider]} QR code preview`} width={144} height={144} className="mt-3 h-36 w-36 rounded-lg border border-slate-200 bg-white object-contain p-2" /> : <p className="mt-3 text-sm text-slate-500">No QR uploaded</p>}
             <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100">
               {uploadingProvider === provider ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               Upload QR

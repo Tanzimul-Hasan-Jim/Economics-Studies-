@@ -9,7 +9,7 @@ const nextConfig = {
   // Keep deployment tracing scoped to this app rather than parent directories.
   outputFileTracingRoot: process.cwd(),
   images: {
-    unoptimized: true,
+    remotePatterns: [{ protocol: "https", hostname: "img.youtube.com" }],
   },
   async headers() {
     return [{

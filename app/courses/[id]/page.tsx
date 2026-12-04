@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Image from "next/image"
 import { notFound } from "next/navigation"
 import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, CheckCircle, Clock, MessageCircle, PlayCircle, Star, Users } from "lucide-react"
 
@@ -88,7 +89,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
           <aside className="order-first min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl sm:rounded-[1.5rem] sm:p-4 lg:order-last">
             <div className="group relative aspect-video overflow-hidden rounded-xl bg-slate-950">
-              {previewVideoId ? <img src={`https://img.youtube.com/vi/${previewVideoId}/mqdefault.jpg`} alt="Free demo class preview" className="absolute inset-0 h-full w-full object-contain transition duration-300" /> : <CourseArtwork course={{ title: course.title, category: course.category, image: course.image }} className="h-full w-full" />}
+              {previewVideoId ? <Image src={`https://img.youtube.com/vi/${previewVideoId}/mqdefault.jpg`} alt="Free demo class preview" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-contain transition duration-300" /> : <CourseArtwork course={{ title: course.title, category: course.category, image: course.image }} className="h-full w-full" />}
               <div className="absolute inset-0 bg-slate-950/20" />
               {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label={`Watch ${previewLessons.length} free demo classes`} className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-slate-950/65 px-3 py-2.5 text-xs font-black text-white backdrop-blur-sm transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
                 <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-orange-400 text-white shadow sm:h-9 sm:w-11"><PlayCircle className="h-5 w-5 sm:h-6 sm:w-6" fill="currentColor" /></span>

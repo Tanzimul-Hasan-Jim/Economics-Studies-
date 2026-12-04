@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { FormEvent, useEffect, useState, type DragEvent as ReactDragEvent } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LoaderCircle, Save, Upload } from "lucide-react"
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { sortStudentLevels } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
-import { landingSectionIds, readableTextColor, type LandingPageSettings, type LandingSectionId } from "@/lib/landing-page"
+import { readableTextColor, type LandingPageSettings, type LandingSectionId } from "@/lib/landing-page"
 
 type CourseEnrollment = { courseId: string }
 
@@ -202,7 +203,7 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
       <Card className="space-y-5 p-5 sm:p-6">
         <div><h3 className="font-bold text-slate-950">Site logo</h3><p className="mt-1 text-sm text-slate-500">Upload a logo shown in the site header and footer. JPG, PNG, or WebP up to 5 MB.</p></div>
         <div className="flex flex-wrap items-center gap-4">
-          {settings.logoUrl ? <img src={settings.logoUrl} alt="Current site logo" className="h-14 max-w-48 rounded-lg border border-slate-200 bg-white p-1 object-contain" /> : <div className="flex h-14 w-48 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-500">Default site logo</div>}
+          {settings.logoUrl ? <Image src={settings.logoUrl} alt="Current site logo" width={192} height={56} className="h-14 max-w-48 rounded-lg border border-slate-200 bg-white p-1 object-contain" /> : <div className="flex h-14 w-48 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-500">Default site logo</div>}
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-violet-300 bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-900">
             <Upload aria-hidden="true" size={16} />{logoUploading ? "Uploading..." : settings.logoUrl ? "Replace logo" : "Upload logo"}
             <input type="file" accept="image/jpeg,image/png,image/webp" disabled={logoUploading} className="sr-only" onChange={(event) => { void uploadLogo(event.target.files?.[0]); event.currentTarget.value = "" }} />

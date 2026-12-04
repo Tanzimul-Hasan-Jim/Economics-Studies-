@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser, readUsers, createUser } from "@/lib/auth"
+import { omitKeys } from "@/lib/utils"
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { deleteSiteImage, saveSiteImage, SiteImageValidationError, siteImageFilename } from "@/lib/site-image-store"
 
@@ -12,9 +13,9 @@ export async function GET() {
   if (!current) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   if (current.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
   const users = await readUsers()
-  return NextResponse.json(users.filter((user) => user.role === "STUDENT").map(({ passwordHash, accountStatus, ...user }) => ({
-    ...user,
-    accountStatus: accountStatus ?? "APPROVED",
+  return NextResponse.json(users.filter((user) => user.role === "STUDENT").map((user) => ({
+    ...omitKeys(user, ["passwordHash", "accountStatus"]),
+    accountStatus: user.accountStatus ?? "APPROVED",
   })))
 }
 

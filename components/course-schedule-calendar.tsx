@@ -122,7 +122,7 @@ export function CourseScheduleCalendar({
     return [...lessonEvents, ...learningEvents, ...assignmentEvents, ...weeklyEvents]
       .filter((event) => Number.isFinite(new Date(event.date).getTime()))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-  }, [lessons, weeks, assignments, previewMode, lessonHrefBase, audience, courseId, clockNow, kickoffAt, courseEndAt, courseDuration, weeklySchedules])
+  }, [lessons, weeks, assignments, lessonHrefBase, audience, courseId, clockNow, kickoffAt, courseEndAt, courseDuration, weeklySchedules])
 
   const [month, setMonth] = useState(() => {
     const parts = new Intl.DateTimeFormat("en", { timeZone: "Asia/Dhaka", year: "numeric", month: "numeric" }).formatToParts(new Date())

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { FormEvent, useEffect, useState } from "react"
 import { ArrowRight, UserRound, Upload, X } from "lucide-react"
@@ -116,7 +117,7 @@ export default function SignupPage() {
             <div className="space-y-2">
               <Label htmlFor="signup-profile-picture">Profile picture (optional)</Label>
               <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3">
-                {profilePreview ? <img src={profilePreview} alt="Profile picture preview" className="h-12 w-12 rounded-full object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><UserRound aria-hidden="true" size={20} /></span>}
+                {profilePreview ? <Image src={profilePreview} alt="Profile picture preview" width={48} height={48} unoptimized className="h-12 w-12 rounded-full object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><UserRound aria-hidden="true" size={20} /></span>}
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
                   <Upload aria-hidden="true" size={16} />{profilePicture ? profilePicture.name : "Choose JPG, PNG, or WebP"}
                   <input id="signup-profile-picture" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setProfilePicture(event.target.files?.[0] ?? null)} />

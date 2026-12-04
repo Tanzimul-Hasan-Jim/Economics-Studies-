@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, BookOpen, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Settings, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -102,7 +103,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex min-h-[72px] items-center justify-between gap-4">
           <Link href="/" aria-label="Economics Studies home" className="flex shrink-0 items-center gap-3">
-            {logoUrl ? <img src={logoUrl} alt="" aria-hidden="true" className="h-11 w-11 shrink-0 rounded-2xl object-contain" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
+            {logoUrl ? <Image src={logoUrl} alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-contain" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
               <BookOpen className="relative h-5 w-5" />
             </span>}
             <span className="min-w-0 max-[359px]:hidden">

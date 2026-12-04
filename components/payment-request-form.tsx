@@ -1,6 +1,7 @@
 "use client"
 
 import { FormEvent, useState } from "react"
+import Image from "next/image"
 import { Check, Copy, LoaderCircle, ScanLine, Send, Wallet } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -142,7 +143,7 @@ export function PaymentRequestForm({
       {payPath === "scan" ? <div className={`rounded-2xl border ${theme.border} bg-white p-4 dark:bg-slate-950`}>
         <p className="text-sm font-bold text-slate-900 dark:text-white">{theme.wordmark} app দিয়ে QR scan করুন</p>
         <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">QR scan করে payment screen-এ receiver, amount ও Reference মিলিয়ে নিন। কোনো তথ্য না এলে নিচের course amount ও Reference app-এ নিজে লিখুন। ভুল তথ্য থাকলে PIN দেওয়ার আগে cancel করুন।</p>
-        <img src={selectedMethod.qrUrl} alt={`${selectedMethod.label} payment QR code`} className="mx-auto mt-4 max-h-60 max-w-60 rounded-xl border border-slate-200 bg-white p-2 object-contain" />
+        <Image src={selectedMethod.qrUrl} alt={`${selectedMethod.label} payment QR code`} width={240} height={240} className="mx-auto mt-4 max-h-60 max-w-60 rounded-xl border border-slate-200 bg-white p-2 object-contain" />
         <p className="mt-2 text-center text-xs text-slate-500">এই QR-এ amount বা Reference আগে থেকে থাকা নিশ্চিত নয়—app-এর payment screen-এ যাচাই করুন।</p>
       </div> : <div className={`rounded-xl border ${theme.border} ${theme.soft} p-4 text-sm leading-6 text-slate-800 dark:bg-slate-900 dark:text-slate-200`}>
         <p className={`font-bold ${theme.text} dark:text-slate-100`}>নিজে তথ্য লিখে Send Money করুন</p>

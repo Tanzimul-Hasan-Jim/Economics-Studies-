@@ -1,6 +1,7 @@
 "use client"
 
 import { Atom, ChartNoAxesCombined, Globe2, Landmark, Dumbbell, type LucideIcon } from "lucide-react"
+import Image from "next/image"
 import type { ManagedCourse } from "@/lib/course-store"
 
 const courseThemes: { match: RegExp; gradient: string; icon: LucideIcon; motif: string }[] = [
@@ -31,9 +32,9 @@ export function CourseArtwork({ course, className = "" }: { course: Pick<Managed
   if (image) {
     return (
       <div className={`group/course relative isolate aspect-video min-w-0 overflow-hidden bg-slate-950 ${className}`} aria-hidden="true">
-        <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" onError={(event) => { event.currentTarget.hidden = true }} />
+        <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="scale-110 object-cover opacity-55 blur-2xl" onError={(event) => { event.currentTarget.hidden = true }} />
         <div className="absolute inset-0 bg-slate-950/20" />
-        <img src={image} alt="" loading="lazy" decoding="async" className="relative z-10 h-full w-full object-contain drop-shadow-xl transition-transform duration-500 group-hover/course:scale-[1.015]" />
+        <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="z-10 object-contain drop-shadow-xl transition-transform duration-500 group-hover/course:scale-[1.015]" />
       </div>
     )
   }

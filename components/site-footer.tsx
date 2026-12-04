@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowUpRight, BookOpen } from 'lucide-react';
 
 const footerLinks = [
@@ -15,7 +16,7 @@ export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
       <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.8fr] lg:px-8">
         <div className="max-w-sm">
           <div className="mb-4 flex items-center gap-3">
-            {logoUrl ? <img src={logoUrl} alt="Economics Studies" className="h-10 max-w-48 object-contain" /> : <>
+            {logoUrl ? <Image src={logoUrl} alt="Economics Studies" width={192} height={40} className="h-10 max-w-48 object-contain" /> : <>
               <span className="site-brand-gradient flex h-10 w-10 items-center justify-center rounded-xl text-white"><BookOpen className="h-5 w-5" /></span>
               <span className="text-lg font-black tracking-tight text-white">Economics Studies</span>
             </>}

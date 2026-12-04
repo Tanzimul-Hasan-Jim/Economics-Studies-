@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import type { ManualPaymentProvider, PaymentProvider } from "@/lib/course-payment"
 import { deleteStoredObject, putStoredObject, readStoredObject } from "@/lib/object-storage"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
+import { omitKeys } from "@/lib/utils"
 
 export type PaymentMethodSettings = { number: string; qrKey: string; qrMimeType: string }
 export type PaymentSettings = Record<ManualPaymentProvider, PaymentMethodSettings>
@@ -29,14 +30,12 @@ export type PaymentRequest = {
   archivedBy?: string
 }
 
-type PaymentData = { settings: PaymentSettings; requests: PaymentRequest[] }
-
 const emptyMethod = (): PaymentMethodSettings => ({ number: "", qrKey: "", qrMimeType: "" })
 const emptySettings = (): PaymentSettings => ({ bkash: emptyMethod(), nagad: emptyMethod(), rocket: emptyMethod() })
 const fromSetting = (row?: { number: string; qrKey: string | null; qrMimeType: string | null } | null): PaymentMethodSettings => ({ number: row?.number ?? "", qrKey: row?.qrKey ?? "", qrMimeType: row?.qrMimeType ?? "" })
 type PaymentRequestRow = NonNullable<Awaited<ReturnType<typeof prisma.paymentRequest.findFirst>>>
 const fromRequest = (row: PaymentRequestRow): PaymentRequest => {
-  const { gatewaySessionKey: _gatewaySessionKey, ...safeRequest } = row
+  const safeRequest = omitKeys(row, ["gatewaySessionKey"])
   return {
     ...safeRequest,
     provider: row.provider as PaymentProvider,

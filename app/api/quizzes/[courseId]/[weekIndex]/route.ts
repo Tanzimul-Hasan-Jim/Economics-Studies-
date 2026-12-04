@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { omitKeys } from "@/lib/utils"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getCourses, type CourseQuiz } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
@@ -42,8 +43,7 @@ function getAttemptQuiz(attempt: QuizAttempt | null, currentQuiz: CourseQuiz) {
 
 function withoutQuizSnapshot(attempt: QuizAttempt | null) {
   if (!attempt) return null
-  const { quizSnapshot: _quizSnapshot, ...publicAttempt } = attempt
-  return publicAttempt
+  return omitKeys(attempt, ["quizSnapshot"])
 }
 
 function buildReview(quiz: Pick<CourseQuiz, "questions">, answers: number[]) {

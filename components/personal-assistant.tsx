@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Bot, BookOpen, CalendarDays, GraduationCap, LoaderCircle, MessageCircle, RotateCcw, Send, ShieldCheck, Sparkles, UserRound } from "lucide-react"
+import { Bot, BookOpen, CalendarDays, GraduationCap, LoaderCircle, MessageCircle, RotateCcw, Send, ShieldCheck, Sparkles, UserRound } from "lucide-react"
 
 type ChatMessage = { role: "user" | "assistant"; content: string }
 

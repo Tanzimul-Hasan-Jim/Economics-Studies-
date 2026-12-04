@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `This account is temporarily suspended until ${user.suspendedUntil.toISOString()}.`, suspensionAppealRequired: true, appealPending: Boolean(appeal), suspendedUntil: user.suspendedUntil.toISOString() }, { status: 423 })
     }
     if (role === "STUDENT" && user.accountStatus === "REJECTED") {
-      return NextResponse.json({ error: "এই account-টি admin দ্বারা approved নয়।" }, { status: 403 })
+      return NextResponse.json({ error: "এই অ্যাকাউন্টটি অ্যাডমিন অনুমোদন করেননি।" }, { status: 403 })
     }
     if (role === "ADMIN" && user.accountStatus !== "APPROVED") {
       return NextResponse.json({ error: "Administrator account approval is required before sign-in." }, { status: 403 })
@@ -82,8 +82,9 @@ export async function POST(request: Request) {
       },
     })
   } catch (error) {
+    console.error("Sign-in failed.", error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to authenticate user." },
+      { error: "Unable to authenticate user. Please try again later." },
       { status: 500 },
     )
   }

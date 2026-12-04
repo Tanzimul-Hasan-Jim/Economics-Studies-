@@ -44,7 +44,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId()
-  const chartId = `chart-${id || uniqueId.replace(/:/g, '')}`
+  const chartId = `chart-${(id || uniqueId).replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -68,9 +68,10 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = 'Chart'
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color,
-  )
+  const colorConfig = Object.keys(config).filter((key) => {
+    const item = config[key]
+    return /^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(key) && (item.theme || item.color)
+  })
 
   if (!colorConfig.length) {
     return null
@@ -84,11 +85,18 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
             ([theme, prefix]) => `
 ${prefix} [data-chart=${id}] {
 ${colorConfig
-  .map(([key, itemConfig]) => {
+  .map((key) => {
+    const itemConfig = config[key]
     const color =
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    const safeColor = color && (
+      /^#[\da-f]{3,8}$/i.test(color) ||
+      /^[a-z]+$/i.test(color) ||
+      /^(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([\d\s.,%/+-]+\)$/i.test(color) ||
+      /^var\(--[a-zA-Z0-9_-]+\)$/.test(color)
+    )
+    return safeColor ? `  --color-${key}: ${color};` : null
   })
   .join('\n')}
 }

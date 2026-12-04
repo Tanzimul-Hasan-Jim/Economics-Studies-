@@ -17,6 +17,8 @@ export type AppUser = {
   createdAt: string;
 };
 
+export type AuthenticatedUser = Omit<AppUser, 'passwordHash'>;
+
 export async function readUsers(): Promise<AppUser[]> {
   return (await prisma.user.findMany({ orderBy: { createdAt: 'asc' } })).map((user) => ({ ...user, createdAt: user.createdAt.toISOString(), profileImage: user.profileImage ?? undefined })) as AppUser[];
 }
@@ -47,9 +49,10 @@ export async function ensureBootstrapAdmin() {
   const password = process.env.ADMIN_PASSWORD
   if (!email || !password || password.length < 14) return false
 
-  const users = await readUsers()
-  if (users.some((user) => user.role === 'ADMIN')) return true
-  if (users.some((user) => user.email.toLowerCase() === email)) return false
+  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } })
+  if (admin) return true
+  const emailCollision = await prisma.user.findUnique({ where: { email }, select: { id: true } })
+  if (emailCollision) return false
 
   await createUser({ name: 'Administrator', email, password, role: 'ADMIN' })
   return true
@@ -117,15 +120,39 @@ export async function createUserSession(userId: string, deviceId: string) {
   });
 }
 
-export async function getUserBySessionToken(token?: string) {
+export async function getUserBySessionToken(token?: string): Promise<AuthenticatedUser | null> {
   if (!token) return null;
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const session = await prisma.session.findUnique({ where: { tokenHash }, include: { user: true } });
+  const session = await prisma.session.findUnique({
+    where: { tokenHash },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          accountStatus: true,
+          profileImage: true,
+          suspendedUntil: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
   if (!session) return null;
   if (session.expiresAt <= new Date()) return null;
   if (session.user.role === 'STUDENT' && session.user.suspendedUntil && session.user.suspendedUntil > new Date()) return null;
-  return { ...session.user, createdAt: session.user.createdAt.toISOString(), profileImage: session.user.profileImage ?? undefined } as AppUser;
+  return {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: session.user.role,
+    accountStatus: session.user.accountStatus,
+    profileImage: session.user.profileImage ?? undefined,
+    createdAt: session.user.createdAt.toISOString(),
+  };
 }
 
 export async function getCurrentUser() {

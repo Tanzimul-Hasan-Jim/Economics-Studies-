@@ -2,10 +2,14 @@ import { NextResponse } from "next/server"
 
 import { getPublicCourses } from "@/lib/course-store"
 import { getCourseEnrollmentCounts } from "@/lib/learning"
+import { omitKeys } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
   const [courses, enrollmentCounts] = await Promise.all([getPublicCourses(), getCourseEnrollmentCounts()])
-  return NextResponse.json(courses.map(({ content: _privateContent, whatsappGroupUrl: _privateGroupUrl, ...course }) => ({ ...course, students: enrollmentCounts.get(course.id) ?? 0 })))
+  return NextResponse.json(courses.map((course) => ({
+    ...omitKeys(course, ["content", "whatsappGroupUrl"]),
+    students: enrollmentCounts.get(course.id) ?? 0,
+  })))
 }

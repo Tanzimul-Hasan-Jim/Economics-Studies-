@@ -67,7 +67,7 @@ export async function submitQuizAttempt(
   if (attempt.submittedAt) return toQuizAttempt(attempt)
   const submittedAt = new Date()
   const isLate = isSubmittedLate(submittedAt.toISOString(), policy.deadline)
-  const updated = await prisma.quizAttempt.updateMany({ where: { ...where.userId_courseId_weekIndex, submittedAt: null }, data: {
+  await prisma.quizAttempt.updateMany({ where: { ...where.userId_courseId_weekIndex, submittedAt: null }, data: {
     answers, score: applyLatePenalty(rawScore, isLate ? policy.latePenaltyPercent : 0), rawScore,
     isLate, latePenaltyPercent: policy.latePenaltyPercent, submittedAt,
   } })

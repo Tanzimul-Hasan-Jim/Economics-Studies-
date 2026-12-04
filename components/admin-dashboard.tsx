@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import { SessionPolicyPanel } from "@/components/session-policy-panel"
 import { AdminLessonQuestions } from "@/components/admin-lesson-questions"
 import type { ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
 import { getCoursePaymentCode } from "@/lib/course-payment"
+import { omitKeys } from "@/lib/utils"
 import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
 import { prepareThumbnailImage } from "@/lib/thumbnail-image"
 import {
@@ -409,7 +411,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       showError(cause)
       return
     }
-    const { content: _content, learningOutcomes, ...fields } = courseDraft
+    const fields = omitKeys(courseDraft, ["content", "learningOutcomes"])
+    const { learningOutcomes } = courseDraft
     const courseFields = {
       ...fields,
       kickoffAt: fields.kickoffAt ? new Date(fields.kickoffAt).toISOString() : "",
@@ -642,7 +645,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   <label className={`flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-3 text-sm font-semibold ${busy ? "cursor-wait border-slate-300 bg-slate-100 text-slate-500" : "border-violet-300 bg-violet-50 text-violet-900"}`}><Upload className="h-4 w-4" />Upload course thumbnail (auto-fitted to 1280 × 720)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = "" }} /></label>
                   {thumbnailUploadStatus ? <p role="status" aria-live="polite" className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-950">{thumbnailUploadStatus}</p> : null}
                   {thumbnailUploadError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{thumbnailUploadError}</p> : null}
-                  {courseDraft.image && !/drive\.google\.com/i.test(courseDraft.image) ? <img src={courseDraft.image} alt="Course thumbnail preview" className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  {courseDraft.image && !/drive\.google\.com/i.test(courseDraft.image) ? <Image src={courseDraft.image} alt="Course thumbnail preview" width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>
                   </section>
@@ -720,7 +723,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   <div key={student.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        {student.profileImage ? <img src={student.profileImage} alt="" className="h-8 w-8 rounded-full object-cover" /> : null}
+                        {student.profileImage ? <Image src={student.profileImage} alt="" width={32} height={32} unoptimized className="h-8 w-8 rounded-full object-cover" /> : null}
                         <p className="truncate text-sm font-semibold">{student.name}</p>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${student.accountStatus === "APPROVED" ? "bg-emerald-50 text-emerald-700" : student.accountStatus === "PENDING" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}`}>
                           {student.accountStatus === "APPROVED" ? "Approved" : student.accountStatus === "PENDING" ? "Pending approval" : "Rejected"}

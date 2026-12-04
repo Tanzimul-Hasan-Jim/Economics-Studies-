@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ImageUp, LoaderCircle, Save, Trash2 } from "lucide-react"
 
@@ -81,7 +82,7 @@ export function ChannelLogoEditor() {
     {error ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
     {notice ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p> : null}
     <div className="flex flex-wrap items-center gap-3">
-      {settings?.logoUrl ? <div className="flex h-16 w-44 items-center justify-center rounded-xl border border-slate-200 bg-white p-2"><img src={settings.logoUrl} alt="Current channel logo" className="max-h-full max-w-full object-contain" /></div> : <div className="flex h-16 w-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">Default book mark</div>}
+      {settings?.logoUrl ? <div className="relative flex h-16 w-44 items-center justify-center rounded-xl border border-slate-200 bg-white p-2"><Image src={settings.logoUrl} alt="Current channel logo" fill sizes="176px" className="object-contain p-2" /></div> : <div className="flex h-16 w-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500">Default book mark</div>}
       <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-800">
         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImageUp className="h-4 w-4" />}{settings?.logoUrl ? "Replace channel logo" : "Upload channel logo"}
         <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(event) => { void upload(event.target.files?.[0]); event.currentTarget.value = "" }} />
