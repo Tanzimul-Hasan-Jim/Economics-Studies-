@@ -267,33 +267,6 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
         </ol>
       </Card>
 
-      <Card className="space-y-4 p-5 sm:p-6">
-        <div>
-          <h3 className="font-bold text-slate-950">Course catalog filters</h3>
-          <p className="mt-1 text-sm text-slate-500">Choose which filters students can use on the course catalog page.</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700 transition hover:border-cyan-200 hover:bg-cyan-50/40">
-            <input
-              type="checkbox"
-              checked={settings.catalogFilters.showClassFilter}
-              onChange={(event) => updateSettings((current) => ({ ...current, catalogFilters: { ...current.catalogFilters, showClassFilter: event.target.checked } }))}
-              className="mt-0.5 h-4 w-4 accent-cyan-700"
-            />
-            <span><strong className="block">Show Class filter</strong><span className="mt-1 block text-xs text-slate-500">Show or hide the class dropdown. Top Classes quick select remains visible.</span></span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700 transition hover:border-cyan-200 hover:bg-cyan-50/40">
-            <input
-              type="checkbox"
-              checked={settings.catalogFilters.showLevelFilter}
-              onChange={(event) => updateSettings((current) => ({ ...current, catalogFilters: { ...current.catalogFilters, showLevelFilter: event.target.checked } }))}
-              className="mt-0.5 h-4 w-4 accent-cyan-700"
-            />
-            <span><strong className="block">Show Level filter</strong><span className="mt-1 block text-xs text-slate-500">Show or hide the course difficulty filter.</span></span>
-          </label>
-        </div>
-      </Card>
-
       <Card className="space-y-5 p-5 sm:p-6">
         <div><h3 className="font-bold text-slate-950">Hero banner</h3><p className="mt-1 text-sm text-slate-500">The main message visitors see first.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
