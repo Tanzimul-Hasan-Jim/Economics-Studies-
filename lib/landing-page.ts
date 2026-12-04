@@ -132,7 +132,7 @@ export function resolveLandingContent(settings: LandingPageSettings, key: string
 }
 
 export const defaultLandingPageSettings: LandingPageSettings = {
-  heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, items: defaultShowcaseItems },
+  heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems },
   localizedContent: {},
   logoUrl: "",
   catalogFilters: {
