@@ -19,6 +19,13 @@ export const metadata: Metadata = {
   },
   description: 'Build practical skills in economics, policy, research, and analytics with expert-led learning.',
   metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
+  icons: {
+    icon: [
+      { url: '/icon-light-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-icon.png',
+  },
 }
 
 export const dynamic = 'force-dynamic';

@@ -581,6 +581,7 @@ export function getAdminLearningNotifications(adminId: string) {
       if (request.status !== "pending") continue
       const student = userById.get(request.studentId)
       const course = courseById.get(request.courseId)
+      if (course?.ownerId && course.ownerId !== adminId) continue
       notifications.push({
         id: `admin-payment:${request.id}`,
         kind: "payment",
@@ -600,6 +601,7 @@ export function getAdminLearningNotifications(adminId: string) {
       if (!assignment) continue
       const student = userById.get(submission.studentId)
       const course = courseById.get(assignment.courseId)
+      if (course?.ownerId && course.ownerId !== adminId) continue
       notifications.push({
         id: `admin-submission:${submission.id}`,
         kind: "submission",
@@ -616,6 +618,7 @@ export function getAdminLearningNotifications(adminId: string) {
     for (const question of lessonQuestions) {
       const student = userById.get(question.studentId)
       const course = courseById.get(question.courseId)
+      if (course?.ownerId && course.ownerId !== adminId) continue
       notifications.push({
         id: `admin-lesson-question:${question.id}`,
         kind: "lesson_question",

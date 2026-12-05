@@ -24,7 +24,11 @@ async function requireAdmin() {
 export async function GET() {
   const auth = await requireAdmin()
   if (auth.error) return auth.error
-  const [requests, smsReceipts, users, courses] = await Promise.all([getPaymentRequests(true), getPaymentSmsReceipts(), readUsers(), getCourses()])
+  const [allRequests, allSmsReceipts, users, courses] = await Promise.all([getPaymentRequests(true), getPaymentSmsReceipts(), readUsers(), getCourses()])
+  const manageableCourseIds = new Set(courses.filter((course) => !course.ownerId || course.ownerId === auth.user.id).map((course) => course.id))
+  const requests = allRequests.filter((request) => manageableCourseIds.has(request.courseId))
+  const manageableRequestIds = new Set(requests.map((request) => request.id))
+  const smsReceipts = allSmsReceipts.filter((receipt) => receipt.matchedRequestId && manageableRequestIds.has(receipt.matchedRequestId))
   const userById = new Map(users.map((user) => [user.id, user]))
   const courseById = new Map(courses.map((course) => [course.id, course]))
   return NextResponse.json({
@@ -66,7 +70,7 @@ export async function PUT(request: Request) {
   if (!pendingRequest.studentId) return NextResponse.json({ error: "The student account for this payment record no longer exists." }, { status: 404 })
   const student = users.find((item) => item.id === pendingRequest.studentId && item.role === "STUDENT")
   const course = courses.find((item) => item.id === pendingRequest.courseId)
-  if (!student || !course) return NextResponse.json({ error: "The student or course no longer exists." }, { status: 404 })
+  if (!student || !course || (course.ownerId && course.ownerId !== auth.user.id)) return NextResponse.json({ error: "The student or course no longer exists." }, { status: 404 })
 
   const result = await reviewPaymentRequest(pendingRequest.id, parsed.data.decision, auth.user.id)
   if ("error" in result) {
@@ -100,6 +104,12 @@ export async function DELETE(request: Request) {
   try { body = await request.json() } catch { return NextResponse.json({ error: "Choose a payment request to archive." }, { status: 400 }) }
   const parsed = z.object({ requestId: z.string().uuid() }).safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: "Choose a valid payment request." }, { status: 400 })
+  const [requests, courses] = await Promise.all([getPaymentRequests(true), getCourses()])
+  const requestToArchive = requests.find((item) => item.id === parsed.data.requestId)
+  const course = requestToArchive && courses.find((item) => item.id === requestToArchive.courseId)
+  if (!requestToArchive || !course || (course.ownerId && course.ownerId !== auth.user.id)) {
+    return NextResponse.json({ error: "Payment request not found." }, { status: 404 })
+  }
   const result = await archivePaymentRequest(parsed.data.requestId, auth.user.id)
   if ("error" in result) {
     if (result.error === "already_archived") return NextResponse.json({ error: "This request is already archived." }, { status: 409 })

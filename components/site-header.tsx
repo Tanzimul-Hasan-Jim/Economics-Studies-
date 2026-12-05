@@ -105,13 +105,13 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
   return (
     <header className="site-header sticky top-0 z-50 border-b border-white/70 shadow-[0_1px_0_rgba(15,23,42,0.03)] backdrop-blur-2xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex min-h-[72px] items-center justify-between gap-4">
-          <Link href="/" aria-label={t("nav.home")} className="flex shrink-0 items-center gap-3 max-[430px]:gap-2">
+        <div className="flex min-h-[72px] items-center justify-between gap-4 max-[430px]:gap-2">
+          <Link href="/" aria-label={t("nav.home")} className="flex min-w-0 shrink items-center gap-3 max-[430px]:gap-2">
             {logoUrl ? <Image src={logoUrl} alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-contain max-[430px]:h-9 max-[430px]:w-9" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
               <BookOpen className="relative h-5 w-5" />
             </span>}
-            <span className="min-w-0 max-[359px]:hidden">
-              <span className="block text-[15px] font-black leading-tight tracking-tight text-slate-950 max-[430px]:text-xs">Economics Studies</span>
+            <span className="min-w-0 max-[380px]:hidden">
+              <span className="block truncate text-[15px] font-black leading-tight tracking-tight text-slate-950 max-[430px]:text-xs">Economics Studies</span>
               <span className="mt-0.5 block text-[10px] font-bold tracking-[0.12em] text-slate-500 max-[430px]:text-[9px]">.xyz</span>
             </span>
           </Link>
@@ -130,7 +130,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 max-[430px]:gap-1">
             <LanguageSwitcher />
             <WhatsAppSupport />
             <button
@@ -139,7 +139,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               aria-pressed={themeReady && resolvedTheme === "dark"}
               title={themeReady && resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
               onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 max-[430px]:h-9 max-[430px]:w-9 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               {themeReady && resolvedTheme === "dark" ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
             </button>
@@ -209,7 +209,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               aria-expanded={isOpen}
               aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")}
               onClick={() => setIsOpen((open) => !open)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 max-[430px]:h-9 max-[430px]:w-9 md:hidden"
             >
               {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>

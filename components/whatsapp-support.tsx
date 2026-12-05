@@ -34,5 +34,5 @@ export function WhatsAppSupport() {
 
   if (!whatsappUrl) return null
 
-  return <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Contact support on WhatsApp" title="Contact Support" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-emerald-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"><PhoneCall aria-hidden="true" className="h-4 w-4" /></a>
+  return <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Contact support on WhatsApp" title="Contact Support" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-emerald-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 max-[430px]:h-9 max-[430px]:w-9 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"><PhoneCall aria-hidden="true" className="h-4 w-4" /></a>
 }
