@@ -51,6 +51,7 @@ export function NotificationBell() {
   const [accessMessage, setAccessMessage] = useState("")
   const seenApprovedPayments = useRef<Set<string> | null>(null)
   const seenLearningAlerts = useRef<Set<string> | null>(null)
+  const seenAdminAlerts = useRef<Set<string> | null>(null)
 
   useEffect(() => setPortalReady(true), [])
 
@@ -83,6 +84,26 @@ export function NotificationBell() {
     const result = await response.json()
     if (!response.ok) throw new Error(result.error || "Unable to load notifications.")
     const data = result as NotificationsResponse
+    const adminNotifications = data.notifications.filter((notification) => notification.id.startsWith("admin-"))
+    if (adminNotifications.length) {
+      const seenAdmin = seenAdminAlerts.current ?? new Set<string>()
+      if (seenAdminAlerts.current === null) {
+        adminNotifications.forEach((notification) => seenAdmin.add(notification.id))
+      } else {
+        const fresh = adminNotifications.filter((notification) => !seenAdmin.has(notification.id))
+        if (fresh.length) {
+          const latest = fresh[0]
+          toast(fresh.length === 1 ? latest.title : `${fresh.length} new admin items need attention`, {
+            description: latest.message,
+            duration: 12_000,
+            action: { label: "Review", onClick: () => window.location.assign(latest.href) },
+          })
+          fresh.forEach((notification) => seenAdmin.add(notification.id))
+        }
+      }
+      if (seenAdmin.size > 500) Array.from(seenAdmin).slice(0, seenAdmin.size - 300).forEach((id) => seenAdmin.delete(id))
+      seenAdminAlerts.current = seenAdmin
+    }
     const seenAlerts = seenLearningAlerts.current ?? new Set<string>()
     if (seenLearningAlerts.current === null) {
       try {
@@ -96,7 +117,7 @@ export function NotificationBell() {
     }
     seenLearningAlerts.current = seenAlerts
     const newLearningAlerts = data.notifications.filter((notification) =>
-      (notification.kind === "review" || notification.id.startsWith("lesson-question-answer:")) &&
+      (notification.kind === "review" || notification.id.startsWith("lesson-question-answer:") || notification.id.startsWith("assignment-submission:")) &&
       !notification.isRead &&
       !seenAlerts.has(notification.id),
     )
@@ -183,7 +204,7 @@ export function NotificationBell() {
     update()
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") update()
-    }, 120_000)
+    }, 20_000)
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") update()
     }

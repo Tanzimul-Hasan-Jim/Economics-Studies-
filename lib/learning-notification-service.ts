@@ -11,7 +11,7 @@ import { omitKeys } from "@/lib/utils"
 
 let operationQueue: Promise<void> = Promise.resolve()
 
-export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review"
+export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review" | "approval"
 
 export type LearningNotification = {
   id: string
@@ -106,7 +106,7 @@ function notificationEvent(input: Omit<NotificationEvent, "recipientId">, recipi
 }
 
 async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> {
-  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews] = await Promise.all([
+  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews, pendingLessonQuestions] = await Promise.all([
     readUsers(),
     getCourses(),
     getAssignments(),
@@ -118,6 +118,10 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
       select: { id: true, courseId: true, studentId: true, lessonTitle: true, answeredAt: true },
     }),
     prisma.courseReview.findMany({ select: { userId: true, courseId: true } }),
+    prisma.lessonQuestion.findMany({
+      where: { answeredAt: null, expiresAt: { gt: now } },
+      select: { id: true, courseId: true, lessonTitle: true, createdAt: true },
+    }),
   ])
   const students = new Set(users.filter((user) => user.role === "STUDENT").map((user) => user.id))
   const courseById = new Map(courses.map((course) => [course.id, course]))
@@ -448,6 +452,69 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
     }
   }
 
+  const administrators = users.filter((user) => user.role === "ADMIN" && user.accountStatus === "APPROVED")
+  const addForAdmins = (event: Omit<NotificationEvent, "recipientId">) => {
+    const ownerId = courseById.get(event.courseId)?.ownerId
+    const recipients = ownerId ? administrators.filter((admin) => admin.id === ownerId) : administrators
+    for (const admin of recipients) events.push(notificationEvent(event, admin.id))
+  }
+  for (const payment of paymentRequests) {
+    if (payment.status !== "pending") continue
+    const course = courseById.get(payment.courseId)
+    const student = payment.studentId ? users.find((user) => user.id === payment.studentId) : undefined
+    const submittedAt = validDate(payment.submittedAt)
+    if (!submittedAt) continue
+    addForAdmins({
+      id: `admin-payment:${payment.id}`, kind: "payment", courseId: payment.courseId,
+      courseTitle: course?.title ?? "Course", title: "Payment request needs review",
+      message: `${student?.name ?? "A student"} submitted a payment request for ${course?.title ?? "a course"}.`,
+      availableAt: submittedAt.toISOString(), href: "/admin?tab=payments",
+      emailSubject: `Payment request needs review: ${course?.title ?? "Course"}`,
+      emailBody: `${student?.name ?? "A student"} submitted a payment request for ${course?.title ?? "a course"}. Sign in to review it.`,
+    })
+  }
+  for (const submission of assignmentsData.submissions) {
+    if (submission.marks !== null) continue
+    const assignment = assignmentsData.assignments.find((item) => item.id === submission.assignmentId)
+    const course = assignment && courseById.get(assignment.courseId)
+    if (!assignment || !course) continue
+    const student = users.find((user) => user.id === submission.studentId)
+    const submittedAt = validDate(submission.submittedAt)
+    if (!submittedAt) continue
+    addForAdmins({
+      id: `admin-submission:${submission.id}`, kind: "submission", courseId: course.id,
+      courseTitle: course.title, title: "Assignment submission needs grading",
+      message: `${student?.name ?? "A student"} submitted ${assignment.title} for ${course.title}.`,
+      availableAt: submittedAt.toISOString(), href: "/admin?tab=assignments",
+      emailSubject: `Assignment submitted: ${assignment.title}`,
+      emailBody: `${student?.name ?? "A student"} submitted ${assignment.title} for ${course.title}. Sign in to grade it.`,
+    })
+  }
+  for (const question of pendingLessonQuestions) {
+    const course = courseById.get(question.courseId)
+    if (!course) continue
+    addForAdmins({
+      id: `admin-lesson-question:${question.id}`, kind: "lesson_question", courseId: question.courseId,
+      courseTitle: course.title, title: "Student lesson question needs an answer",
+      message: `A student asked a question about ${question.lessonTitle} in ${course.title}.`,
+      availableAt: question.createdAt.toISOString(), href: "/admin?tab=questions",
+      emailSubject: `Student question needs an answer: ${course.title}`,
+      emailBody: `A student asked a question about ${question.lessonTitle} in ${course.title}. Sign in to respond.`,
+    })
+  }
+  for (const student of users) {
+    if (student.role !== "STUDENT" || student.accountStatus !== "PENDING") continue
+    const createdAt = validDate(student.createdAt)
+    if (!createdAt) continue
+    addForAdmins({
+      id: `admin-approval:${student.id}`, kind: "approval", courseId: "", courseTitle: "Student account",
+      title: "Student account needs approval", message: `${student.name} requested a student account approval.`,
+      availableAt: createdAt.toISOString(), href: "/admin?tab=students",
+      emailSubject: `Student account approval: ${student.name}`,
+      emailBody: `${student.name} requested access to the student workspace. Sign in to review the account.`,
+    })
+  }
+
   return events.filter((event) => Date.parse(event.availableAt) <= now.getTime())
 }
 
@@ -559,6 +626,16 @@ export function getAdminLearningNotifications(adminId: string) {
         availableAt: question.createdAt.toISOString(),
         href: "/admin?tab=questions",
         isRead: readIds.has(`admin-lesson-question:${question.id}`),
+      })
+    }
+
+    for (const student of users) {
+      if (student.role !== "STUDENT" || student.accountStatus !== "PENDING") continue
+      notifications.push({
+        id: `admin-approval:${student.id}`, kind: "approval", courseId: "", courseTitle: "Student account",
+        title: "Student account needs approval", message: `${student.name} requested a student account approval.`,
+        availableAt: student.createdAt, href: "/admin?tab=students",
+        isRead: readIds.has(`admin-approval:${student.id}`),
       })
     }
 

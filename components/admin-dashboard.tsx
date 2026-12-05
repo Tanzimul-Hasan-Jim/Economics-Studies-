@@ -204,6 +204,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [assignmentDraft, setAssignmentDraft] = useState({ title: "", description: "", courseId: "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 })
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
   const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
+  const [pendingWork, setPendingWork] = useState<Record<string, number>>({})
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
@@ -232,6 +233,30 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Unable to load admin data."))
       .finally(() => setLoading(false))
   }, [load])
+
+  useEffect(() => {
+    let active = true
+    const refresh = async () => {
+      try {
+        const result = await api<{ notifications: Array<{ kind: string }> }>("/api/student/notifications")
+        if (!active) return
+        const counts: Record<string, number> = { payments: 0, assignments: 0, questions: 0, students: 0 }
+        for (const item of result.notifications ?? []) {
+          const tabId = item.kind === "payment" ? "payments"
+            : item.kind === "submission" ? "assignments"
+              : item.kind === "lesson_question" ? "questions"
+                : item.kind === "approval" ? "students" : ""
+          if (tabId) counts[tabId] += 1
+        }
+        setPendingWork(counts)
+      } catch {
+        // Notification status is supplemental; keep the dashboard usable if this poll fails.
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh() }, 15_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [])
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
@@ -583,8 +608,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       {notice ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
       <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm" aria-label={t("admin.navLabel")}>
         {tabs.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"}`}>
-            <Icon className="h-4 w-4" />{label}
+          <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} aria-label={pendingWork[id] ? `${label}, ${pendingWork[id]} pending` : label} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? "bg-slate-950 text-white shadow-sm" : pendingWork[id] ? "animate-pulse border border-amber-300 bg-amber-100 text-amber-950 shadow-[0_0_14px_rgba(245,158,11,0.35)]" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"}`}>
+            <Icon className="h-4 w-4" />{label}{pendingWork[id] ? <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black leading-none text-white">{pendingWork[id]}</span> : null}
           </button>
         ))}
       </nav>

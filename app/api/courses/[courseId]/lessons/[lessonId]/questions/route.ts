@@ -6,6 +6,7 @@ import { deleteExpiredLessonQuestions, getUnansweredLessonQuestionExpiry } from 
 import { getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { prisma } from "@/lib/prisma"
 import { getCourses } from "@/lib/course-store"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 
 const questionSchema = z.object({
   question: z.string().trim().min(5).max(2000),
@@ -99,6 +100,7 @@ export async function POST(
     },
     select: { id: true, question: true, answer: true, createdAt: true, answeredAt: true, expiresAt: true },
   })
+  await triggerDueCourseNotifications(courseId)
 
   return NextResponse.json({
     question: {

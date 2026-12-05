@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
+export const maxDuration = 60
 
 const requestSchema = z.object({
   topic: z.string().trim().min(2).max(200),
@@ -59,7 +60,7 @@ function getModelText(result: unknown) {
 }
 
 function normalizeText(value: string) {
-  return value.toLocaleLowerCase().replace(/\s+/g, " ").trim()
+  return value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim()
 }
 
 export async function POST(request: Request) {
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
 
   const { topic, sourceText, count } = parsed.data
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
-  const modelCandidates = [...new Set(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", model])]
+  const modelCandidates = [...new Set([model, "gemini-3.5-flash-lite"])]
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
   const responseSchema = {
     type: "object",
@@ -134,14 +135,14 @@ export async function POST(request: Request) {
       store: false,
       system_instruction: systemInstruction,
       input,
-      generation_config: { temperature: 0.2, max_output_tokens: 2_000 },
+      generation_config: { temperature: 0.2, max_output_tokens: 6_000 },
       response_format: {
         type: "text",
         mime_type: "application/json",
         schema: responseSchema,
       },
     }),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(50_000),
     cache: "no-store",
   })
 
@@ -160,10 +161,10 @@ export async function POST(request: Request) {
         model: activeModel,
         name: error instanceof Error ? error.name : "UnknownError",
       })
-      continue
+      break
     }
-    if (![400, 404, 429, 503].includes(response.status)) break
-    console.warn("[admin-quiz-suggestions] Gemini model rejected or busy; trying the next model", {
+    if (response.status !== 404 || activeModel === modelCandidates.at(-1)) break
+    console.warn("[admin-quiz-suggestions] Configured Gemini model is unavailable; trying the fallback model", {
       model: activeModel,
       status: response.status,
     })
