@@ -446,6 +446,7 @@ const en = {
   "admin.tab.students": "Students & enrollments",
   "admin.tab.payments": "Payments",
   "admin.tab.security": "Login security",
+  "admin.tab.notices": "Urgent notices",
   "admin.tab.profile": "Admin profile",
   "admin.loading": "Loading secure admin data...",
   "admin.editCourse": "Edit course",

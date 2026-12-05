@@ -448,6 +448,7 @@ const bn: Record<keyof typeof en, string> = {
   "admin.tab.students": "শিক্ষার্থী ও ভর্তি",
   "admin.tab.payments": "পেমেন্ট",
   "admin.tab.security": "লগইন নিরাপত্তা",
+  "admin.tab.notices": "জরুরি নোটিশ",
   "admin.tab.profile": "প্রশাসক প্রোফাইল",
   "admin.loading": "নিরাপদ প্রশাসনিক তথ্য লোড হচ্ছে...",
   "admin.editCourse": "কোর্স সম্পাদনা",

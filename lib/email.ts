@@ -17,6 +17,9 @@ function getTransporter() {
     host,
     port,
     secure: process.env.SMTP_SECURE === "true",
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: process.env.SMTP_USER && process.env.SMTP_PASSWORD
       ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
       : undefined,
@@ -32,13 +35,20 @@ export async function sendLearningEmail(to: string, subject: string, text: strin
   const escapedSubject = escapeHtml(subject)
   const escapedText = escapeHtml(text)
   const escapedUrl = escapeHtml(actionUrl)
-  await client.sendMail({
+  const info = await client.sendMail({
     from,
     to,
     subject,
     text: `${text}\n\nOpen: ${actionUrl}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a"><div style="background:#071226;color:#fff;padding:24px;border-radius:16px"><p style="color:#67e8f9;font-weight:bold">ECONOMICS STUDIES</p><h1 style="font-size:22px">${escapedSubject}</h1></div><p style="line-height:1.7">${escapedText}</p><p><a href="${escapedUrl}" style="display:inline-block;background:#0e7490;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Open learning space</a></p></div>`,
   })
+  const smtpCode = Number(info.response?.match(/^\d{3}/)?.[0]) || null
+  console.info("Learning notification SMTP result.", {
+    acceptedRecipients: info.accepted?.length ?? 0,
+    rejectedRecipients: info.rejected?.length ?? 0,
+    smtpCode,
+  })
+  if (!info.accepted?.length) throw new Error("SMTP did not accept the learning notification recipient.")
   return true
 }
 

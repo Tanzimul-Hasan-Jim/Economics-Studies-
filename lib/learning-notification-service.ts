@@ -8,10 +8,11 @@ import { getQuizAttempts } from "@/lib/quiz-store"
 import { sendLearningEmail, smtpConfigured } from "@/lib/email"
 import { prisma } from "@/lib/prisma"
 import { omitKeys } from "@/lib/utils"
+import type { LocalizedText } from "@/lib/i18n/types"
 
 let operationQueue: Promise<void> = Promise.resolve()
 
-export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review" | "approval" | "security"
+export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review" | "approval" | "security" | "notice"
 
 export type LearningNotification = {
   id: string
@@ -23,6 +24,8 @@ export type LearningNotification = {
   availableAt: string
   href: string
   isRead: boolean
+  localizedTitle?: LocalizedText
+  localizedMessage?: LocalizedText
 }
 
 type NotificationEvent = Omit<LearningNotification, "isRead"> & {
@@ -30,6 +33,17 @@ type NotificationEvent = Omit<LearningNotification, "isRead"> & {
   emailSubject: string
   emailBody: string
   emailAfterActivation?: boolean
+}
+
+function parseLocalizedUrgentNotice(value: string): { title: LocalizedText; message: LocalizedText } | null {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "localized-urgent-notice-v1") return null
+    const item = parsed as { title?: LocalizedText; message?: LocalizedText }
+    return { title: item.title ?? {}, message: item.message ?? {} }
+  } catch {
+    return null
+  }
 }
 
 type DeliveryRecord = {
@@ -57,6 +71,10 @@ async function readDeliveries(): Promise<DeliveryRecord> {
   }
   const activationValue = activation?.value as { activatedAt?: string } | undefined
   return { sent: sentRows.map((row) => row.eventKey), read, activatedAt: activationValue?.activatedAt }
+}
+
+async function recordEmailDelivery(eventKey: string) {
+  await prisma.emailDelivery.upsert({ where: { eventKey }, create: { eventKey }, update: {} })
 }
 
 async function writeDeliveries(record: DeliveryRecord) {
@@ -106,7 +124,7 @@ function notificationEvent(input: Omit<NotificationEvent, "recipientId">, recipi
 }
 
 async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> {
-  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews, pendingLessonQuestions, pendingSuspensionAppeals] = await Promise.all([
+  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews, pendingLessonQuestions, pendingSuspensionAppeals, storedStudentNotifications] = await Promise.all([
     readUsers(),
     getCourses(),
     getAssignments(),
@@ -125,6 +143,10 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
     prisma.suspensionAppeal.findMany({
       where: { status: "PENDING" },
       select: { id: true, studentId: true, submittedAt: true },
+    }),
+    prisma.studentNotification.findMany({
+      where: { availableAt: { lte: now } },
+      include: { course: { select: { title: true } } },
     }),
   ])
   const students = new Set(users.filter((user) => user.role === "STUDENT").map((user) => user.id))
@@ -531,6 +553,33 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
     })
   }
 
+  for (const item of storedStudentNotifications) {
+    if (!students.has(item.userId)) continue
+    const localizedNotice = item.kind === "notice" ? parseLocalizedUrgentNotice(item.message) : null
+    const emailBody = localizedNotice
+      ? [
+        localizedNotice.message.en && `English: ${localizedNotice.title.en || item.title}\n${localizedNotice.message.en}`,
+        localizedNotice.message.bn && `বাংলা: ${localizedNotice.title.bn || item.title}\n${localizedNotice.message.bn}`,
+      ].filter(Boolean).join("\n\n")
+      : item.message
+    events.push(notificationEvent({
+      id: item.id,
+      kind: (item.kind as NotificationKind) || "course",
+      courseId: item.courseId ?? "",
+      courseTitle: item.course?.title ?? "Course enrollment",
+      title: localizedNotice?.title.en || localizedNotice?.title.bn || item.title,
+      message: localizedNotice?.message.en || localizedNotice?.message.bn || item.message,
+      ...(localizedNotice ? { localizedTitle: localizedNotice.title, localizedMessage: localizedNotice.message } : {}),
+      availableAt: item.availableAt.toISOString(),
+      href: item.href,
+      emailSubject: localizedNotice
+        ? [localizedNotice.title.en, localizedNotice.title.bn].filter(Boolean).join(" / ") || item.title
+        : item.title,
+      emailBody,
+      emailAfterActivation: true,
+    }, item.userId))
+  }
+
   return events.filter((event) => Date.parse(event.availableAt) <= now.getTime())
 }
 
@@ -573,6 +622,7 @@ export async function markStudentLearningNotificationsRead(userId: string, notif
     for (const id of notificationIds) if (!id.startsWith("admin-") || validAdminIds.has(id)) readIds.add(id)
     record.read[userId] = [...readIds]
     await writeDeliveries(record)
+    await prisma.studentNotification.updateMany({ where: { userId, id: { in: notificationIds } }, data: { isRead: true } })
   })
 }
 
@@ -673,22 +723,6 @@ export function getAdminLearningNotifications(adminId: string) {
       })
     }
 
-    for (const appeal of suspensionAppeals) {
-      const student = userById.get(appeal.studentId)
-      if (!student) continue
-      notifications.push({
-        id: `admin-security:${appeal.id}`,
-        kind: "security",
-        courseId: "",
-        courseTitle: "Login security",
-        title: "Student login security request needs review",
-        message: `${student.name} requested approval after a device-limit suspension.`,
-        availableAt: appeal.submittedAt.toISOString(),
-        href: "/admin?tab=security",
-        isRead: readIds.has(`admin-security:${appeal.id}`),
-      })
-    }
-
     for (const student of users) {
       if (student.role !== "STUDENT" || student.accountStatus !== "PENDING") continue
       notifications.push({
@@ -703,7 +737,13 @@ export function getAdminLearningNotifications(adminId: string) {
   })
 }
 
-export function dispatchDueLearningNotifications(courseId?: string) {
+export type DispatchOptions = string | { courseId?: string; recipientId?: string; recipientIds?: string[]; eventIds?: string[] }
+
+export function dispatchDueLearningNotifications(options?: DispatchOptions) {
+  const courseId = typeof options === "string" ? options : options?.courseId
+  const recipientId = typeof options === "string" ? undefined : options?.recipientId
+  const recipientIds = typeof options === "string" ? undefined : options?.recipientIds ? new Set(options.recipientIds) : undefined
+  const eventIds = typeof options === "string" ? undefined : options?.eventIds ? new Set(options.eventIds) : undefined
   return serialize(async () => {
     const now = new Date()
     const events = await buildNotificationEvents(now)
@@ -711,25 +751,29 @@ export function dispatchDueLearningNotifications(courseId?: string) {
     await ensureActivationTime(record)
     if (!smtpConfigured()) return { sent: 0, configured: false }
 
+    const sentSet = new Set(record.sent)
     const users = await readUsers()
     const userById = new Map(users.map((user) => [user.id, user]))
     let sent = 0
     const failures: string[] = []
     for (const event of events) {
       if (courseId && event.courseId !== courseId) continue
+      if (recipientId && event.recipientId !== recipientId) continue
+      if (recipientIds && !recipientIds.has(event.recipientId)) continue
+      if (eventIds && !eventIds.has(event.id)) continue
       const recipient = userById.get(event.recipientId)
-      if (!recipient || record.sent.includes(deliveryKey(event))) continue
-      if (!event.emailAfterActivation && Date.parse(event.availableAt) < Date.parse(record.activatedAt ?? now.toISOString())) continue
+      const eventKey = deliveryKey(event)
+      if (!recipient || sentSet.has(eventKey)) continue
       try {
-        const baseUrl = process.env.SITE_URL || "http://localhost:3000"
+        const baseUrl = process.env.SITE_URL?.trim() || "http://localhost:3000"
         const actionUrl = new URL(event.href, baseUrl).toString()
         const delivered = await sendLearningEmail(recipient.email, event.emailSubject, event.emailBody, actionUrl)
         if (!delivered) {
           failures.push(event.id)
           continue
         }
-        record.sent.push(deliveryKey(event))
-        await writeDeliveries(record)
+        sentSet.add(eventKey)
+        await recordEmailDelivery(eventKey)
         sent += 1
       } catch (error) {
         console.error(`Unable to deliver learning notification ${event.id}.`, error)

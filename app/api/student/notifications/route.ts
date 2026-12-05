@@ -15,27 +15,30 @@ const readSchema = z.object({
 export async function GET() {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to view course notifications." }, { status: 401 })
+
+  let emailWarning = ""
+  try {
+    await dispatchDueCourseNotifications({ recipientId: user.id })
+  } catch (error) {
+    console.error("Notification email dispatch failed.", error)
+    emailWarning = error instanceof Error ? error.message : "Automatic email delivery could not be completed."
+  }
+
   if (user.role === "ADMIN") {
     const notifications = await getAdminLearningNotifications(user.id)
     return NextResponse.json({
       notifications,
       unreadCount: notifications.filter((notification) => !notification.isRead).length,
-      emailWarning: "",
+      emailWarning,
       emailConfigured: smtpConfigured(),
     })
   }
 
-  // Keep notification reads fast. Due email dispatch can process many learners
-  // and is already handled by the production scheduler; trigger it in the
-  // background in development so opening the bell never waits on SMTP.
-  void dispatchDueCourseNotifications().catch((error: unknown) => {
-    console.error("Notification email dispatch failed.", error)
-  })
   const notifications = await getStudentLearningNotifications(user.id)
   return NextResponse.json({
     notifications,
     unreadCount: notifications.filter((notification) => !notification.isRead).length,
-    emailWarning: "",
+    emailWarning,
     emailConfigured: smtpConfigured(),
   })
 }

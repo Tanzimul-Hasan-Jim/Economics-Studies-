@@ -2,12 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Bell, CalendarClock, CheckCheck, CircleDollarSign, ClipboardCheck, FileText, GraduationCap, MessageCircle, ShieldAlert, Star, Video } from "lucide-react"
+import { Bell, CalendarClock, CheckCheck, CircleDollarSign, ClipboardCheck, FileText, GraduationCap, Megaphone, MessageCircle, ShieldAlert, Star, Video, Volume2, VolumeX } from "lucide-react"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import type { LearningNotification, NotificationKind } from "@/lib/course-notifications"
+import { useLanguage } from "@/components/language-provider"
+import { resolveLocalizedField } from "@/lib/i18n/types"
 
 type NotificationsResponse = {
   notifications: LearningNotification[]
@@ -24,6 +26,7 @@ function NotificationIcon({ kind }: { kind: NotificationKind }) {
   if (kind === "assignment" || kind === "submission" || kind === "grade") return <FileText className={className} />
   if (kind === "lesson_question") return <MessageCircle className={className} />
   if (kind === "security") return <ShieldAlert className={className} />
+  if (kind === "notice") return <Megaphone className={className} />
   if (kind === "review") return <Star className={className} />
   if (kind === "payment") return <CircleDollarSign className={className} />
   return <GraduationCap className={className} />
@@ -37,7 +40,46 @@ function formatNotificationDate(value: string) {
   })
 }
 
+const SOUND_PREF_KEY = "notification_sound_enabled"
+const SOUND_SEEN_KEY = "notification_sound_seen_ids"
+
+function getAudioContextConstructor() {
+  if (typeof window === "undefined") return null
+  const audioWindow = window as Window & { webkitAudioContext?: typeof AudioContext }
+  return window.AudioContext || audioWindow.webkitAudioContext || null
+}
+
+function playNotificationChime(context: AudioContext | null) {
+  if (!context) return false
+  try {
+    if (context.state === "suspended") void context.resume().catch(() => undefined)
+    if (context.state !== "running") return false
+    const now = context.currentTime
+    const notes = [
+      { freq: 880, start: 0, duration: 0.14 },
+      { freq: 1174.66, start: 0.11, duration: 0.24 },
+    ]
+    for (const note of notes) {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = "sine"
+      oscillator.frequency.setValueAtTime(note.freq, now + note.start)
+      gain.gain.setValueAtTime(0.0001, now + note.start)
+      gain.gain.exponentialRampToValueAtTime(0.16, now + note.start + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start(now + note.start)
+      oscillator.stop(now + note.start + note.duration + 0.02)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function NotificationBell() {
+  const { language } = useLanguage()
   const pathname = usePathname()
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -50,11 +92,54 @@ export function NotificationBell() {
   const [warning, setWarning] = useState("")
   const [error, setError] = useState("")
   const [accessMessage, setAccessMessage] = useState("")
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const pendingChimeRef = useRef(false)
+  const soundEnabledRef = useRef(true)
   const seenApprovedPayments = useRef<Set<string> | null>(null)
   const seenLearningAlerts = useRef<Set<string> | null>(null)
   const seenAdminAlerts = useRef<Set<string> | null>(null)
+  const seenSoundAlerts = useRef<Set<string> | null>(null)
 
-  useEffect(() => setPortalReady(true), [])
+  useEffect(() => {
+    setPortalReady(true)
+    try {
+      const storedPref = localStorage.getItem(SOUND_PREF_KEY)
+      if (storedPref === "false") {
+        setSoundEnabled(false)
+        soundEnabledRef.current = false
+      }
+    } catch {
+      // Ignore storage errors and keep sound enabled by default.
+    }
+
+    const ensureAudioReady = () => {
+      const AudioCtor = getAudioContextConstructor()
+      if (!AudioCtor) return
+      if (!audioContextRef.current) {
+        audioContextRef.current = new AudioCtor()
+      }
+      const ctx = audioContextRef.current
+      if (ctx.state === "suspended") {
+        void ctx.resume().then(() => {
+          if (pendingChimeRef.current && soundEnabledRef.current) {
+            pendingChimeRef.current = false
+            playNotificationChime(ctx)
+          }
+        }).catch(() => undefined)
+      } else if (pendingChimeRef.current && soundEnabledRef.current) {
+        pendingChimeRef.current = false
+        playNotificationChime(ctx)
+      }
+    }
+
+    window.addEventListener("pointerdown", ensureAudioReady, { passive: true })
+    window.addEventListener("keydown", ensureAudioReady, { passive: true })
+    return () => {
+      window.removeEventListener("pointerdown", ensureAudioReady)
+      window.removeEventListener("keydown", ensureAudioReady)
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -79,12 +164,67 @@ export function NotificationBell() {
     if (response.status === 401 || response.status === 403) {
       setNotifications([])
       setUnreadCount(0)
+      seenSoundAlerts.current = null
+      pendingChimeRef.current = false
+      try {
+        sessionStorage.removeItem(SOUND_SEEN_KEY)
+      } catch {
+        // Ignore session storage cleanup failure.
+      }
       setAccessMessage(response.status === 401 ? "Sign in to view your notifications." : "This account cannot access notifications.")
       return
     }
     const result = await response.json()
     if (!response.ok) throw new Error(result.error || "Unable to load notifications.")
     const data = result as NotificationsResponse
+
+    let seenSound = seenSoundAlerts.current
+    if (seenSound === null) {
+      let hadStoredBaseline = false
+      const seeded = new Set<string>()
+      try {
+        const raw = sessionStorage.getItem(SOUND_SEEN_KEY)
+        if (raw !== null) {
+          const parsed: unknown = JSON.parse(raw)
+          if (Array.isArray(parsed)) {
+            hadStoredBaseline = true
+            parsed.filter((id): id is string => typeof id === "string").forEach((id) => seeded.add(id))
+          }
+        }
+      } catch {
+        // Fall back to seeding from current fetch.
+      }
+      if (!hadStoredBaseline) {
+        data.notifications.forEach((notification) => seeded.add(notification.id))
+      }
+      seenSound = seeded
+      seenSoundAlerts.current = seeded
+    }
+
+    const freshUnreadForSound = data.notifications.filter(
+      (notification) => !notification.isRead && !seenSound.has(notification.id),
+    )
+    if (freshUnreadForSound.length) {
+      data.notifications.forEach((notification) => seenSound.add(notification.id))
+      if (soundEnabledRef.current) {
+        const AudioCtor = getAudioContextConstructor()
+        if (AudioCtor && !audioContextRef.current) {
+          audioContextRef.current = new AudioCtor()
+        }
+        const played = playNotificationChime(audioContextRef.current)
+        if (!played) pendingChimeRef.current = true
+      }
+    } else {
+      data.notifications.forEach((notification) => seenSound.add(notification.id))
+    }
+    if (seenSound.size > 500) {
+      Array.from(seenSound).slice(0, seenSound.size - 300).forEach((id) => seenSound.delete(id))
+    }
+    try {
+      sessionStorage.setItem(SOUND_SEEN_KEY, JSON.stringify(Array.from(seenSound)))
+    } catch {
+      // In-memory tracking still prevents duplicate sounds during this visit.
+    }
     const adminNotifications = data.notifications.filter((notification) => notification.id.startsWith("admin-"))
     if (adminNotifications.length) {
       const seenAdmin = seenAdminAlerts.current ?? new Set<string>()
@@ -118,16 +258,25 @@ export function NotificationBell() {
     }
     seenLearningAlerts.current = seenAlerts
     const newLearningAlerts = data.notifications.filter((notification) =>
-      (notification.kind === "review" || notification.id.startsWith("lesson-question-answer:") || notification.id.startsWith("assignment-submission:")) &&
+      (notification.kind === "review" || notification.kind === "notice" || notification.id.startsWith("lesson-question-answer:") || notification.id.startsWith("assignment-submission:") || notification.id.startsWith("enrollment-removed:")) &&
       !notification.isRead &&
       !seenAlerts.has(notification.id),
     )
     for (const notification of newLearningAlerts) {
-      toast(notification.kind === "review" ? "কোর্সের review এখন খোলা" : "স্যার আপনার প্রশ্নের উত্তর দিয়েছেন", {
-        description: `${notification.courseTitle} · ${notification.message}`,
-        duration: 10_000,
+      const toastTitle = notification.kind === "notice"
+        ? resolveLocalizedField(notification.localizedTitle, language, notification.title)
+        : notification.kind === "review"
+        ? "কোর্সের review এখন খোলা"
+        : notification.id.startsWith("enrollment-removed:")
+          ? notification.title
+          : notification.id.startsWith("assignment-submission:")
+            ? notification.title
+            : "স্যার আপনার প্রশ্নের উত্তর দিয়েছেন"
+      toast(toastTitle, {
+        description: `${notification.courseTitle} · ${resolveLocalizedField(notification.localizedMessage, language, notification.message)}`,
+        duration: notification.kind === "notice" ? 15_000 : 10_000,
         action: {
-          label: notification.kind === "review" ? "Review দিন" : "উত্তর দেখুন",
+          label: notification.kind === "review" ? "Review দিন" : "দেখুন",
           onClick: () => window.location.assign(notification.href),
         },
       })
@@ -191,7 +340,7 @@ export function NotificationBell() {
     setEmailConfigured(data.emailConfigured)
     setWarning(data.emailWarning)
     setError("")
-  }, [])
+  }, [language])
 
   useEffect(() => {
     let active = true
@@ -262,11 +411,45 @@ export function NotificationBell() {
     }
   }
 
+  function toggleSound() {
+    const next = !soundEnabled
+    setSoundEnabled(next)
+    soundEnabledRef.current = next
+    try {
+      localStorage.setItem(SOUND_PREF_KEY, String(next))
+    } catch {
+      // Ignore storage failures.
+    }
+    if (next) {
+      const AudioCtor = getAudioContextConstructor()
+      if (AudioCtor && !audioContextRef.current) {
+        audioContextRef.current = new AudioCtor()
+      }
+      const ctx = audioContextRef.current
+      if (ctx?.state === "suspended") {
+        void ctx.resume().then(() => playNotificationChime(ctx)).catch(() => undefined)
+      } else {
+        playNotificationChime(ctx)
+      }
+    }
+  }
+
   const notificationPanel = open && portalReady ? createPortal(
     <section ref={panelRef} aria-label="Notifications" className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] z-[100] mx-auto flex max-h-[calc(100dvh-6rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:right-4 sm:top-20 sm:mx-0 sm:w-96">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0"><h2 className="font-bold text-slate-950">Notifications</h2><p className="text-xs text-slate-500">{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</p></div>
-        {unreadCount ? <button type="button" onClick={() => void markAllRead()} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-800 hover:text-cyan-950"><CheckCheck className="h-4 w-4" />Mark all read</button> : null}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={soundEnabled ? "Mute notification sound" : "Enable notification sound"}
+            title={soundEnabled ? "Sound on (click to mute)" : "Sound muted (click to turn on)"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4 text-cyan-700" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
+          </button>
+          {unreadCount ? <button type="button" onClick={() => void markAllRead()} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-800 hover:text-cyan-950"><CheckCheck className="h-4 w-4" />Mark all read</button> : null}
+        </div>
       </header>
       {error ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
       {warning ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{warning}</p> : null}
@@ -282,8 +465,8 @@ export function NotificationBell() {
             >
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-cyan-800 shadow-sm"><NotificationIcon kind={notification.kind} /></span>
               <span className="min-w-0 flex-1">
-                <strong className="block break-words text-sm text-slate-900">{notification.title}</strong>
-                <span className="mt-0.5 block break-words text-xs leading-5 text-slate-600">{notification.message}</span>
+                <strong className="block break-words text-sm text-slate-900">{resolveLocalizedField(notification.localizedTitle, language, notification.title)}</strong>
+                <span className="mt-0.5 block break-words text-xs leading-5 text-slate-600">{resolveLocalizedField(notification.localizedMessage, language, notification.message)}</span>
                 <span className="mt-1 block break-words text-[11px] text-slate-500">{notification.courseTitle} · {formatNotificationDate(notification.availableAt)}</span>
               </span>
               {!notification.isRead ? <span aria-label="Unread" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-cyan-600" /> : null}

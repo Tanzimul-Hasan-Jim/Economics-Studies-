@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
+import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, Megaphone, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -14,6 +14,7 @@ import { CourseScheduleEditor } from "@/components/course-schedule-editor"
 import { PaymentAdminPanel } from "@/components/payment-admin-panel"
 import { SessionPolicyPanel } from "@/components/session-policy-panel"
 import { AdminLessonQuestions } from "@/components/admin-lesson-questions"
+import { AdminNoticeComposer } from "@/components/admin-notice-composer"
 import type { LocalizedCourseContent, ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
 import { getCoursePaymentCode } from "@/lib/course-payment"
 import { omitKeys } from "@/lib/utils"
@@ -34,8 +35,9 @@ type Student = { id: string; name: string; email: string; createdAt: string; pro
 type Assignment = { id: string; title: string; description: string; courseId: string; courseTitle: string; dueDate: string; maxMarks: number; latePenaltyPercent: number; maxFileSizeMb: number }
 type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentName: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
 type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string }
+type EnrollmentRemoval = { id: string; userId: string; studentName: string; studentEmail: string; courseId: string; courseTitle: string; removedByName: string; message: string; removedAt: string }
 type Instructor = { id: string; name: string; email: string; createdAt: string }
-type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[] }
+type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[]; enrollmentRemovals: EnrollmentRemoval[] }
 type CourseDraft = {
   title: string; studentLevel: string; whatsappGroupUrl: string; category: string; level: "Beginner" | "Intermediate" | "Advanced"
   type: "Live" | "Hybrid" | "Recorded"; language: string; description: string
@@ -186,8 +188,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { t } = useLanguage()
-  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "profile">("courses")
-  const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [] })
+  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
+  const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -203,6 +205,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [studentDraft, setStudentDraft] = useState({ name: "", email: "", password: "", profilePicture: null as File | null })
   const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", password: "" })
   const [enrollmentDraft, setEnrollmentDraft] = useState({ userId: "", courseId: "" })
+  const [removingEnrollment, setRemovingEnrollment] = useState<{ userId: string; courseId: string; studentName: string; courseTitle: string; password: string; error: string } | null>(null)
   const [assignmentDraft, setAssignmentDraft] = useState({ title: "", description: "", courseId: "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 })
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
   const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
@@ -210,19 +213,19 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase" || requestedTab === "security") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
     setError("")
-    const [courses, students, instructors, assignmentData, enrollments] = await Promise.all([
+    const [courses, students, instructors, assignmentData, enrollmentData] = await Promise.all([
       api<ManagedCourse[]>("/api/admin/courses"),
       api<Student[]>("/api/admin/students"),
       api<Instructor[]>("/api/admin/instructors"),
       api<{ assignments: Assignment[]; submissions: Submission[] }>("/api/assignments"),
-      api<Enrollment[]>("/api/admin/enrollments"),
+      api<{ enrollments: Enrollment[]; removals: EnrollmentRemoval[] }>("/api/admin/enrollments?include=removals"),
     ])
-    setData({ courses, students, instructors, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments })
+    setData({ courses, students, instructors, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments: enrollmentData.enrollments, enrollmentRemovals: enrollmentData.removals })
     setGrades(Object.fromEntries(assignmentData.submissions.map((item) => [item.id, { marks: item.rawMarks == null ? item.marks === null ? "" : String(item.marks) : String(item.rawMarks), feedback: item.feedback }])))
     if (courses[0]) {
       setAssignmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
@@ -605,6 +608,38 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }), "Student enrolled.")
   }
 
+  async function confirmRemoveEnrollment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!removingEnrollment) return
+    if (!removingEnrollment.password) {
+      setRemovingEnrollment({ ...removingEnrollment, error: "Enter your instructor password to remove this student." })
+      return
+    }
+    setBusy(true)
+    setError("")
+    setNotice("")
+    setRemovingEnrollment((current) => current ? { ...current, error: "" } : null)
+    try {
+      const result = await api<{ success: boolean; message: string }>("/api/admin/enrollments", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: removingEnrollment.userId,
+          courseId: removingEnrollment.courseId,
+          password: removingEnrollment.password,
+        }),
+      })
+      setRemovingEnrollment(null)
+      await load()
+      setNotice(`Student removed from course (${result.message}).`)
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not remove this enrollment."
+      setRemovingEnrollment((current) => current ? { ...current, error: message } : null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function gradeSubmission(event: FormEvent<HTMLFormElement>, submission: Submission) {
     event.preventDefault()
     const grade = grades[submission.id]
@@ -624,6 +659,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     { id: "instructors" as const, label: "Instructors", icon: GraduationCap },
     { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
     { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
+    { id: "notices" as const, label: t("admin.tab.notices"), icon: Megaphone },
     { id: "profile" as const, label: t("admin.tab.profile"), icon: UserRound },
   ]
 
@@ -825,7 +861,65 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 <label className="text-sm font-medium">Student<select required className={inputClass} value={enrollmentDraft.userId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, userId: e.target.value })}><option value="">Choose student</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.email}</option>)}</select></label>
                 <label className="text-sm font-medium">Course<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
                 <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />Enroll student</Button>
-              </form><div className="mt-5 space-y-2">{data.enrollments.map((item) => <div key={`${item.userId}-${item.courseId}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-3"><div><p className="text-sm font-semibold">{item.studentName}</p><p className="text-xs text-slate-500">{item.courseTitle}</p></div><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api("/api/admin/enrollments", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: item.userId, courseId: item.courseId }) }), "Enrollment removed.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>)}</div></Card>
+              </form>
+              <div className="mt-5 space-y-2">{data.enrollments.map((item) => {
+                const isConfirming = removingEnrollment?.userId === item.userId && removingEnrollment?.courseId === item.courseId
+                return (
+                  <div key={`${item.userId}-${item.courseId}`} className={`rounded-lg border p-3 ${isConfirming ? "border-rose-300 bg-rose-50/50 dark:border-rose-800 dark:bg-rose-950/20" : "border-slate-100"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold">{item.studentName}</p>
+                        <p className="text-xs text-slate-500">{item.courseTitle}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setRemovingEnrollment(isConfirming ? null : { userId: item.userId, courseId: item.courseId, studentName: item.studentName, courseTitle: item.courseTitle, password: "", error: "" })}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Button>
+                    </div>
+                    {isConfirming && removingEnrollment ? (
+                      <form onSubmit={confirmRemoveEnrollment} className="mt-3 space-y-2 border-t border-rose-200 pt-3 dark:border-rose-900">
+                        <p className="text-xs font-medium text-slate-700">Enter your instructor password to remove <strong>{item.studentName}</strong> from <strong>{item.courseTitle}</strong>.</p>
+                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">Removal record: Removed by {adminName} instructor</p>
+                        <input
+                          type="password"
+                          required
+                          autoFocus
+                          autoComplete="current-password"
+                          className={inputClass}
+                          placeholder="Enter instructor password"
+                          value={removingEnrollment.password}
+                          onChange={(e) => setRemovingEnrollment({ ...removingEnrollment, password: e.target.value, error: "" })}
+                        />
+                        {removingEnrollment.error ? <p role="alert" className="text-xs font-semibold text-red-700">{removingEnrollment.error}</p> : null}
+                        <div className="flex gap-2">
+                          <Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">Confirm remove</Button>
+                          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemovingEnrollment(null)}>Cancel</Button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </div>
+                )
+              })}</div>
+              {data.enrollmentRemovals.length ? (
+                <div className="mt-6 border-t pt-4">
+                  <h3 className="text-sm font-semibold">Recent course removals</h3>
+                  <div className="mt-2 space-y-2">
+                    {data.enrollmentRemovals.slice(0, 10).map((removal) => (
+                      <div key={removal.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs">
+                        <p className="font-semibold text-slate-900">{removal.studentName} · {removal.courseTitle}</p>
+                        <p className="mt-0.5 font-medium text-rose-700">{removal.message}</p>
+                        <p className="mt-0.5 text-slate-500">{formatDhakaDateTime(removal.removedAt)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              </Card>
             </div>
           ) : null}
 
@@ -858,6 +952,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "payments" ? <PaymentAdminPanel onApproved={() => { void load().catch(showError) }} /> : null}
           {tab === "questions" ? <AdminLessonQuestions /> : null}
           {tab === "security" ? <SessionPolicyPanel /> : null}
+          {tab === "notices" ? <AdminNoticeComposer /> : null}
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
           {tab === "showcase" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
