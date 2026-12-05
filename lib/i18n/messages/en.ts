@@ -419,7 +419,7 @@ const en = {
   "assignment.driveExample": "Example: https://drive.google.com/file/d/FILE_ID/view?usp=sharing",
   "assignment.driveLinkLabel": "Google Drive PDF sharing link",
   "assignment.driveSharingConsent": "I set the link to Anyone with the link · Viewer. I understand that anyone who gets this link can view this academic file.",
-  "assignment.driveLinkInvalid": "Enter a valid Google Drive file sharing link.",
+  "assignment.driveLinkInvalid": "Paste a direct Google Drive PDF file link. Folder links cannot be submitted.",
   "assignment.driveConsentRequired": "Confirm that the PDF is shared as Anyone with the link · Viewer.",
   "assignment.pdfLimit": "PDF only · Maximum file size {{size}} MB · One submission per assignment",
   "assignment.none": "No assignments yet",

@@ -421,7 +421,7 @@ const bn: Record<keyof typeof en, string> = {
   "assignment.driveExample": "উদাহরণ: https://drive.google.com/file/d/FILE_ID/view?usp=sharing",
   "assignment.driveLinkLabel": "Google Drive PDF শেয়ার লিংক",
   "assignment.driveSharingConsent": "আমি লিংকটি Anyone with the link · Viewer করেছি। বুঝেছি, এই লিংক যার কাছে থাকবে সে এই একাডেমিক ফাইল দেখতে পারবে।",
-  "assignment.driveLinkInvalid": "একটি সঠিক Google Drive ফাইলের শেয়ার লিংক দিন।",
+  "assignment.driveLinkInvalid": "Google Drive PDF ফাইলের সরাসরি লিংক দিন। Folder link দিয়ে assignment জমা দেওয়া যাবে না।",
   "assignment.driveConsentRequired": "PDF-টি Anyone with the link · Viewer করা হয়েছে—এটি নিশ্চিত করুন।",
   "assignment.pdfLimit": "শুধু PDF · সর্বোচ্চ ফাইল {{size}} MB · প্রতি অ্যাসাইনমেন্টে একবার জমা",
   "assignment.none": "এখনো কোনো অ্যাসাইনমেন্ট নেই",

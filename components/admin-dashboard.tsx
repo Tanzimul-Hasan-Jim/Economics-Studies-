@@ -208,7 +208,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase" || requestedTab === "security") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
@@ -238,14 +238,15 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     let active = true
     const refresh = async () => {
       try {
-        const result = await api<{ notifications: Array<{ kind: string }> }>("/api/student/notifications")
+        const result = await api<{ notifications: Array<{ kind: string; isRead?: boolean }> }>("/api/student/notifications")
         if (!active) return
-        const counts: Record<string, number> = { payments: 0, assignments: 0, questions: 0, students: 0 }
+        const counts: Record<string, number> = { payments: 0, assignments: 0, questions: 0, students: 0, security: 0 }
         for (const item of result.notifications ?? []) {
           const tabId = item.kind === "payment" ? "payments"
             : item.kind === "submission" ? "assignments"
               : item.kind === "lesson_question" ? "questions"
-                : item.kind === "approval" ? "students" : ""
+                : item.kind === "approval" ? "students"
+                  : item.kind === "security" ? "security" : ""
           if (tabId) counts[tabId] += 1
         }
         setPendingWork(counts)

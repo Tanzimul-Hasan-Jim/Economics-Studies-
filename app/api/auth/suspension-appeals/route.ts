@@ -5,6 +5,7 @@ import { z } from "zod"
 import { verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { consumeRateLimit } from "@/lib/request-guards"
+import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 
 export const dynamic = "force-dynamic"
 
@@ -22,5 +23,6 @@ export async function POST(request: Request) {
   const existing = await prisma.suspensionAppeal.findFirst({ where: { studentId: user.id, status: "PENDING" }, select: { id: true } })
   if (existing) return NextResponse.json({ pending: true, message: "Your request is already waiting for admin review." })
   await prisma.suspensionAppeal.create({ data: { id: crypto.randomUUID(), studentId: user.id, agreementText: agreement } })
+  await triggerDueCourseNotifications()
   return NextResponse.json({ pending: true, message: "Your request was sent to the admin for review." }, { status: 201 })
 }

@@ -27,6 +27,7 @@ export function StudentAssignments() {
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [links, setLinks] = useState<Record<string, string>>({})
   const [sharingConfirmed, setSharingConfirmed] = useState<Record<string, boolean>>({})
+  const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState("")
   const [error, setError] = useState("")
@@ -48,13 +49,14 @@ export function StudentAssignments() {
     event.preventDefault()
     setError("")
     setNotice("")
+    setSubmissionErrors((current) => ({ ...current, [assignment.id]: "" }))
     const link = links[assignment.id]?.trim() ?? ""
     if (!parseGoogleDriveFileId(link)) {
-      setError(t("assignment.driveLinkInvalid"))
+      setSubmissionErrors((current) => ({ ...current, [assignment.id]: t("assignment.driveLinkInvalid") }))
       return
     }
     if (!sharingConfirmed[assignment.id]) {
-      setError(t("assignment.driveConsentRequired"))
+      setSubmissionErrors((current) => ({ ...current, [assignment.id]: t("assignment.driveConsentRequired") }))
       return
     }
     setBusyId(assignment.id)
@@ -68,9 +70,10 @@ export function StudentAssignments() {
       if (!response.ok) throw new Error(result.error || "Unable to submit your assignment.")
       setAssignments(await fetchAssignments())
       setLinks((current) => ({ ...current, [assignment.id]: "" }))
+      setSubmissionErrors((current) => ({ ...current, [assignment.id]: "" }))
       setNotice(t("assignment.submitSuccess"))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to submit your assignment.")
+      setSubmissionErrors((current) => ({ ...current, [assignment.id]: cause instanceof Error ? cause.message : "Unable to submit your assignment." }))
     } finally {
       setBusyId("")
     }
@@ -100,6 +103,7 @@ export function StudentAssignments() {
             </div>
             <label className="block text-sm font-semibold text-slate-700">{t("assignment.driveLinkLabel")}<input type="url" required inputMode="url" autoComplete="url" value={links[assignment.id] ?? ""} onChange={(event) => setLinks((current) => ({ ...current, [assignment.id]: event.target.value }))} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" className="mt-2 block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400" /></label>
             <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"><input type="checkbox" checked={sharingConfirmed[assignment.id] ?? false} onChange={(event) => setSharingConfirmed((current) => ({ ...current, [assignment.id]: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>{t("assignment.driveSharingConsent")}</span></label>
+            {submissionErrors[assignment.id] ? <p role="alert" aria-live="polite" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200">{submissionErrors[assignment.id]}</p> : null}
             <Button type="submit" disabled={busyId === assignment.id} className="mt-3 bg-slate-900 text-white">{busyId === assignment.id ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}{busyId === assignment.id ? t("assignment.submitting") : t("assignment.submit")}</Button>
           </form>}
         </Card>)}

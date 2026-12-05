@@ -174,7 +174,7 @@ export default function LoginPage() {
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={t("auth.enterPassword")}
                   autoComplete="current-password"
-                  className="pr-11"
+                  className="password-input-no-native-reveal pr-11"
                   required
                 />
                 <button

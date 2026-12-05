@@ -11,7 +11,7 @@ import { omitKeys } from "@/lib/utils"
 
 let operationQueue: Promise<void> = Promise.resolve()
 
-export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review" | "approval"
+export type NotificationKind = "video" | "live" | "quiz" | "assignment" | "deadline" | "submission" | "grade" | "result" | "payment" | "course" | "lesson_question" | "review" | "approval" | "security"
 
 export type LearningNotification = {
   id: string
@@ -106,7 +106,7 @@ function notificationEvent(input: Omit<NotificationEvent, "recipientId">, recipi
 }
 
 async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> {
-  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews, pendingLessonQuestions] = await Promise.all([
+  const [users, courses, assignmentsData, attempts, paymentRequests, enrollments, answeredLessonQuestions, existingReviews, pendingLessonQuestions, pendingSuspensionAppeals] = await Promise.all([
     readUsers(),
     getCourses(),
     getAssignments(),
@@ -121,6 +121,10 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
     prisma.lessonQuestion.findMany({
       where: { answeredAt: null, expiresAt: { gt: now } },
       select: { id: true, courseId: true, lessonTitle: true, createdAt: true },
+    }),
+    prisma.suspensionAppeal.findMany({
+      where: { status: "PENDING" },
+      select: { id: true, studentId: true, submittedAt: true },
     }),
   ])
   const students = new Set(users.filter((user) => user.role === "STUDENT").map((user) => user.id))
@@ -514,6 +518,18 @@ async function buildNotificationEvents(now: Date): Promise<NotificationEvent[]> 
       emailBody: `${student.name} requested access to the student workspace. Sign in to review the account.`,
     })
   }
+  for (const appeal of pendingSuspensionAppeals) {
+    const student = users.find((user) => user.id === appeal.studentId)
+    if (!student) continue
+    addForAdmins({
+      id: `admin-security:${appeal.id}`, kind: "security", courseId: "", courseTitle: "Login security",
+      title: "Student login security request needs review",
+      message: `${student.name} requested approval after a device-limit suspension.`,
+      availableAt: appeal.submittedAt.toISOString(), href: "/admin?tab=security",
+      emailSubject: `Login security request: ${student.name}`,
+      emailBody: `${student.name} requested administrator approval after a device-limit suspension. Sign in to review the request.`,
+    })
+  }
 
   return events.filter((event) => Date.parse(event.availableAt) <= now.getTime())
 }
@@ -545,12 +561,16 @@ export function getStudentLearningNotifications(userId: string) {
   })
 }
 
-export function markStudentLearningNotificationsRead(userId: string, notificationIds: string[]) {
+export async function markStudentLearningNotificationsRead(userId: string, notificationIds: string[]) {
+  const hasAdminIds = notificationIds.some((id) => id.startsWith("admin-"))
+  const validAdminIds = hasAdminIds
+    ? new Set((await getAdminLearningNotifications(userId)).map((notification) => notification.id))
+    : new Set<string>()
   return serialize(async () => {
     const record = await readDeliveries()
     await ensureActivationTime(record)
     const readIds = new Set(record.read[userId] ?? [])
-    for (const id of notificationIds) readIds.add(id)
+    for (const id of notificationIds) if (!id.startsWith("admin-") || validAdminIds.has(id)) readIds.add(id)
     record.read[userId] = [...readIds]
     await writeDeliveries(record)
   })
@@ -559,7 +579,7 @@ export function markStudentLearningNotificationsRead(userId: string, notificatio
 export function getAdminLearningNotifications(adminId: string) {
   return serialize(async () => {
     const now = new Date()
-    const [paymentRequests, assignmentsData, users, courses, deliveries, lessonQuestions] = await Promise.all([
+    const [paymentRequests, assignmentsData, users, courses, deliveries, lessonQuestions, suspensionAppeals] = await Promise.all([
       getPaymentRequests(),
       getAssignments(),
       readUsers(),
@@ -569,6 +589,11 @@ export function getAdminLearningNotifications(adminId: string) {
         where: { answeredAt: null, expiresAt: { gt: now } },
         orderBy: { createdAt: "desc" },
         select: { id: true, courseId: true, studentId: true, lessonTitle: true, question: true, createdAt: true },
+      }),
+      prisma.suspensionAppeal.findMany({
+        where: { status: "PENDING" },
+        orderBy: { submittedAt: "desc" },
+        select: { id: true, studentId: true, submittedAt: true },
       }),
     ])
     const userById = new Map(users.map((user) => [user.id, user]))
@@ -590,7 +615,7 @@ export function getAdminLearningNotifications(adminId: string) {
         title: "Payment request needs review",
         message: `${student?.name ?? "A student"} submitted a ${request.provider} payment request for ৳${request.amount}.`,
         availableAt: request.submittedAt,
-        href: "/admin",
+        href: "/admin?tab=payments",
         isRead: readIds.has(`admin-payment:${request.id}`),
       })
     }
@@ -610,7 +635,7 @@ export function getAdminLearningNotifications(adminId: string) {
         title: "Assignment submission needs review",
         message: `${student?.name ?? "A student"} submitted ${assignment.title} for grading.`,
         availableAt: submission.submittedAt,
-        href: "/admin",
+        href: "/admin?tab=assignments",
         isRead: readIds.has(`admin-submission:${submission.id}`),
       })
     }
@@ -629,6 +654,38 @@ export function getAdminLearningNotifications(adminId: string) {
         availableAt: question.createdAt.toISOString(),
         href: "/admin?tab=questions",
         isRead: readIds.has(`admin-lesson-question:${question.id}`),
+      })
+    }
+
+    for (const appeal of suspensionAppeals) {
+      const student = userById.get(appeal.studentId)
+      if (!student) continue
+      notifications.push({
+        id: `admin-security:${appeal.id}`,
+        kind: "security",
+        courseId: "",
+        courseTitle: "Login security",
+        title: "Student login security request needs review",
+        message: `${student.name} requested approval after a device-limit suspension.`,
+        availableAt: appeal.submittedAt.toISOString(),
+        href: "/admin?tab=security",
+        isRead: readIds.has(`admin-security:${appeal.id}`),
+      })
+    }
+
+    for (const appeal of suspensionAppeals) {
+      const student = userById.get(appeal.studentId)
+      if (!student) continue
+      notifications.push({
+        id: `admin-security:${appeal.id}`,
+        kind: "security",
+        courseId: "",
+        courseTitle: "Login security",
+        title: "Student login security request needs review",
+        message: `${student.name} requested approval after a device-limit suspension.`,
+        availableAt: appeal.submittedAt.toISOString(),
+        href: "/admin?tab=security",
+        isRead: readIds.has(`admin-security:${appeal.id}`),
       })
     }
 

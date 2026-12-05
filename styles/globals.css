@@ -6,6 +6,11 @@
   .text-balance {
     text-wrap: balance;
   }
+
+  .password-input-no-native-reveal::-ms-reveal,
+  .password-input-no-native-reveal::-ms-clear {
+    display: none;
+  }
 }
 
 @layer base {

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Bell, CalendarClock, CheckCheck, CircleDollarSign, ClipboardCheck, FileText, GraduationCap, MessageCircle, Star, Video } from "lucide-react"
+import { Bell, CalendarClock, CheckCheck, CircleDollarSign, ClipboardCheck, FileText, GraduationCap, MessageCircle, ShieldAlert, Star, Video } from "lucide-react"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -23,6 +23,7 @@ function NotificationIcon({ kind }: { kind: NotificationKind }) {
   if (kind === "quiz" || kind === "result") return <ClipboardCheck className={className} />
   if (kind === "assignment" || kind === "submission" || kind === "grade") return <FileText className={className} />
   if (kind === "lesson_question") return <MessageCircle className={className} />
+  if (kind === "security") return <ShieldAlert className={className} />
   if (kind === "review") return <Star className={className} />
   if (kind === "payment") return <CircleDollarSign className={className} />
   return <GraduationCap className={className} />
@@ -220,6 +221,16 @@ export function NotificationBell() {
     setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item))
     setUnreadCount((current) => Math.max(0, current - Number(notifications.some((item) => item.id === notificationId && !item.isRead))))
     try {
+      if (notificationId.startsWith("admin-")) {
+        const response = await fetch("/api/student/notifications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "read", notificationId }),
+        })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "Unable to update notification.")
+        return
+      }
       const response = await fetch("/api/student/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

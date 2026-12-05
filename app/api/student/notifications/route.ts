@@ -21,7 +21,7 @@ export async function GET() {
       notifications,
       unreadCount: notifications.filter((notification) => !notification.isRead).length,
       emailWarning: "",
-      emailConfigured: true,
+      emailConfigured: smtpConfigured(),
     })
   }
 
