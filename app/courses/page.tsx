@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowRight, Bookmark, CalendarDays, Filter, GraduationCap, PlayCircle, Search, Sparkles, Star } from "lucide-react"
+import { Award, ArrowRight, BookOpenCheck, CalendarDays, Filter, GraduationCap, Landmark, Search, Sparkles, Star, type LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,6 +22,7 @@ type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
 type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase }
+const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 const topClassStyles = {
   HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
   SSC: { colors: "from-emerald-500 via-green-600 to-emerald-700", active: "ring-emerald-300" },
@@ -76,9 +77,6 @@ export default function CoursesPage() {
   const [studentLevel, setStudentLevel] = useState("All")
   const [level, setLevel] = useState("All")
   const [sort, setSort] = useState<CourseSort>("recommended")
-  const [savedOnly, setSavedOnly] = useState(false)
-  const [savedCourseIds, setSavedCourseIds] = useState<string[]>([])
-  const [savedError, setSavedError] = useState("")
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState("")
   const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
@@ -88,9 +86,9 @@ export default function CoursesPage() {
 
   useEffect(() => {
     try {
-      setSavedCourseIds(JSON.parse(window.localStorage.getItem("saved-courses") || "[]") as string[])
+      window.localStorage.removeItem("saved-courses")
     } catch {
-      setSavedError(t("catalog.savedLoadError"))
+      // Storage can be disabled; the catalog does not depend on saved courses.
     }
     const requestedCategory = new URLSearchParams(window.location.search).get("category")
     const requestedStudentLevel = new URLSearchParams(window.location.search).get("studentLevel")
@@ -154,8 +152,7 @@ export default function CoursesPage() {
         (!selectedClass || matchesTopStudentClass(course.studentLevel, selectedClass)) &&
         (studentLevel === "All" || course.studentLevel === studentLevel) &&
         (category === "All" || course.category === category) &&
-        (level === "All" || course.level === level) &&
-        (!savedOnly || savedCourseIds.includes(course.id))
+        (level === "All" || course.level === level)
     })
     return orderCoursesByFeaturedPosition(filtered, (a, b) => {
       if (sort === "popular") return b.students - a.students
@@ -163,7 +160,7 @@ export default function CoursesPage() {
       if (sort === "price-low") return a.finalPrice - b.finalPrice
       return 0
     })
-  }, [catalog, category, level, query, savedCourseIds, savedOnly, selectedClass, sort, studentLevel])
+  }, [catalog, category, level, query, selectedClass, sort, studentLevel])
 
   function selectTopClass(topClass: TopClass) {
     setSelectedClass((current) => current === topClass ? null : topClass)
@@ -171,19 +168,6 @@ export default function CoursesPage() {
     const url = new URL(window.location.href)
     url.searchParams.delete("studentLevel")
     window.history.replaceState(null, "", url)
-  }
-
-  function toggleSaved(courseId: string) {
-    const next = savedCourseIds.includes(courseId)
-      ? savedCourseIds.filter((id) => id !== courseId)
-      : [...savedCourseIds, courseId]
-    try {
-      window.localStorage.setItem("saved-courses", JSON.stringify(next))
-      setSavedCourseIds(next)
-      setSavedError("")
-    } catch {
-      setSavedError("Unable to save this course in your browser.")
-    }
   }
 
   function updateStudentLevel(value: string) {
@@ -200,7 +184,6 @@ export default function CoursesPage() {
     setSelectedClass(null)
     updateStudentLevel("All")
     setLevel("All")
-    setSavedOnly(false)
     catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
@@ -247,6 +230,7 @@ export default function CoursesPage() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {topStudentClasses.map((name) => {
             const { colors, active } = topClassStyles[name]
+            const ClassIcon = topClassIcons[name]
             const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
             const isSelected = selectedClass === name
             return (
@@ -255,10 +239,10 @@ export default function CoursesPage() {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => selectTopClass(name)}
-                className={`group flex min-h-16 items-center justify-between gap-2 rounded-2xl bg-gradient-to-r ${colors} px-3 py-3 text-left text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 sm:min-h-[76px] sm:px-5 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}
+                className={`quick-select-card quick-select-card--${name.toLowerCase()} group flex min-h-16 items-center justify-between gap-2 rounded-2xl bg-gradient-to-r ${colors} px-3 py-3 text-left text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 sm:min-h-[76px] sm:px-5 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}
               >
                 <span className="flex min-w-0 items-center gap-2 sm:gap-3">
-                  <GraduationCap aria-hidden="true" className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" />
+                  <span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /></span>
                   <span className="min-w-0">
                     <span className="block text-base font-extrabold sm:text-xl">{localizedTerm(name, language, t)}</span>
                     <span className="block text-[11px] font-medium text-white/85 sm:text-xs">{formatCourseCount(count, language, t)}</span>
@@ -286,11 +270,11 @@ export default function CoursesPage() {
         </button>
       </section>
 
-      <RevealSection className="mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
+      <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> {t("catalog.filter")}
         </div>
-        <div className={`grid flex-1 gap-3 sm:grid-cols-2 lg:justify-end ${catalogFilterVisibility.showClassFilter && catalogFilterVisibility.showLevelFilter ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+        <div className={`grid flex-1 gap-3 sm:grid-cols-2 lg:justify-end ${catalogFilterVisibility.showClassFilter && catalogFilterVisibility.showLevelFilter ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
           {catalogFilterVisibility.showClassFilter ? <label className="text-xs font-semibold text-slate-600">
             {t("catalog.class")}
             <select aria-label={t("catalog.filterClass")} value={studentLevel} onChange={(event) => updateStudentLevel(event.target.value)} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100">
@@ -319,15 +303,8 @@ export default function CoursesPage() {
               <option value="price-low">{t("catalog.priceLow")}</option>
             </select>
           </label>
-          <label className="flex items-end">
-            <span className="flex h-10 w-full items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:border-cyan-200 hover:bg-cyan-50/50">
-              <input type="checkbox" checked={savedOnly} onChange={(event) => setSavedOnly(event.target.checked)} className="h-4 w-4 accent-cyan-700" />
-              {t("catalog.savedOnly")} ({savedCourseIds.length})
-            </span>
-          </label>
         </div>
       </RevealSection>
-      {savedError ? <p role="status" className="mt-3 text-sm text-amber-800">{savedError}</p> : null}
 
       <div ref={catalogRef} id="course-catalog" className="scroll-mt-28">
       <RevealSection className="mt-9">
@@ -336,8 +313,8 @@ export default function CoursesPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">{landingText("courses.eyebrow", t("catalog.catalog"))}</p>
             <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? t("catalog.finding") : `${selectedClass ? `${selectedClass} \u00b7 ` : studentLevel === "All" ? "" : `${studentLevel} \u00b7 `}${formatCourseCount(filteredCourses.length, language, t)}`}</h2>
           </div>
-          {query || category !== "All" || studentLevel !== "All" || selectedClass || level !== "All" || savedOnly ? (
-            <button type="button" onClick={() => { setQuery(""); setCategory("All"); setSelectedClass(null); updateStudentLevel("All"); setLevel("All"); setSavedOnly(false) }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
+          {query || category !== "All" || studentLevel !== "All" || selectedClass || level !== "All" ? (
+            <button type="button" onClick={() => { setQuery(""); setCategory("All"); setSelectedClass(null); updateStudentLevel("All"); setLevel("All") }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
               {t("catalog.clearFilters")}
             </button>
           ) : null}
@@ -370,21 +347,6 @@ export default function CoursesPage() {
               <Card key={course.id} className="course-card group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
                 <div className="relative overflow-hidden bg-slate-100">
                   <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full transition duration-500 group-hover:scale-[1.02]" />
-                  <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2">
-                    <Badge className="rounded-full border border-white/70 bg-white/90 text-slate-900 shadow-sm backdrop-blur dark:border-slate-600 dark:bg-slate-900/90 dark:text-slate-100">{localizedTerm(course.level, language, t)}</Badge>
-                    {(course.content ?? []).some((module) => module.lessons.some((lesson) => lesson.isPreview && lesson.videoUrl)) ? (
-                      <Badge className="rounded-full border border-emerald-200 bg-emerald-500 px-3 text-white shadow-md"><PlayCircle className="mr-1 h-3 w-3" />{t("catalog.freeDemo")}</Badge>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleSaved(course.id)}
-                    aria-label={savedCourseIds.includes(course.id) ? t("catalog.removeSaved", { title: localizedTitle }) : t("catalog.saveCourse", { title: localizedTitle })}
-                    aria-pressed={savedCourseIds.includes(course.id)}
-                    className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition ${savedCourseIds.includes(course.id) ? "bg-cyan-300 text-slate-950 dark:bg-cyan-300 dark:text-slate-950" : "bg-white/95 text-slate-700 hover:bg-white dark:bg-slate-800/95 dark:text-slate-100 dark:hover:bg-slate-700"}`}
-                  >
-                    <Bookmark className={`h-4 w-4 ${savedCourseIds.includes(course.id) ? "fill-current" : ""}`} />
-                  </button>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2 sm:text-sm">

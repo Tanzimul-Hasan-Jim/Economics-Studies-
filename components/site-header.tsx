@@ -112,7 +112,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             </span>}
             <span className="min-w-0 max-[380px]:hidden">
               <span className="block truncate text-[15px] font-black leading-tight tracking-tight text-slate-950 max-[430px]:text-xs">Economics Studies</span>
-              <span className="mt-0.5 block text-[10px] font-bold tracking-[0.12em] text-slate-500 max-[430px]:text-[9px]">.xyz</span>
+              <span className="mt-0.5 block text-[10px] font-bold tracking-[0.12em] text-slate-500 max-[430px]:text-[9px]">Online</span>
             </span>
           </Link>
 
