@@ -197,6 +197,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [courseEditorOpen, setCourseEditorOpen] = useState(false)
   const dashboardRef = useRef<HTMLDivElement>(null)
   const courseEditorRef = useRef<HTMLDivElement>(null)
+  const assignmentFormRef = useRef<HTMLDivElement>(null)
+  const assignmentTitleRef = useRef<HTMLInputElement>(null)
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse)
   const [studentDraft, setStudentDraft] = useState({ name: "", email: "", password: "", profilePicture: null as File | null })
   const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", password: "" })
@@ -551,14 +553,49 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       showError(new Error("Enter a valid deadline in Dhaka time."))
       return
     }
+    const wasEditing = Boolean(editingAssignmentId)
     await runAction(async () => {
       await api("/api/assignments", {
         method: editingAssignmentId ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(editingAssignmentId ? { id: editingAssignmentId } : {}), ...assignmentDraft, dueDate, maxMarks: Number(assignmentDraft.maxMarks), maxFileSizeMb: Number(assignmentDraft.maxFileSizeMb) }),
+        body: JSON.stringify({
+          ...(editingAssignmentId ? { id: editingAssignmentId } : {}),
+          ...assignmentDraft,
+          dueDate,
+          maxMarks: Number(assignmentDraft.maxMarks),
+          latePenaltyPercent: Number(assignmentDraft.latePenaltyPercent),
+          maxFileSizeMb: Number(assignmentDraft.maxFileSizeMb),
+        }),
       })
       setEditingAssignmentId(null)
-      setAssignmentDraft((draft) => ({ ...draft, title: "", description: "", dueDate: "" }))
-    }, editingAssignmentId ? "Assignment updated." : "Assignment created.")
+      setAssignmentDraft({
+        title: "",
+        description: "",
+        courseId: data.courses[0]?.id ?? "",
+        dueDate: "",
+        maxMarks: 100,
+        latePenaltyPercent: 10,
+        maxFileSizeMb: 10,
+      })
+    }, wasEditing ? "Assignment updated." : "Assignment created.")
+  }
+
+  function editAssignment(item: Assignment) {
+    setEditingAssignmentId(item.id)
+    setAssignmentDraft({
+      title: item.title,
+      description: item.description,
+      courseId: item.courseId,
+      dueDate: toDhakaDateTimeInput(item.dueDate),
+      maxMarks: item.maxMarks,
+      latePenaltyPercent: item.latePenaltyPercent ?? 10,
+      maxFileSizeMb: item.maxFileSizeMb ?? 10,
+    })
+    setError("")
+    setNotice("")
+    window.requestAnimationFrame(() => {
+      assignmentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      assignmentTitleRef.current?.focus({ preventScroll: true })
+    })
   }
 
   async function createEnrollment(event: FormEvent<HTMLFormElement>) {
@@ -718,14 +755,24 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
           {tab === "assignments" ? (
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,0.7fr)_minmax(0,1.3fr)]">
-              <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6"><h2 className="text-xl font-bold">{editingAssignmentId ? "Edit assignment" : "Create assignment"}</h2><form className="mt-4 space-y-3" onSubmit={createAssignment}>
-                <label className="block text-sm font-medium">Title<input required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
-                <label className="block text-sm font-medium">Instructions<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
-                <label className="block text-sm font-medium">Course<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-                <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label></div>
-                <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? "Save changes" : "Create assignment"}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>Cancel</Button> : null}</div>
-              </form>
-              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => <div id={`admin-assignment-${item.id}`} key={item.id} className="scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF via Google Drive link</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setEditingAssignmentId(item.id); setAssignmentDraft({ title: item.title, description: item.description, courseId: item.courseId, dueDate: toDhakaDateTimeInput(item.dueDate), maxMarks: item.maxMarks, latePenaltyPercent: item.latePenaltyPercent ?? 10, maxFileSizeMb: item.maxFileSizeMb ?? 10 }) }}>Edit</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>)}</div></div>
+              <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6">
+              <div ref={assignmentFormRef} className={`scroll-mt-24 ${editingAssignmentId ? "rounded-xl border border-cyan-300 bg-cyan-50/40 p-4 dark:border-cyan-700 dark:bg-slate-800/60" : ""}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-bold">{editingAssignmentId ? "Edit assignment" : "Create assignment"}</h2>
+                  {editingAssignmentId ? <span className="rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-semibold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">Editing</span> : null}
+                </div>
+                <form className="mt-4 space-y-3" onSubmit={createAssignment}>
+                  <label className="block text-sm font-medium">Title<input ref={assignmentTitleRef} required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
+                  <label className="block text-sm font-medium">Instructions<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
+                  <label className="block text-sm font-medium">Course<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label></div>
+                  <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? "Save changes" : "Create assignment"}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>Cancel</Button> : null}</div>
+                </form>
+              </div>
+              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => {
+                const isEditing = editingAssignmentId === item.id
+                return <div id={`admin-assignment-${item.id}`} key={item.id} className={`scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 ${isEditing ? "ring-2 ring-cyan-500" : ""}`}><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF via Google Drive link</p></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => editAssignment(item)}>{isEditing ? "Editing" : "Edit"}</Button><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>
+              })}</div></div>
               </Card>
               <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6"><h2 className="text-xl font-bold">Student submissions</h2><p className="mt-1 text-sm text-slate-500">Review work, assign marks, and provide feedback.</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
                 const grade = grades[submission.id] ?? { marks: "", feedback: "" }

@@ -19,7 +19,7 @@ const suggestionSchema = z.object({
   correctOption: z.number().int().min(0).max(3),
   explanation: z.string().trim().min(5).max(1_200),
   boardRelevance: z.string().trim().min(5).max(300),
-  evidence: z.string().trim().min(15).max(500),
+  evidence: z.string().trim().min(8).max(500),
 })
 
 const requestsPerMinute = 5
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
   const { topic, sourceText, count } = parsed.data
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
-  const modelCandidates = [...new Set([model, "gemini-3.5-flash-lite"])]
+  const modelCandidates = [...new Set([model, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])]
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
   const responseSchema = {
     type: "object",
@@ -161,9 +161,9 @@ export async function POST(request: Request) {
         model: activeModel,
         name: error instanceof Error ? error.name : "UnknownError",
       })
-      break
+      continue
     }
-    if (response.status !== 404 || activeModel === modelCandidates.at(-1)) break
+    if (![400, 404, 429, 503].includes(response.status) || activeModel === modelCandidates.at(-1)) break
     console.warn("[admin-quiz-suggestions] Configured Gemini model is unavailable; trying the fallback model", {
       model: activeModel,
       status: response.status,

@@ -219,8 +219,18 @@ export function CourseScheduleEditor({
 
   async function generateAiQuestions(weekKey: string) {
     const draft = aiQuestionDrafts[weekKey]
-    if (!draft || draft.topic.trim().length < 2 || draft.sourceText.trim().length < 30) {
-      updateAiQuestionDraft(weekKey, { error: "Enter a topic and paste at least 30 characters of source material." })
+    const topicLength = draft?.topic.trim().length ?? 0
+    const sourceLength = draft?.sourceText.trim().length ?? 0
+    if (topicLength < 2 && sourceLength < 30) {
+      updateAiQuestionDraft(weekKey, { error: "Enter a topic (at least 2 characters) and paste at least 30 characters of source material." })
+      return
+    }
+    if (topicLength < 2) {
+      updateAiQuestionDraft(weekKey, { error: "Enter a topic (at least 2 characters) before generating MCQs." })
+      return
+    }
+    if (sourceLength < 30) {
+      updateAiQuestionDraft(weekKey, { error: `Paste at least 30 characters of detailed source material (currently ${sourceLength}/30) so the AI can ground the 5 MCQs.` })
       return
     }
     updateAiQuestionDraft(weekKey, { loading: true, error: "", questions: [] })
@@ -249,18 +259,20 @@ export function CourseScheduleEditor({
   function addAiQuestion(weekIndex: number, question: AiSuggestedQuestion) {
     const quiz = modules[weekIndex]?.quiz
     if (!quiz) return
+    const existingQuestions = quiz.questions ?? []
     const quizQuestion = toQuizQuestion(question)
-    if (quiz.questions.some((item) => questionFingerprint(item) === questionFingerprint(quizQuestion))) return
+    if (existingQuestions.some((item) => questionFingerprint(item) === questionFingerprint(quizQuestion))) return
     updateQuiz(weekIndex, {
       ...quiz,
-      questions: [...quiz.questions, quizQuestion],
+      questions: [...existingQuestions, quizQuestion],
     })
   }
 
   function addAllAiQuestions(weekIndex: number, questions: AiSuggestedQuestion[]) {
     const quiz = modules[weekIndex]?.quiz
     if (!quiz) return
-    const fingerprints = new Set(quiz.questions.map(questionFingerprint))
+    const existingQuestions = quiz.questions ?? []
+    const fingerprints = new Set(existingQuestions.map(questionFingerprint))
     const additions = questions.flatMap((question) => {
       const quizQuestion = toQuizQuestion(question)
       const fingerprint = questionFingerprint(quizQuestion)
@@ -268,9 +280,9 @@ export function CourseScheduleEditor({
       fingerprints.add(fingerprint)
       return [quizQuestion]
     })
-    const remainingSlots = Math.max(0, 100 - quiz.questions.length)
+    const remainingSlots = Math.max(0, 100 - existingQuestions.length)
     if (!remainingSlots || !additions.length) return
-    updateQuiz(weekIndex, { ...quiz, questions: [...quiz.questions, ...additions.slice(0, remainingSlots)] })
+    updateQuiz(weekIndex, { ...quiz, questions: [...existingQuestions, ...additions.slice(0, remainingSlots)] })
   }
 
   function updateLiveClass(weekIndex: number, liveIndex: number, patch: Partial<CourseLiveClass>) {
@@ -691,11 +703,16 @@ export function CourseScheduleEditor({
                               onChange={(event) => updateAiQuestionDraft(weekKey, { sourceText: event.target.value, error: "" })}
                               placeholder="Paste the class notes or textbook text the questions must be based on (at least 30 characters)."
                             />
+                            <span className={`mt-1 block text-xs font-normal ${aiDraft.sourceText.trim().length < 30 ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}`}>
+                              {aiDraft.sourceText.trim().length < 30
+                                ? `Minimum 30 characters required (${aiDraft.sourceText.trim().length}/30)`
+                                : `${aiDraft.sourceText.trim().length.toLocaleString()} / 12,000 characters · Ready to suggest MCQs`}
+                            </span>
                           </label>
                           <Button
                             type="button"
                             variant="outline"
-                            disabled={aiDraft.loading || aiDraft.topic.trim().length < 2 || aiDraft.sourceText.trim().length < 30}
+                            disabled={aiDraft.loading}
                             onClick={() => void generateAiQuestions(weekKey)}
                           >
                             {aiDraft.loading ? <LoaderCircle aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles aria-hidden="true" className="mr-2 h-4 w-4" />}
@@ -710,14 +727,14 @@ export function CourseScheduleEditor({
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={quiz.questions.length >= 100 || aiDraft.questions.every((question) => quiz.questions.some((item) => questionFingerprint(item) === questionFingerprint(question)))}
+                                  disabled={(quiz.questions ?? []).length >= 100 || aiDraft.questions.every((question) => (quiz.questions ?? []).some((item) => questionFingerprint(item) === questionFingerprint(question)))}
                                   onClick={() => addAllAiQuestions(weekIndex, aiDraft.questions)}
                                 >
                                   <Plus className="mr-1 h-4 w-4" /> Add all new questions
                                 </Button>
                               </div>
                               {aiDraft.questions.map((question, suggestionIndex) => {
-                                const alreadyAdded = quiz.questions.some((item) => questionFingerprint(item) === questionFingerprint(question))
+                                const alreadyAdded = (quiz.questions ?? []).some((item) => questionFingerprint(item) === questionFingerprint(question))
                                 return (
                                   <article key={`ai-suggestion-${suggestionIndex}`} className="space-y-2 rounded-lg border border-violet-100 bg-white p-3">
                                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -726,7 +743,7 @@ export function CourseScheduleEditor({
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        disabled={alreadyAdded || quiz.questions.length >= 100}
+                                        disabled={alreadyAdded || (quiz.questions ?? []).length >= 100}
                                         onClick={() => addAiQuestion(weekIndex, question)}
                                       >
                                         <Plus className="mr-1 h-4 w-4" /> {alreadyAdded ? "Already added" : "Add to quiz"}
