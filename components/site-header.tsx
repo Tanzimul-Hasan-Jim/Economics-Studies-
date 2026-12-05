@@ -105,13 +105,13 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
     <header className="site-header sticky top-0 z-50 border-b border-white/70 shadow-[0_1px_0_rgba(15,23,42,0.03)] backdrop-blur-2xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex min-h-[72px] items-center justify-between gap-4">
-          <Link href="/" aria-label={t("nav.home")} className="flex shrink-0 items-center gap-3">
-            {logoUrl ? <Image src={logoUrl} alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-contain" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
+          <Link href="/" aria-label={t("nav.home")} className="flex shrink-0 items-center gap-3 max-[430px]:gap-2">
+            {logoUrl ? <Image src={logoUrl} alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-contain max-[430px]:h-9 max-[430px]:w-9" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
               <BookOpen className="relative h-5 w-5" />
             </span>}
             <span className="min-w-0 max-[359px]:hidden">
-              <span className="block text-[15px] font-black leading-tight tracking-tight text-slate-950">Economics Studies</span>
-              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Learning studio</span>
+              <span className="block text-[15px] font-black leading-tight tracking-tight text-slate-950 max-[430px]:text-xs">Economics Studies</span>
+              <span className="mt-0.5 block text-[10px] font-bold tracking-[0.12em] text-slate-500 max-[430px]:text-[9px]">.xyz</span>
             </span>
           </Link>
 
@@ -196,7 +196,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               <Link
                 href="/login"
                 data-ripple
-                className="site-brand-gradient relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:shadow-lg"
+                className="site-brand-gradient relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:shadow-lg max-[430px]:hidden"
               >
                 <span>{t("nav.signIn")}</span>
                 <ArrowRight className="h-4 w-4" />

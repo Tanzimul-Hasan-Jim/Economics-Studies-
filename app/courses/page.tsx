@@ -44,8 +44,8 @@ function formatBatchStart(course: Pick<ManagedCourse, "kickoffAt" | "batch">, la
     startDate = batchDate ? new Date(batchDate) : null
   }
   if (!startDate || Number.isNaN(startDate.getTime())) return t("catalog.upcomingBatch")
-  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" }
-  return startDate.toLocaleString(language === "bn" ? "bn-BD" : "en-BD", options) + " (" + t("catalog.dhakaTime") + ")"
+  const options: Intl.DateTimeFormatOptions = { timeZone: "Asia/Dhaka", day: "numeric", month: "long" }
+  return new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-BD", options).format(startDate)
 }
 function formatCourseCount(count: number, language: "en" | "bn", t: Translate) {
   const amount = new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD").format(count)
@@ -286,7 +286,7 @@ export default function CoursesPage() {
         </button>
       </section>
 
-      <RevealSection className="mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:flex-row sm:items-center sm:p-5">
+      <RevealSection className="mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> {t("catalog.filter")}
         </div>
@@ -343,7 +343,7 @@ export default function CoursesPage() {
           ) : null}
         </div>
         {catalogLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label={t("catalog.loading")}>
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3" aria-label={t("catalog.loading")}>
             {Array.from({ length: 3 }, (_, index) => (
               <div key={index} className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="h-44 animate-pulse rounded-2xl bg-slate-100" />
@@ -361,21 +361,17 @@ export default function CoursesPage() {
             <button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-full bg-rose-800 px-4 py-2 font-semibold text-white transition hover:bg-rose-900">{t("catalog.tryAgain")}</button>
           </div>
         ) : filteredCourses.length ? (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3">
             {filteredCourses.map((course) => {
               const localizedTitle = resolveLocalizedField(course.localized?.title, language, course.title, "Course")
               const localizedCourseCategory = resolveLocalizedField(course.localized?.category, language, course.category, "General")
               const localizedDescription = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription)
               return (
-              <Card key={course.id} className="course-card group w-full min-w-0 overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
-                <div className="flex min-w-0 items-start gap-1.5 border-b border-cyan-100 bg-cyan-50 px-2 py-2 text-[11px] font-semibold leading-4 text-cyan-950 sm:items-center sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
-                  <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-cyan-700" />
-                  <span className="min-w-0">{t("catalog.batchStarts")}: <time dateTime={course.kickoffAt || undefined}>{formatBatchStart(course, language, t)}</time></span>
-                </div>
+              <Card key={course.id} className="course-card group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
                 <div className="relative overflow-hidden bg-slate-100">
                   <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full transition duration-500 group-hover:scale-[1.02]" />
                   <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2">
-                    <Badge className="rounded-full border border-white/70 bg-white/90 text-slate-900 shadow-sm backdrop-blur">{localizedTerm(course.level, language, t)}</Badge>
+                    <Badge className="rounded-full border border-white/70 bg-white/90 text-slate-900 shadow-sm backdrop-blur dark:border-slate-600 dark:bg-slate-900/90 dark:text-slate-100">{localizedTerm(course.level, language, t)}</Badge>
                     {(course.content ?? []).some((module) => module.lessons.some((lesson) => lesson.isPreview && lesson.videoUrl)) ? (
                       <Badge className="rounded-full border border-emerald-200 bg-emerald-500 px-3 text-white shadow-md"><PlayCircle className="mr-1 h-3 w-3" />{t("catalog.freeDemo")}</Badge>
                     ) : null}
@@ -385,15 +381,15 @@ export default function CoursesPage() {
                     onClick={() => toggleSaved(course.id)}
                     aria-label={savedCourseIds.includes(course.id) ? t("catalog.removeSaved", { title: localizedTitle }) : t("catalog.saveCourse", { title: localizedTitle })}
                     aria-pressed={savedCourseIds.includes(course.id)}
-                    className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition ${savedCourseIds.includes(course.id) ? "bg-cyan-300 text-slate-950" : "bg-white/95 text-slate-700 hover:bg-white"}`}
+                    className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition ${savedCourseIds.includes(course.id) ? "bg-cyan-300 text-slate-950 dark:bg-cyan-300 dark:text-slate-950" : "bg-white/95 text-slate-700 hover:bg-white dark:bg-slate-800/95 dark:text-slate-100 dark:hover:bg-slate-700"}`}
                   >
                     <Bookmark className={`h-4 w-4 ${savedCourseIds.includes(course.id) ? "fill-current" : ""}`} />
                   </button>
                 </div>
-                <div className="min-w-0 space-y-2 p-2 sm:space-y-3 sm:p-4">
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:gap-2 sm:text-sm">
-                    <span className="flex min-w-0 flex-wrap items-center gap-1.5"><Badge className="max-w-full bg-teal-50 text-teal-900">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="break-words font-semibold text-cyan-800">{localizedCourseCategory}</span></span>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 sm:px-2.5 sm:text-xs">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2 sm:text-sm">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2"><Badge className="max-w-full shrink-0 whitespace-nowrap border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-100">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="min-w-0 truncate font-semibold text-cyan-800 dark:text-cyan-300">{localizedCourseCategory}</span></span>
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200 sm:px-2.5 sm:text-xs">
                       <Star className="h-3 w-3 fill-current" /> {course.reviewCount ? `${course.rating.toFixed(1)} \u00b7 ${course.reviewCount}` : t("catalog.noRatings")}
                     </span>
                   </div>
@@ -401,12 +397,16 @@ export default function CoursesPage() {
                     <h3 className="break-words text-sm font-bold leading-5 tracking-tight text-slate-950 sm:text-lg sm:leading-6">{localizedTitle}</h3>
                     <p className="mt-1 line-clamp-3 break-words text-xs leading-4 text-slate-600 sm:text-sm sm:leading-5">{localizedDescription}</p>
                   </div>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-300 sm:text-xs">
+                    <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
+                    <span>{t("catalog.courseStarts")}: <time dateTime={course.kickoffAt || undefined}>{formatBatchStart(course, language, t)}</time></span>
+                  </p>
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-slate-600 sm:text-xs">
                     <span>{localizedDuration(course.duration, language, t)}</span>
                     <span>{course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
                     <span>{formatStudentCount(course.students, language, t)}</span>
                   </div>
-                  <div className="flex min-w-0 flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pt-3">
+                  <div className="mt-auto flex min-w-0 flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pt-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("catalog.courseFee")}</p>
                       <div className="flex flex-wrap items-baseline gap-x-1.5"><p className="text-base font-black text-slate-950 sm:text-lg">৳ {formatNumber(course.finalPrice, language)}</p>{course.discount > 0 ? <><span className="text-[10px] font-semibold text-emerald-700">{formatNumber(course.discount, language)}% {t("catalog.discountOff")}</span><span className="text-[10px] text-slate-400 line-through">৳ {formatNumber(course.price, language)}</span></> : null}</div>
