@@ -4,6 +4,7 @@ import { z } from "zod"
 import { getCurrentUser } from "@/lib/auth"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { completeCourseLesson, getCourseLessons } from "@/lib/learning"
+import { calculateCourseProgress } from "@/lib/course-progress"
 import { revalidatePath } from "next/cache"
 
 const progressSchema = z.object({ lessonId: z.string().min(1) })
@@ -32,5 +33,10 @@ export async function POST(
     await triggerDueCourseNotifications(courseId)
   }
 
-  return NextResponse.json({ success: true, completedLessonIds: enrollment.completedLessonIds })
+  const lessons = await getCourseLessons(courseId, true)
+  return NextResponse.json({
+    success: true,
+    completedLessonIds: enrollment.completedLessonIds,
+    ...calculateCourseProgress(enrollment.completedLessonIds, lessons),
+  })
 }

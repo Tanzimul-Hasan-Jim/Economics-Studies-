@@ -25,7 +25,7 @@ export async function GET() {
   const auth = await requireAdmin()
   if (auth.error) return auth.error
   const [allRequests, allSmsReceipts, users, courses] = await Promise.all([getPaymentRequests(true), getPaymentSmsReceipts(), readUsers(), getCourses()])
-  const manageableCourseIds = new Set(courses.filter((course) => !course.ownerId || course.ownerId === auth.user.id).map((course) => course.id))
+  const manageableCourseIds = new Set(courses.filter((course) => course.ownerId === auth.user.id).map((course) => course.id))
   const requests = allRequests.filter((request) => manageableCourseIds.has(request.courseId))
   const manageableRequestIds = new Set(requests.map((request) => request.id))
   const smsReceipts = allSmsReceipts.filter((receipt) => receipt.matchedRequestId && manageableRequestIds.has(receipt.matchedRequestId))
@@ -46,6 +46,7 @@ export async function GET() {
       studentName: request.studentId ? userById.get(request.studentId)?.name ?? "Deleted student" : "Deleted student",
       studentEmail: request.studentId ? userById.get(request.studentId)?.email ?? "" : "",
       courseTitle: courseById.get(request.courseId)?.title ?? "Deleted course",
+      reviewedByName: request.reviewedBy ? userById.get(request.reviewedBy)?.name ?? "Former admin" : null,
     })),
   })
 }
@@ -70,7 +71,7 @@ export async function PUT(request: Request) {
   if (!pendingRequest.studentId) return NextResponse.json({ error: "The student account for this payment record no longer exists." }, { status: 404 })
   const student = users.find((item) => item.id === pendingRequest.studentId && item.role === "STUDENT")
   const course = courses.find((item) => item.id === pendingRequest.courseId)
-  if (!student || !course || (course.ownerId && course.ownerId !== auth.user.id)) return NextResponse.json({ error: "The student or course no longer exists." }, { status: 404 })
+  if (!student || !course || course.ownerId !== auth.user.id) return NextResponse.json({ error: "The student or course no longer exists." }, { status: 404 })
 
   const result = await reviewPaymentRequest(pendingRequest.id, parsed.data.decision, auth.user.id)
   if ("error" in result) {
@@ -107,7 +108,7 @@ export async function DELETE(request: Request) {
   const [requests, courses] = await Promise.all([getPaymentRequests(true), getCourses()])
   const requestToArchive = requests.find((item) => item.id === parsed.data.requestId)
   const course = requestToArchive && courses.find((item) => item.id === requestToArchive.courseId)
-  if (!requestToArchive || !course || (course.ownerId && course.ownerId !== auth.user.id)) {
+  if (!requestToArchive || !course || course.ownerId !== auth.user.id) {
     return NextResponse.json({ error: "Payment request not found." }, { status: 404 })
   }
   const result = await archivePaymentRequest(parsed.data.requestId, auth.user.id)

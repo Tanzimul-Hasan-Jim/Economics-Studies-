@@ -34,7 +34,7 @@ import {
 type Student = { id: string; name: string; email: string; createdAt: string; profileImage?: string | null; accountStatus: "PENDING" | "APPROVED" | "REJECTED" }
 type Assignment = { id: string; title: string; description: string; courseId: string; courseTitle: string; dueDate: string; maxMarks: number; latePenaltyPercent: number; maxFileSizeMb: number }
 type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentName: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
-type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string }
+type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string; completedLessonCount: number; totalLessonCount: number; progressPercent: number }
 type EnrollmentRemoval = { id: string; userId: string; studentName: string; studentEmail: string; courseId: string; courseTitle: string; removedByName: string; message: string; removedAt: string }
 type Instructor = { id: string; name: string; email: string; createdAt: string }
 type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[]; enrollmentRemovals: EnrollmentRemoval[] }
@@ -206,6 +206,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", password: "" })
   const [enrollmentDraft, setEnrollmentDraft] = useState({ userId: "", courseId: "" })
   const [removingEnrollment, setRemovingEnrollment] = useState<{ userId: string; courseId: string; studentName: string; courseTitle: string; password: string; error: string } | null>(null)
+  const [deletingStudent, setDeletingStudent] = useState<{ id: string; name: string; password: string; error: string } | null>(null)
   const [assignmentDraft, setAssignmentDraft] = useState({ title: "", description: "", courseId: "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 })
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
   const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
@@ -640,6 +641,28 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }
   }
 
+  async function confirmDeleteStudent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!deletingStudent) return
+    setBusy(true)
+    setError("")
+    setNotice("")
+    try {
+      await api(`/api/admin/students/${deletingStudent.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: deletingStudent.password }),
+      })
+      setDeletingStudent(null)
+      await load()
+      setNotice("Student account and related records deleted.")
+    } catch (cause) {
+      setDeletingStudent((current) => current ? { ...current, error: cause instanceof Error ? cause.message : "Could not delete this student." } : null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function gradeSubmission(event: FormEvent<HTMLFormElement>, submission: Submission) {
     event.preventDefault()
     const grade = grades[submission.id]
@@ -836,7 +859,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </form>
               <div className="mt-5 space-y-2">
                 {data.students.map((student) => (
-                  <div key={student.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
+                  <div key={student.id}>
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         {student.profileImage ? <Image src={student.profileImage} alt="" width={32} height={32} unoptimized className="h-8 w-8 rounded-full object-cover" /> : null}
@@ -851,8 +875,15 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       <label aria-label={`Upload profile picture for ${student.name}`} className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><Upload aria-hidden="true" className="h-4 w-4" /><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { void uploadStudentPicture(student.id, event.target.files?.[0]); event.currentTarget.value = "" }} /></label>
                       {student.accountStatus !== "APPROVED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "APPROVED" }) }), "Student approved. The account can now log in.")}><CheckCircle className="mr-1 h-4 w-4 text-emerald-600" />Approve</Button> : null}
                       {student.accountStatus !== "REJECTED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "REJECTED" }) }), "Student account rejected.")}><XCircle className="h-4 w-4 text-rose-600" /></Button> : null}
-                      <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "DELETE" }), "Student and related learning records deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                      <Button variant="outline" size="sm" disabled={busy} onClick={() => setDeletingStudent(deletingStudent?.id === student.id ? null : { id: student.id, name: student.name, password: "", error: "" })}><Trash2 className="h-4 w-4 text-red-600" /></Button>
                     </div>
+                  </div>
+                  {deletingStudent?.id === student.id ? <form onSubmit={confirmDeleteStudent} className="mt-3 space-y-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900 dark:bg-rose-950/20">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200">Confirm deletion of <strong>{student.name}</strong>. This permanently removes the student account and its records.</p>
+                    <input type="password" required autoComplete="current-password" className={inputClass} placeholder="Enter instructor password" value={deletingStudent.password} onChange={(event) => setDeletingStudent({ ...deletingStudent, password: event.target.value, error: "" })} />
+                    {deletingStudent.error ? <p role="alert" className="text-xs font-semibold text-red-700">{deletingStudent.error}</p> : null}
+                    <div className="flex gap-2"><Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">Confirm delete</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setDeletingStudent(null)}>Cancel</Button></div>
+                  </form> : null}
                   </div>
                 ))}
               </div>
@@ -870,6 +901,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       <div>
                         <p className="text-sm font-semibold">{item.studentName}</p>
                         <p className="text-xs text-slate-500">{item.courseTitle}</p>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Progress: {item.completedLessonCount}/{item.totalLessonCount} lessons · {item.progressPercent}%</p>
+                        <div className="mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-cyan-600" style={{ width: `${item.progressPercent}%` }} /></div>
                       </div>
                       <Button
                         type="button"

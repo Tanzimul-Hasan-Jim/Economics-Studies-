@@ -23,6 +23,8 @@ type PaymentRequest = {
   amount: number
   submittedAt: string
   status: "pending" | "approved" | "rejected"
+  reviewedAt?: string
+  reviewedByName?: string | null
   gatewayVerifiedAt?: string
   gatewayPaymentChannel?: string
   archivedAt?: string
@@ -279,6 +281,7 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
             <div><dt className="text-xs text-slate-500">Payment method</dt><dd className="font-semibold text-slate-900">{paymentProviderLabels[item.provider]}</dd></div>
             {item.provider === "sslcommerz" ? <div><dt className="text-xs text-slate-500">Gateway verification</dt><dd className={`font-semibold ${item.gatewayVerifiedAt ? "text-emerald-800" : "text-amber-800"}`}>{item.gatewayVerifiedAt ? `Verified${item.gatewayPaymentChannel ? ` · ${item.gatewayPaymentChannel}` : ""}` : "Waiting for provider confirmation"}</dd></div> : null}
             <div><dt className="text-xs text-slate-500">Submitted</dt><dd className="font-semibold text-slate-900">{new Date(item.submittedAt).toLocaleString()}</dd></div>
+            {item.reviewedAt ? <div><dt className="text-xs text-slate-500">{item.status === "approved" ? "Approved by" : "Reviewed by"}</dt><dd className="font-semibold text-slate-900">{item.reviewedByName || "Former admin"} · {new Date(item.reviewedAt).toLocaleString()}</dd></div> : null}
             <div><dt className="text-xs text-slate-500">{item.provider === "sslcommerz" ? "Merchant transaction" : "TrxID"}</dt><dd className={`break-all font-mono font-semibold ${duplicateTransactionIds.has(item.transactionId.trim().toUpperCase()) ? "text-red-700" : "text-slate-900"}`}>{item.transactionId}</dd></div>
             {item.provider !== "sslcommerz" ? <div><dt className="text-xs text-slate-500">Sender mobile number</dt><dd className="font-semibold text-slate-900">{item.senderNumber || "Not provided (older request)"}</dd></div> : null}
             <div><dt className="text-xs text-slate-500">Reference · expected {getCoursePaymentCode(item.courseId)}</dt><dd className={`break-all font-mono font-bold ${item.reference.toUpperCase() === getCoursePaymentCode(item.courseId) ? "text-emerald-800" : "text-red-700"}`}>{item.reference}</dd></div>

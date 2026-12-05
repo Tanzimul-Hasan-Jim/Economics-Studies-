@@ -12,6 +12,8 @@ export type EnrollmentRecord = {
   completedAt?: string
 }
 
+export { calculateCourseProgress } from "@/lib/course-progress"
+
 export type CourseLesson = {
   id: string
   weekIndex: number
@@ -173,12 +175,17 @@ export async function enrollUser(userId: string, courseId: string) {
 }
 
 export async function completeCourseLesson(userId: string, courseId: string, lessonId: string) {
-  const enrollment = await prisma.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } })
-  if (!enrollment) return null
-
-  const completedLessonIds = enrollment.completedLessonIds.includes(lessonId) ? enrollment.completedLessonIds : [...enrollment.completedLessonIds, lessonId]
   const allLessonIds = (await getCourseLessons(courseId, true)).map((lesson) => lesson.id)
-  const completedAt = enrollment.completedAt ?? (allLessonIds.length > 0 && allLessonIds.every((id) => completedLessonIds.includes(id)) ? new Date() : null)
-  const updated = await prisma.enrollment.update({ where: { id: enrollment.id }, data: { completedLessonIds, completedAt } })
-  return { ...updated, createdAt: updated.createdAt.toISOString(), completedAt: updated.completedAt?.toISOString() }
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM enrollments WHERE user_id = ${userId}::uuid AND course_id = ${courseId} FOR UPDATE`
+    const enrollment = await tx.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } })
+    if (!enrollment) return null
+
+    const completedLessonIds = enrollment.completedLessonIds.includes(lessonId) ? enrollment.completedLessonIds : [...enrollment.completedLessonIds, lessonId]
+    const completedAt = allLessonIds.length > 0 && allLessonIds.every((id) => completedLessonIds.includes(id))
+      ? enrollment.completedAt ?? new Date()
+      : null
+    const updated = await tx.enrollment.update({ where: { id: enrollment.id }, data: { completedLessonIds, completedAt } })
+    return { ...updated, createdAt: updated.createdAt.toISOString(), completedAt: updated.completedAt?.toISOString() }
+  })
 }

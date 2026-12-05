@@ -19,7 +19,7 @@ async function authorizeLessonQuestions(courseId: string, lessonId: string) {
     return { response: NextResponse.json({ error: "Student or administrator access required." }, { status: 403 }) }
   }
 
-  if (user.role === "ADMIN" && !(await getCourses()).some((course) => course.id === courseId && (!course.ownerId || course.ownerId === user.id))) {
+  if (user.role === "ADMIN" && !(await getCourses()).some((course) => course.id === courseId && course.ownerId === user.id)) {
     return { response: NextResponse.json({ error: "This course is managed by another instructor." }, { status: 404 }) }
   }
 

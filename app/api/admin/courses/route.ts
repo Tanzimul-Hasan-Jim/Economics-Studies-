@@ -199,7 +199,7 @@ export async function GET() {
   if (denied) return denied
   const user = await getCurrentUser()
   const courses = await getCourses()
-  return NextResponse.json(courses.filter((course) => !course.ownerId || course.ownerId === user?.id))
+  return NextResponse.json(courses.filter((course) => course.ownerId === user?.id))
 }
 
 export async function POST(request: Request) {
@@ -225,7 +225,7 @@ export async function POST(request: Request) {
   if (durationWeeks === null) return NextResponse.json({ error: "Set a valid batch start and course end date." }, { status: 400 })
   const copyAssignmentsFromId = copySource.data.copyAssignmentsFromId
   const allCourses = await getCourses()
-  const sourceCourse = copyAssignmentsFromId ? allCourses.find((course) => course.id === copyAssignmentsFromId && (!course.ownerId || course.ownerId === user.id)) : undefined
+  const sourceCourse = copyAssignmentsFromId ? allCourses.find((course) => course.id === copyAssignmentsFromId && course.ownerId === user.id) : undefined
   if (copyAssignmentsFromId && !sourceCourse) return NextResponse.json({ error: "Source course not found." }, { status: 404 })
   const id = crypto.randomUUID()
   const slug = `${slugify(resolvedTitle)}-${id.slice(0, 8)}`
@@ -282,7 +282,7 @@ export async function PUT(request: Request) {
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
 
   const allCourses = await getCourses()
-  const index = allCourses.findIndex((course) => course.id === envelope.data.id && (!course.ownerId || course.ownerId === user.id))
+  const index = allCourses.findIndex((course) => course.id === envelope.data.id && course.ownerId === user.id)
   if (index < 0) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
   const input = envelope.data.course
@@ -335,7 +335,7 @@ export async function DELETE(request: Request) {
   const { searchParams } = new URL(request.url)
   const id = searchParams.get("id")
   if (!id) return NextResponse.json({ error: "Course id is required." }, { status: 400 })
-  if (!(await getCourses()).some((course) => course.id === id && (!course.ownerId || course.ownerId === user.id))) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  if (!(await getCourses()).some((course) => course.id === id && course.ownerId === user.id)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   const deleted = await deleteOwnedCourse(id, user.id)
   if (!deleted) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   return NextResponse.json({ success: true })

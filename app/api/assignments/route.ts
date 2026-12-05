@@ -15,7 +15,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   const [data, courses] = await Promise.all([getAssignments(), getCourses()])
   if (user.role === "ADMIN") {
-    const manageableCourses = courses.filter((course) => !course.ownerId || course.ownerId === user.id)
+    const manageableCourses = courses.filter((course) => course.ownerId === user.id)
     const manageableCourseIds = new Set(manageableCourses.map((course) => course.id))
     const manageableAssignments = data.assignments.filter((item) => manageableCourseIds.has(item.courseId))
     const manageableAssignmentIds = new Set(manageableAssignments.map((item) => item.id))
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     maxFileSizeMb: z.number().finite().int().min(1).max(50).default(10),
   }).safeParse(await request.json())
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment." }, { status: 400 })
-  if (!(await getCourses()).some((course) => course.id === parsed.data.courseId && (!course.ownerId || course.ownerId === user.id))) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  if (!(await getCourses()).some((course) => course.id === parsed.data.courseId && course.ownerId === user.id)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   const created = await saveAssignment(parsed.data)
   await triggerDueCourseNotifications(parsed.data.courseId)
   return NextResponse.json(created, { status: 201 })
@@ -103,7 +103,7 @@ export async function PUT(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment." }, { status: 400 })
   const [courses, assignments] = await Promise.all([getCourses(), getAssignments()])
   const existingAssignment = assignments.assignments.find((item) => item.id === parsed.data.id)
-  const canManageCourse = (courseId: string) => courses.some((course) => course.id === courseId && (!course.ownerId || course.ownerId === user.id))
+  const canManageCourse = (courseId: string) => courses.some((course) => course.id === courseId && course.ownerId === user.id)
   if (!existingAssignment || !canManageCourse(existingAssignment.courseId) || !canManageCourse(parsed.data.courseId)) return NextResponse.json({ error: "Course or assignment not found." }, { status: 404 })
   const { id, ...input } = parsed.data
   const assignment = await updateAssignment(id, input)

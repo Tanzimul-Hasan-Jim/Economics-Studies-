@@ -278,7 +278,7 @@ export async function saveOwnedCourse(
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(824356, hashtext(${ownerId}))`
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(824357, hashtext(${course.id}))`
     const currentCourse = await tx.course.findUnique({ where: { id: course.id }, select: { ownerId: true } })
-    if (currentCourse?.ownerId && currentCourse.ownerId !== ownerId) return { notOwner: true as const, copiedAssignmentCount: 0, conflict: null }
+    if (currentCourse && currentCourse.ownerId !== ownerId) return { notOwner: true as const, copiedAssignmentCount: 0, conflict: null }
     const ownedRows = await tx.course.findMany({ where: { ownerId }, select: { id: true, title: true, data: true } })
     const existingCourses = ownedRows.map((row) => ({
       id: row.id,
@@ -342,7 +342,7 @@ export async function deleteCourse(courseId: string) {
 export async function deleteOwnedCourse(courseId: string, ownerId: string) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.course.findUnique({ where: { id: courseId }, select: { ownerId: true } })
-    if (existing && existing.ownerId && existing.ownerId !== ownerId) return false
+    if (existing && existing.ownerId !== ownerId) return false
     if (existing) await tx.course.delete({ where: { id: courseId } })
     await tx.deletedCourse.upsert({ where: { courseId }, create: { courseId }, update: {} })
     return true

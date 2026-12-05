@@ -29,7 +29,7 @@ export async function PATCH(
   const now = new Date()
   await deleteExpiredLessonQuestions(now)
   const manageableCourses = await prisma.course.findMany({
-    where: { OR: [{ ownerId: user.id }, { ownerId: null }] },
+    where: { ownerId: user.id },
     select: { id: true },
   })
   const updated = await prisma.lessonQuestion.updateMany({

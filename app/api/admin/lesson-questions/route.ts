@@ -11,7 +11,7 @@ export async function GET() {
 
   const now = new Date()
   const courses = await prisma.course.findMany({
-    where: { OR: [{ ownerId: user.id }, { ownerId: null }] },
+    where: { ownerId: user.id },
     select: { id: true },
   })
   await deleteExpiredLessonQuestions(now)

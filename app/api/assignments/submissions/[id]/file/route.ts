@@ -31,7 +31,7 @@ export async function GET(
   if (user.role === "ADMIN") {
     const assignment = data.assignments.find((item) => item.id === submission.assignmentId)
     const canManage = assignment && courses.some((course) =>
-      course.id === assignment.courseId && (!course.ownerId || course.ownerId === user.id),
+      course.id === assignment.courseId && course.ownerId === user.id,
     )
     if (!canManage) return NextResponse.json({ error: "Submission PDF not found." }, { status: 404 })
   }

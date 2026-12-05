@@ -35,7 +35,7 @@ export async function GET() {
   const auth = await requireAdmin()
   if (auth.error) return auth.error
   const [allCourses, users] = await Promise.all([getCourses(), readUsers()])
-  const courses = allCourses.filter((course) => !course.ownerId || course.ownerId === auth.user.id)
+  const courses = allCourses.filter((course) => course.ownerId === auth.user.id)
   if (!courses.length) return NextResponse.json({ courses: [] })
 
   const enrollments = await prisma.enrollment.findMany({
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a valid notice." }, { status: 400 })
 
   const [courses, users] = await Promise.all([getCourses(), readUsers()])
-  const course = courses.find((item) => item.id === parsed.data.courseId && (!item.ownerId || item.ownerId === auth.user.id))
+  const course = courses.find((item) => item.id === parsed.data.courseId && item.ownerId === auth.user.id)
   if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
   const enrollments = await prisma.enrollment.findMany({

@@ -12,7 +12,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { id } = await params
   const [assignmentData, courses] = await Promise.all([getAssignments(), getCourses()])
   const assignment = assignmentData.assignments.find((item) => item.id === id)
-  if (!assignment || !courses.some((course) => course.id === assignment.courseId && (!course.ownerId || course.ownerId === user.id))) return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
+  if (!assignment || !courses.some((course) => course.id === assignment.courseId && course.ownerId === user.id)) return NextResponse.json({ error: "Assignment not found." }, { status: 404 })
   await deleteAssignment(id)
   return NextResponse.json({ success: true })
 }
