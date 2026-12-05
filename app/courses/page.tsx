@@ -37,12 +37,6 @@ const termKeys: Record<string, CatalogMessageKey> = {
   SSC: "catalog.class.ssc", HSC: "catalog.class.hsc", Honours: "catalog.class.honours", Masters: "catalog.class.masters",
   Beginner: "catalog.level.beginner", Intermediate: "catalog.level.intermediate", Advanced: "catalog.level.advanced",
 }
-const dayKeys: Record<string, CatalogMessageKey> = {
-  Mon: "catalog.day.monday", Monday: "catalog.day.monday", Tue: "catalog.day.tuesday", Tuesday: "catalog.day.tuesday",
-  Wed: "catalog.day.wednesday", Wednesday: "catalog.day.wednesday", Thu: "catalog.day.thursday", Thursday: "catalog.day.thursday",
-  Fri: "catalog.day.friday", Friday: "catalog.day.friday", Sat: "catalog.day.saturday", Saturday: "catalog.day.saturday",
-  Sun: "catalog.day.sunday", Sunday: "catalog.day.sunday",
-}
 function formatBatchStart(course: Pick<ManagedCourse, "kickoffAt" | "batch">, language: "en" | "bn", t: Translate) {
   let startDate = course.kickoffAt ? new Date(course.kickoffAt) : null
   if (!startDate || Number.isNaN(startDate.getTime())) {
@@ -72,9 +66,6 @@ function localizedDuration(value: string, language: "en" | "bn", t: Translate) {
   if (!weeks) return value
   const amount = new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD").format(Number(weeks[1]))
   return amount + " " + t("catalog.weeks")
-}
-function localizedSchedule(value: string, language: "en" | "bn", t: Translate) {
-  return value.replace(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (day) => language === "bn" ? t(dayKeys[day]) : day)
 }
 export default function CoursesPage() {
   const { language, t } = useLanguage()
@@ -415,7 +406,6 @@ export default function CoursesPage() {
                     <span>{course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
                     <span>{formatStudentCount(course.students, language, t)}</span>
                   </div>
-                  <div className="break-words text-[11px] leading-4 text-slate-500 sm:text-xs sm:leading-5">{t("catalog.scheduleLabel")}: {localizedSchedule(course.schedule, language, t)}</div>
                   <div className="flex min-w-0 flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pt-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("catalog.courseFee")}</p>
