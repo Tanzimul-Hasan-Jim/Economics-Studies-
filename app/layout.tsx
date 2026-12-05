@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={initialLanguage} suppressHydrationWarning>
       <body style={themeStyle} className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="economics-studies-theme">
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="economics-studies-theme">
           <LanguageProvider initialLanguage={initialLanguage}>
           <div className="relative min-h-screen overflow-x-clip">
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />

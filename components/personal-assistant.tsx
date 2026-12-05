@@ -76,15 +76,15 @@ export function PersonalAssistant() {
 
   return (
     <div className="assistant-workspace min-h-[calc(100dvh-128px)] bg-[#f5f7fc] text-[#18243a] dark:bg-[#0b1020] dark:text-[#f1f5ff]">
-      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
+      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
         {availability === "unavailable" ? <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-100">
           <strong>This feature is not enabled yet.</strong> The site administrator needs to add <code className="rounded bg-amber-100 px-1 dark:bg-amber-900/60">GEMINI_API_KEY</code> to the server environment and restart the app before chat can reply.
         </div> : null}
         {availability === "checking" ? <p role="status" className="mb-2 text-center text-xs text-slate-500 dark:text-slate-400">Checking assistant availability…</p> : null}
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_270px] xl:gap-5">
-          <section aria-label="AI assistant conversation" className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#dfe5f1] bg-[#ffffff] shadow-[0_10px_35px_rgba(23,37,66,0.06)] dark:border-[#34425d] dark:bg-[#151e33] lg:h-[min(560px,calc(100dvh-180px))] lg:min-h-[520px]">
-            <div className="flex min-h-[62px] items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#eef2ff] via-white to-[#effaf9] px-4 py-2.5 dark:border-[#34425d] dark:from-[#1d2942] dark:via-[#151e33] dark:to-[#162c3b] sm:px-5">
+        <div className="mx-auto w-full max-w-4xl">
+          <section aria-label="AI assistant conversation" className="flex min-h-[560px] flex-col overflow-hidden rounded-[1.75rem] border border-[#d8e2f2] bg-[#ffffff] shadow-[0_24px_70px_rgba(31,59,106,0.12)] ring-1 ring-white/80 dark:border-[#34425d] dark:bg-[#151e33] dark:ring-[#34425d]/60 lg:h-[min(700px,calc(100dvh-168px))] lg:min-h-[540px]">
+            <div className="flex min-h-[68px] items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#edf4ff] via-white to-[#effbff] px-4 py-3 dark:border-[#34425d] dark:from-[#1d2942] dark:via-[#151e33] dark:to-[#162c3b] sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-sm"><MessageCircle aria-hidden="true" className="h-4 w-4" /></span>
                 <div className="min-w-0">
@@ -99,7 +99,7 @@ export function PersonalAssistant() {
               ) : null}
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-5">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_rgba(219,234,254,0.24),_transparent_55%)] p-4 sm:p-6 dark:bg-none">
               {!messages.length ? (
                 <div className="flex flex-1 flex-col justify-center py-1">
                   <div className="mx-auto max-w-lg text-center">
@@ -107,7 +107,7 @@ export function PersonalAssistant() {
                     <h2 className="mt-3 text-lg font-bold tracking-tight text-[#18243a] dark:text-[#f1f5ff] sm:text-xl">{greeting}</h2>
                     <p className="mt-1 text-sm leading-5 text-slate-600 dark:text-[#a7b4cc]">Ask a question in Bangla, Banglish, or English.</p>
                   </div>
-                  <div className="mx-auto mt-4 grid w-full max-w-2xl gap-2 sm:grid-cols-3">
+                  <div className="mx-auto mt-5 grid w-full max-w-2xl gap-2.5 sm:grid-cols-3">
                     {suggestedPrompts.map(({ icon: Icon, label, prompt, color, surface, hover }) => (
                       <button key={label} type="button" disabled={busy || availability !== "ready"} onClick={() => void sendMessage(undefined, prompt)} className={`group flex min-h-[66px] items-center gap-3 rounded-xl border border-slate-200 bg-[#ffffff] px-3 py-2.5 text-left text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#34425d] dark:bg-[#1d2942] dark:text-[#e2eaff] ${hover}`}>
                         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${surface} ${color}`}><Icon aria-hidden="true" className="h-4 w-4" /></span>
@@ -133,9 +133,9 @@ export function PersonalAssistant() {
               <div ref={conversationEndRef} />
             </div>
 
-            <form onSubmit={(event) => void sendMessage(event)} className="border-t border-slate-100 bg-[#ffffff] p-3 dark:border-[#34425d] dark:bg-[#151e33] sm:px-4 sm:py-3">
+            <form onSubmit={(event) => void sendMessage(event)} className="border-t border-slate-100 bg-white/95 p-3 dark:border-[#34425d] dark:bg-[#151e33] sm:px-5 sm:py-4">
               <label htmlFor="assistant-message" className="sr-only">Message your study assistant</label>
-              <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-[#f8faff] p-1.5 transition focus-within:border-[#6595ff] focus-within:ring-2 focus-within:ring-blue-100 dark:border-[#43516a] dark:bg-[#10182a] dark:focus-within:ring-blue-950">
+              <div className="flex items-end gap-2 rounded-2xl border border-[#d7e1f0] bg-[#f8fbff] p-2 shadow-[0_4px_16px_rgba(28,56,102,0.06)] transition focus-within:border-[#6595ff] focus-within:ring-4 focus-within:ring-blue-100/70 dark:border-[#43516a] dark:bg-[#10182a] dark:focus-within:ring-blue-950">
                 <textarea
                   ref={inputRef}
                   id="assistant-message"
@@ -150,10 +150,10 @@ export function PersonalAssistant() {
                   maxLength={2000}
                   rows={1}
                   placeholder="Ask anything about your learning…"
-                  className="max-h-32 min-h-10 flex-1 resize-y bg-transparent px-2.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
+                  className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
                   disabled={busy || availability !== "ready"}
                 />
-                <button type="submit" disabled={busy || availability !== "ready" || !draft.trim()} aria-label="Send message" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-700 dark:disabled:to-slate-600">
+                <button type="submit" disabled={busy || availability !== "ready" || !draft.trim()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-700 dark:disabled:to-slate-600">
                   {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </button>
               </div>
@@ -164,7 +164,7 @@ export function PersonalAssistant() {
             </form>
           </section>
 
-          <aside className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <aside className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[#e1e7f2] bg-[#ffffff] p-4 shadow-[0_6px_22px_rgba(23,37,66,0.04)] dark:border-[#34425d] dark:bg-[#151e33]">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"><BookOpen className="h-4 w-4" /></span>
