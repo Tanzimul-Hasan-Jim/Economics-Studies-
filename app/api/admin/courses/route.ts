@@ -4,11 +4,12 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { courses as catalogCourses } from "@/lib/site-data"
-import { deleteCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, mergeLocalizedCourseContent, saveCourses, type ManagedCourse } from "@/lib/course-store"
+import { deleteOwnedCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, mergeLocalizedCourseContent, saveOwnedCourse, type ManagedCourse } from "@/lib/course-store"
 import { dispatchCourseNotifications } from "@/lib/course-notifications"
 import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
+import { formatLiveClassConflict, hasParseableRoutineTimeRange } from "@/lib/instructor-schedule"
 
 export const dynamic = "force-dynamic"
 
@@ -67,6 +68,7 @@ const liveClassSchema = z.object({
   title: z.string().trim().min(1).max(160),
   localizedTitle: localizedTextSchema.optional(),
   startAt: z.string().trim().refine((value) => !Number.isNaN(Date.parse(value)), "Enter a valid live class date and time."),
+  durationMinutes: z.number().int().min(1).max(480).optional().default(60),
   url: z.string().trim().refine((value) => !value || /^https:\/\//i.test(value), "Live class links must use HTTPS.").optional().default(""),
 })
 const moduleSchema = z.object({
@@ -195,12 +197,16 @@ async function requireAdmin() {
 export async function GET() {
   const denied = await requireAdmin()
   if (denied) return denied
-  return NextResponse.json(await getCourses())
+  const user = await getCurrentUser()
+  const courses = await getCourses()
+  return NextResponse.json(courses.filter((course) => !course.ownerId || course.ownerId === user?.id))
 }
 
 export async function POST(request: Request) {
   const denied = await requireAdmin()
   if (denied) return denied
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   const body: unknown = await request.json()
   const parsed = courseSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
@@ -210,19 +216,23 @@ export async function POST(request: Request) {
   if (!copySource.success) return NextResponse.json({ error: copySource.error.issues[0]?.message ?? "Invalid source course." }, { status: 400 })
 
   const input = parsed.data
+  if (input.liveClassDays.length && !hasParseableRoutineTimeRange(input.schedule)) {
+    return NextResponse.json({ error: "Enter a clear live class time range, such as 10:00 PM–11:30 PM, so instructor routines can be checked for conflicts." }, { status: 400 })
+  }
   const synchronized = synchronizeCourseText(input)
   const resolvedTitle = synchronized.canonical.title
   const durationWeeks = getCourseDurationWeeksBetween(input.kickoffAt, input.courseEndAt)
   if (durationWeeks === null) return NextResponse.json({ error: "Set a valid batch start and course end date." }, { status: 400 })
   const copyAssignmentsFromId = copySource.data.copyAssignmentsFromId
   const allCourses = await getCourses()
-  const sourceCourse = copyAssignmentsFromId ? allCourses.find((course) => course.id === copyAssignmentsFromId) : undefined
+  const sourceCourse = copyAssignmentsFromId ? allCourses.find((course) => course.id === copyAssignmentsFromId && (!course.ownerId || course.ownerId === user.id)) : undefined
   if (copyAssignmentsFromId && !sourceCourse) return NextResponse.json({ error: "Source course not found." }, { status: 404 })
   const id = crypto.randomUUID()
   const slug = `${slugify(resolvedTitle)}-${id.slice(0, 8)}`
   const course: ManagedCourse = {
     ...(allCourses[0] ?? catalogCourses[0]),
     id,
+    ownerId: user.id,
     slug,
     ...input,
     localized: synchronized.localized,
@@ -244,24 +254,27 @@ export async function POST(request: Request) {
       items: module.lessons.map((lesson) => lesson.title),
     })),
   }
-  allCourses.push(course)
-  const copiedAssignmentCount = await saveCourses(allCourses, sourceCourse ? {
+  const saved = await saveOwnedCourse(course, user.id, sourceCourse ? {
     sourceCourseId: sourceCourse.id,
     targetCourseId: course.id,
     dayGap: getCourseCalendarDayGap(sourceCourse.kickoffAt ?? "", course.kickoffAt ?? "") ?? 0,
   } : undefined)
+  if (saved.notOwner) return NextResponse.json({ error: "Course could not be assigned to this instructor." }, { status: 409 })
+  if (saved.conflict) return NextResponse.json({ error: formatLiveClassConflict(saved.conflict) }, { status: 409 })
   let notificationWarning = ""
   try {
     await dispatchCourseNotifications(course)
   } catch (error) {
     notificationWarning = error instanceof Error ? error.message : "Course saved, but email notifications failed."
   }
-  return NextResponse.json({ ...course, notificationWarning, copiedAssignmentCount }, { status: 201 })
+  return NextResponse.json({ ...course, notificationWarning, copiedAssignmentCount: saved.copiedAssignmentCount }, { status: 201 })
 }
 
 export async function PUT(request: Request) {
   const denied = await requireAdmin()
   if (denied) return denied
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   const body = await request.json().catch(() => null) as unknown
   const envelope = z.object({ id: z.string().min(1), course: courseSchema }).safeParse(body)
   if (!envelope.success) return NextResponse.json({ error: envelope.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
@@ -269,10 +282,13 @@ export async function PUT(request: Request) {
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
 
   const allCourses = await getCourses()
-  const index = allCourses.findIndex((course) => course.id === envelope.data.id)
+  const index = allCourses.findIndex((course) => course.id === envelope.data.id && (!course.ownerId || course.ownerId === user.id))
   if (index < 0) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
   const input = envelope.data.course
+  if (input.liveClassDays.length && !hasParseableRoutineTimeRange(input.schedule)) {
+    return NextResponse.json({ error: "Enter a clear live class time range, such as 10:00 PM–11:30 PM, so instructor routines can be checked for conflicts." }, { status: 400 })
+  }
   const existing = allCourses[index]
   const synchronized = synchronizeCourseText(input, existing)
   const resolvedTitle = synchronized.canonical.title
@@ -280,6 +296,7 @@ export async function PUT(request: Request) {
   if (durationWeeks === null) return NextResponse.json({ error: "Set a valid batch start and course end date." }, { status: 400 })
   allCourses[index] = {
     ...existing,
+    ownerId: user.id,
     ...input,
     localized: synchronized.localized,
     title: resolvedTitle,
@@ -298,7 +315,9 @@ export async function PUT(request: Request) {
       items: module.lessons.map((lesson) => lesson.title),
     })),
   }
-  await saveCourses(allCourses)
+  const saved = await saveOwnedCourse(allCourses[index], user.id)
+  if (saved.notOwner) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  if (saved.conflict) return NextResponse.json({ error: formatLiveClassConflict(saved.conflict) }, { status: 409 })
   let notificationWarning = ""
   try {
     await dispatchCourseNotifications(allCourses[index])
@@ -311,10 +330,13 @@ export async function PUT(request: Request) {
 export async function DELETE(request: Request) {
   const denied = await requireAdmin()
   if (denied) return denied
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   const { searchParams } = new URL(request.url)
   const id = searchParams.get("id")
   if (!id) return NextResponse.json({ error: "Course id is required." }, { status: 400 })
-  if (!(await getCourses()).some((course) => course.id === id)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
-  await deleteCourse(id)
+  if (!(await getCourses()).some((course) => course.id === id && (!course.ownerId || course.ownerId === user.id))) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  const deleted = await deleteOwnedCourse(id, user.id)
+  if (!deleted) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   return NextResponse.json({ success: true })
 }

@@ -15,7 +15,7 @@ export default async function CourseStudentPreviewPage({ params }: { params: Pro
   if (admin.role !== "ADMIN") redirect("/dashboard")
 
   const { courseId } = await params
-  const course = (await getCourses()).find((item) => item.id === courseId)
+  const course = (await getCourses()).find((item) => item.id === courseId && (!item.ownerId || item.ownerId === admin.id))
   if (!course) notFound()
 
   const [lessons, allLessons, weeks, assignments] = await Promise.all([

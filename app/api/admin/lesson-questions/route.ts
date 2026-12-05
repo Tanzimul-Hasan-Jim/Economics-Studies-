@@ -10,9 +10,13 @@ export async function GET() {
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
 
   const now = new Date()
+  const courses = await prisma.course.findMany({
+    where: { OR: [{ ownerId: user.id }, { ownerId: null }] },
+    select: { id: true },
+  })
   await deleteExpiredLessonQuestions(now)
   const questions = await prisma.lessonQuestion.findMany({
-    where: { answeredAt: null, expiresAt: { gt: now } },
+    where: { courseId: { in: courses.map((course) => course.id) }, answeredAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "asc" },
     include: {
       course: { select: { title: true } },

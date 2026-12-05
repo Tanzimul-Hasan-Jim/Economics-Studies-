@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { deleteExpiredLessonQuestions, getUnansweredLessonQuestionExpiry } from "@/lib/lesson-questions"
 import { getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { prisma } from "@/lib/prisma"
+import { getCourses } from "@/lib/course-store"
 
 const questionSchema = z.object({
   question: z.string().trim().min(5).max(2000),
@@ -15,6 +16,10 @@ async function authorizeLessonQuestions(courseId: string, lessonId: string) {
   if (!user) return { response: NextResponse.json({ error: "Sign in to ask a lesson question." }, { status: 401 }) }
   if (user.role !== "ADMIN" && user.role !== "STUDENT") {
     return { response: NextResponse.json({ error: "Student or administrator access required." }, { status: 403 }) }
+  }
+
+  if (user.role === "ADMIN" && !(await getCourses()).some((course) => course.id === courseId && (!course.ownerId || course.ownerId === user.id))) {
+    return { response: NextResponse.json({ error: "This course is managed by another instructor." }, { status: 404 }) }
   }
 
   const lesson = (await getCourseLessons(courseId)).find((item) => item.id === lessonId)

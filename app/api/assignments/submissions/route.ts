@@ -7,6 +7,7 @@ import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getUserEnrollments } from "@/lib/learning"
 import { isSubmittedLate } from "@/lib/grading"
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
+import { getCourses } from "@/lib/course-store"
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
@@ -56,6 +57,7 @@ export async function PUT(request: Request) {
   const submission = data.submissions.find((item) => item.id === parsed.data.submissionId)
   const assignment = submission && data.assignments.find((item) => item.id === submission.assignmentId)
   if (!submission || !assignment) return NextResponse.json({ error: "Submission not found." }, { status: 404 })
+  if (!(await getCourses()).some((course) => course.id === assignment.courseId && (!course.ownerId || course.ownerId === user.id))) return NextResponse.json({ error: "Submission not found." }, { status: 404 })
   if (parsed.data.marks > assignment.maxMarks) return NextResponse.json({ error: `Marks cannot exceed ${assignment.maxMarks}.` }, { status: 400 })
   const isLate = submission.isLate ?? isSubmittedLate(submission.submittedAt, assignment.dueDate)
   const latePenaltyPercent = submission.latePenaltyPercent ?? assignment.latePenaltyPercent

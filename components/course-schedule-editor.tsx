@@ -78,10 +78,7 @@ function parseModules(value: string): ManagedModule[] {
 }
 
 function localInputValue(value?: string) {
-  if (!value) return ""
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return toDhakaDateTimeInput(value)
 }
 
 function suggestedWeekStart(kickoffAt: string, weekIndex: number) {
@@ -607,13 +604,14 @@ export function CourseScheduleEditor({
                 <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4 dark:border-slate-700 dark:bg-slate-900">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div><h4 className="font-bold text-slate-900">Live class</h4><p className="text-xs text-slate-600">Students can join only at the scheduled time; add the meeting URL when it is ready.</p></div>
-                    <Button type="button" size="sm" variant="outline" onClick={() => updateWeek(weekIndex, { liveClasses: [...(week.liveClasses ?? []), { title: "", startAt: weekStart, url: "" }] })}><Plus className="mr-1 h-4 w-4" /> Schedule live class</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => updateWeek(weekIndex, { liveClasses: [...(week.liveClasses ?? []), { title: "", startAt: weekStart, durationMinutes: 60, url: "" }] })}><Plus className="mr-1 h-4 w-4" /> Schedule live class</Button>
                   </div>
                   {(week.liveClasses ?? []).map((liveClass, liveIndex) => (
                     <div key={`live-${weekIndex}-${liveIndex}`} className="mb-3 grid gap-3 rounded-lg border border-violet-100 bg-white p-3 last:mb-0 md:grid-cols-2">
                       <label className="text-sm font-medium">Class title · English<input className={inputClass} value={liveClass.title} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { title: event.target.value })} placeholder="e.g. Week 1 live Q&A" /></label>
                       <label className="text-sm font-medium">Class title · বাংলা<input className={inputClass} value={liveClass.localizedTitle?.bn ?? ""} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { localizedTitle: { ...liveClass.localizedTitle, bn: event.target.value } })} /></label>
-                      <label className="text-sm font-medium">Start date & time<input type="datetime-local" className={inputClass} value={localInputValue(liveClass.startAt)} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { startAt: event.target.value ? new Date(event.target.value).toISOString() : "" })} /></label>
+                      <label className="text-sm font-medium">Start date &amp; time (Dhaka)<input type="datetime-local" className={inputClass} value={localInputValue(liveClass.startAt)} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { startAt: fromDhakaDateTimeInput(event.target.value) })} /></label>
+                      <label className="text-sm font-medium">Duration (minutes)<input type="number" min={1} max={480} step={5} className={inputClass} value={liveClass.durationMinutes ?? 60} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { durationMinutes: Number(event.target.value) })} /></label>
                       <label className="text-sm font-medium md:col-span-2">Secure meeting URL (HTTPS)<input type="url" className={inputClass} value={liveClass.url ?? ""} onChange={(event) => updateLiveClass(weekIndex, liveIndex, { url: event.target.value })} placeholder="Paste Zoom, Google Meet, or Discord link when available" /></label>
                     </div>
                   ))}

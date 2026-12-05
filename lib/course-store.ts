@@ -5,6 +5,7 @@ import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
 import { demoCourses } from "@/lib/demo-courses"
 import { courses as catalogCourses } from "@/lib/site-data"
 import type { LocalizedText } from "@/lib/i18n/types"
+import { findLiveClassConflict } from "@/lib/instructor-schedule"
 
 export type LocalizedCourseContent = {
   version: 1
@@ -102,7 +103,7 @@ export type CourseQuiz = {
   practice?: boolean
   questions: QuizQuestion[]
 }
-export type CourseLiveClass = { title: string; localizedTitle?: LocalizedText; startAt: string; url?: string }
+export type CourseLiveClass = { title: string; localizedTitle?: LocalizedText; startAt: string; durationMinutes?: number; url?: string }
 export type ManagedLesson = {
   id?: string
   title: string
@@ -125,6 +126,7 @@ export type ManagedModule = {
   quiz?: CourseQuiz
 }
 export type ManagedCourse = (typeof catalogCourses)[number] & {
+  ownerId?: string | null
   localized?: LocalizedCourseContent
   studentLevel: string
   whatsappGroupUrl?: string
@@ -169,6 +171,7 @@ export async function getCourses(): Promise<ManagedCourse[]> {
       const localized = localizedCourseContentSchema.safeParse(data.localized)
       return {
         ...data,
+        ownerId: row.ownerId,
         ...(localized.success ? { localized: localized.data } : { localized: undefined }),
         ...(Array.isArray(data.content) ? { content: data.content.map(sanitizeModuleTranslations) } : {}),
       }
@@ -265,8 +268,83 @@ export async function saveCourses(courses: ManagedCourse[], assignmentCopy?: { s
   })
 }
 
+export async function saveOwnedCourse(
+  course: ManagedCourse,
+  ownerId: string,
+  assignmentCopy?: { sourceCourseId: string; targetCourseId: string; dayGap: number },
+) {
+  return prisma.$transaction(async (tx) => {
+    // Serialize writes per instructor so simultaneous requests cannot both pass the same conflict check.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(824356, hashtext(${ownerId}))`
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(824357, hashtext(${course.id}))`
+    const currentCourse = await tx.course.findUnique({ where: { id: course.id }, select: { ownerId: true } })
+    if (currentCourse?.ownerId && currentCourse.ownerId !== ownerId) return { notOwner: true as const, copiedAssignmentCount: 0, conflict: null }
+    const ownedRows = await tx.course.findMany({ where: { ownerId }, select: { id: true, title: true, data: true } })
+    const existingCourses = ownedRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      ...((row.data && typeof row.data === "object") ? row.data as Record<string, unknown> : {}),
+    }))
+    const conflict = findLiveClassConflict(course, existingCourses as Parameters<typeof findLiveClassConflict>[1])
+    if (conflict) return { notOwner: false as const, conflict }
+
+    await tx.course.upsert({
+      where: { id: course.id },
+      create: {
+        id: course.id,
+        title: course.title,
+        category: course.category || "General",
+        published: course.published !== false,
+        publishAt: course.publishAt ? new Date(course.publishAt) : null,
+        featuredOrder: course.featuredOrder ?? 0,
+        data: course as never,
+        ownerId,
+      },
+      update: {
+        title: course.title,
+        category: course.category || "General",
+        published: course.published !== false,
+        publishAt: course.publishAt ? new Date(course.publishAt) : null,
+        featuredOrder: course.featuredOrder ?? 0,
+        data: course as never,
+        ownerId,
+      },
+    })
+
+    let copiedAssignmentCount = 0
+    if (assignmentCopy) {
+      const sourceAssignments = await tx.assignment.findMany({ where: { courseId: assignmentCopy.sourceCourseId } })
+      if (sourceAssignments.length) {
+        await tx.assignment.createMany({
+          data: sourceAssignments.map((assignment) => ({
+            courseId: assignmentCopy.targetCourseId,
+            title: assignment.title,
+            description: assignment.description,
+            dueDate: new Date(assignment.dueDate.getTime() + assignmentCopy.dayGap * 86_400_000),
+            maxMarks: assignment.maxMarks,
+            latePenaltyPercent: assignment.latePenaltyPercent,
+            maxFileSizeMb: assignment.maxFileSizeMb,
+          })),
+        })
+        copiedAssignmentCount = sourceAssignments.length
+      }
+    }
+    return { notOwner: false as const, copiedAssignmentCount, conflict: null }
+  })
+}
+
 export async function deleteCourse(courseId: string) {
   const courses = await getCourses()
   await saveCourses(courses.filter((course) => course.id !== courseId))
   await prisma.deletedCourse.upsert({ where: { courseId }, create: { courseId }, update: {} })
+}
+
+export async function deleteOwnedCourse(courseId: string, ownerId: string) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.course.findUnique({ where: { id: courseId }, select: { ownerId: true } })
+    if (existing && existing.ownerId && existing.ownerId !== ownerId) return false
+    if (existing) await tx.course.delete({ where: { id: courseId } })
+    await tx.deletedCourse.upsert({ where: { courseId }, create: { courseId }, update: {} })
+    return true
+  })
 }

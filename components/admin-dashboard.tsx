@@ -34,7 +34,8 @@ type Student = { id: string; name: string; email: string; createdAt: string; pro
 type Assignment = { id: string; title: string; description: string; courseId: string; courseTitle: string; dueDate: string; maxMarks: number; latePenaltyPercent: number; maxFileSizeMb: number }
 type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentName: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
 type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string }
-type DashboardData = { courses: ManagedCourse[]; students: Student[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[] }
+type Instructor = { id: string; name: string; email: string; createdAt: string }
+type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[] }
 type CourseDraft = {
   title: string; studentLevel: string; whatsappGroupUrl: string; category: string; level: "Beginner" | "Intermediate" | "Advanced"
   type: "Live" | "Hybrid" | "Recorded"; language: string; description: string
@@ -185,8 +186,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { t } = useLanguage()
-  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "payments" | "security" | "profile">("courses")
-  const [data, setData] = useState<DashboardData>({ courses: [], students: [], assignments: [], submissions: [], enrollments: [] })
+  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "profile">("courses")
+  const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -198,6 +199,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const courseEditorRef = useRef<HTMLDivElement>(null)
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse)
   const [studentDraft, setStudentDraft] = useState({ name: "", email: "", password: "", profilePicture: null as File | null })
+  const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", password: "" })
   const [enrollmentDraft, setEnrollmentDraft] = useState({ userId: "", courseId: "" })
   const [assignmentDraft, setAssignmentDraft] = useState({ title: "", description: "", courseId: "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 })
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
@@ -210,13 +212,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   const load = useCallback(async () => {
     setError("")
-    const [courses, students, assignmentData, enrollments] = await Promise.all([
+    const [courses, students, instructors, assignmentData, enrollments] = await Promise.all([
       api<ManagedCourse[]>("/api/admin/courses"),
       api<Student[]>("/api/admin/students"),
+      api<Instructor[]>("/api/admin/instructors"),
       api<{ assignments: Assignment[]; submissions: Submission[] }>("/api/assignments"),
       api<Enrollment[]>("/api/admin/enrollments"),
     ])
-    setData({ courses, students, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments })
+    setData({ courses, students, instructors, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments })
     setGrades(Object.fromEntries(assignmentData.submissions.map((item) => [item.id, { marks: item.rawMarks == null ? item.marks === null ? "" : String(item.marks) : String(item.rawMarks), feedback: item.feedback }])))
     if (courses[0]) {
       setAssignmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
@@ -492,6 +495,19 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, "Student account created.")
   }
 
+  async function createInstructor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await runAction(async () => {
+      const instructor = await api<Instructor>("/api/admin/instructors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(instructorDraft),
+      })
+      setInstructorDraft({ name: "", email: "", password: "" })
+      return instructor
+    }, "Instructor account created. They can now manage their own courses.")
+  }
+
   async function uploadStudentPicture(studentId: string, file?: File) {
     if (!file) return
     const form = new FormData()
@@ -542,6 +558,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
     { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
     { id: "students" as const, label: t("admin.tab.students"), icon: Users },
+    { id: "instructors" as const, label: "Instructors", icon: GraduationCap },
     { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
     { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
     { id: "profile" as const, label: t("admin.tab.profile"), icon: UserRound },
@@ -662,7 +679,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </Card>
               </div> : null}
               <Card className="p-5 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">All created courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button variant="outline" onClick={() => setTab("showcase")}>Manage hero showcase</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">Your courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button variant="outline" onClick={() => setTab("showcase")}>Manage hero showcase</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
                 <div className="space-y-3">
                   {data.courses.length ? data.courses.map((course) => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
                     <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `Scheduled · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? "Draft — not visible to students" : "Published"}</p></div>
@@ -736,6 +753,32 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 <label className="text-sm font-medium">Course<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
                 <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />Enroll student</Button>
               </form><div className="mt-5 space-y-2">{data.enrollments.map((item) => <div key={`${item.userId}-${item.courseId}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-3"><div><p className="text-sm font-semibold">{item.studentName}</p><p className="text-xs text-slate-500">{item.courseTitle}</p></div><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api("/api/admin/enrollments", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: item.userId, courseId: item.courseId }) }), "Enrollment removed.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>)}</div></Card>
+            </div>
+          ) : null}
+
+          {tab === "instructors" ? (
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+              <Card className="p-5 sm:p-6">
+                <h2 className="text-xl font-bold">Manage Admins / Instructors</h2>
+                <p className="mt-1 text-sm text-slate-600">Each account owns the courses it creates and has its own live-class routine.</p>
+                <form className="mt-4 grid gap-3" onSubmit={createInstructor}>
+                  <label className="text-sm font-medium">Full name<input required minLength={2} maxLength={120} className={inputClass} value={instructorDraft.name} onChange={(event) => setInstructorDraft({ ...instructorDraft, name: event.target.value })} /></label>
+                  <label className="text-sm font-medium">Email<input type="email" required maxLength={254} className={inputClass} value={instructorDraft.email} onChange={(event) => setInstructorDraft({ ...instructorDraft, email: event.target.value })} /></label>
+                  <label className="text-sm font-medium">Temporary password (14+ characters)<input type="password" required minLength={14} maxLength={200} autoComplete="new-password" className={inputClass} value={instructorDraft.password} onChange={(event) => setInstructorDraft({ ...instructorDraft, password: event.target.value })} /></label>
+                  <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />Create instructor account</Button>
+                </form>
+              </Card>
+              <Card className="p-5 sm:p-6">
+                <h2 className="text-xl font-bold">Instructor accounts ({data.instructors.length})</h2>
+                <div className="mt-4 space-y-2">
+                  {data.instructors.map((instructor) => (
+                    <div key={instructor.id} className="rounded-lg border border-slate-100 p-3">
+                      <p className="text-sm font-semibold">{instructor.name}</p>
+                      <p className="truncate text-xs text-slate-500">{instructor.email}</p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
             </div>
           ) : null}
 

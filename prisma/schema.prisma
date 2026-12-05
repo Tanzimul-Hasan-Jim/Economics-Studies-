@@ -38,6 +38,7 @@ model User {
   courseReviews  CourseReview[]
   suspensionAppeals SuspensionAppeal[]
   lessonQuestions LessonQuestion[]
+  ownedCourses   Course[]       @relation("CourseOwner")
 
   @@index([role, accountStatus])
   @@map("users")
@@ -98,6 +99,7 @@ model Course {
   publishAt      DateTime?   @map("publish_at") @db.Timestamptz(3)
   featuredOrder  Int         @default(0) @map("featured_order")
   data           Json        @db.JsonB
+  ownerId        String?     @map("owner_id") @db.Uuid
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   enrollments    Enrollment[]
@@ -108,9 +110,11 @@ model Course {
   notificationDeliveries NotificationDelivery[]
   reviews        CourseReview[]
   lessonQuestions LessonQuestion[]
+  owner          User?       @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   @@index([published, publishAt])
   @@index([category])
+  @@index([ownerId])
   @@map("courses")
 }
 

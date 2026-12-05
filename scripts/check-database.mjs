@@ -44,6 +44,12 @@ async function main() {
   if (missingTables.length) {
     throw new Error(`Missing database tables: ${missingTables.join(", ")}`)
   }
+  const ownershipColumns = await prisma.$queryRaw`
+    SELECT column_name::text AS "columnName"
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'owner_id'
+  `
+  if (!ownershipColumns.length) throw new Error("Missing courses.owner_id instructor ownership column.")
 
   const testId = randomUUID()
   await prisma.$transaction(async (tx) => {
@@ -78,6 +84,7 @@ async function main() {
   console.log(`Database connection: OK (${database.database})`)
   console.log(`PostgreSQL: ${database.version.split(" ").slice(0, 2).join(" ")}`)
   console.log(`Required tables: OK (${requiredTables.length + 1}, including Prisma migration metadata)`)
+  console.log("Instructor ownership column: OK (nullable; legacy courses preserved).")
   console.log("Temporary transactional insert/read/delete: OK; no persistent test data created.")
 }
 
