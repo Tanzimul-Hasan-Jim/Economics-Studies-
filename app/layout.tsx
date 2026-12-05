@@ -3,7 +3,6 @@ import '../styles/globals.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { AmbientEffects } from '@/components/ambient-effects';
-import { WhatsAppSupport } from '@/components/whatsapp-support';
 import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/components/theme-provider';
 import { getLandingPageSettings } from '@/lib/landing-page-store';
@@ -63,7 +62,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <SiteFooter logoUrl={logoUrl} />
             <AmbientEffects />
           </div>
-          <WhatsAppSupport />
           <Toaster position="top-center" richColors closeButton />
           </LanguageProvider>
         </ThemeProvider>

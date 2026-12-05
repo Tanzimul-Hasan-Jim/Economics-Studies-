@@ -15,11 +15,11 @@ const footerLinks = [
 export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
   const { t } = useLanguage();
   return (
-    <footer className="site-footer relative mt-20 overflow-hidden border-t border-slate-800 bg-[var(--site-hero)] text-slate-200">
+    <footer className="site-footer relative mt-12 overflow-hidden border-t border-slate-800 bg-[var(--site-hero)] text-slate-200">
       <div aria-hidden="true" className="landing-hero-glow pointer-events-none absolute inset-0" />
-      <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.8fr] lg:px-8">
+      <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.8fr] lg:px-8">
         <div className="max-w-sm">
-          <div className="mb-4 flex items-center gap-3">
+          <div className="mb-3 flex items-center gap-3">
             {logoUrl ? <Image src={logoUrl} alt="Economics Studies" width={192} height={40} className="h-10 max-w-48 object-contain" /> : <>
               <span className="site-brand-gradient flex h-10 w-10 items-center justify-center rounded-xl text-white"><BookOpen className="h-5 w-5" /></span>
               <span className="text-lg font-black tracking-tight text-white">Economics Studies</span>
@@ -36,8 +36,8 @@ export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
         </div>
 
         <div>
-          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.explore")}</h3>
-          <ul className="space-y-3 text-sm text-slate-300">
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.explore")}</h3>
+          <ul className="space-y-2.5 text-sm text-slate-300">
             {footerLinks.map(([label, href]) => (
               <li key={href}><Link href={href} className="transition hover:text-white">{t(label as "footer.courses")}</Link></li>
             ))}
@@ -45,8 +45,8 @@ export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
         </div>
 
         <div>
-          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.learning")}</h3>
-          <ul className="space-y-3 text-sm text-slate-300">
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.learning")}</h3>
+          <ul className="space-y-2.5 text-sm text-slate-300">
             <li><Link href="/dashboard/my-courses" className="transition hover:text-white">{t("footer.profileCourses")}</Link></li>
             <li><Link href="/dashboard/assignments" className="transition hover:text-white">{t("footer.assignments")}</Link></li>
             <li><Link href="/dashboard" className="transition hover:text-white">Student dashboard</Link></li>
@@ -54,8 +54,8 @@ export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
         </div>
 
         <div>
-          <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.account")}</h3>
-          <ul className="space-y-3 text-sm text-slate-300">
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t("footer.account")}</h3>
+          <ul className="space-y-2.5 text-sm text-slate-300">
             <li><Link href="/login" className="transition hover:text-white">Student sign in</Link></li>
             <li><Link href="/signup" className="transition hover:text-white">{t("footer.createAccount")}</Link></li>
             <li><Link href="/login?role=ADMIN" className="transition hover:text-white">Admin sign in</Link></li>

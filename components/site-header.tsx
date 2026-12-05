@@ -9,6 +9,7 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useLanguage } from '@/components/language-provider';
+import { WhatsAppSupport } from '@/components/whatsapp-support';
 
 import { NotificationBell } from '@/components/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -131,6 +132,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageSwitcher />
+            <WhatsAppSupport />
             <button
               type="button"
               aria-label={themeReady && resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}

@@ -128,10 +128,10 @@ export function CourseReviews({ courseId }: { courseId: string }) {
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0
 
   return (
-    <section aria-labelledby="course-reviews-heading" className="mt-10 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <section aria-labelledby="course-reviews-heading" className="course-reviews-panel mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#192538] sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-cyan-800">Student feedback</p><h2 id="course-reviews-heading" className="mt-1 text-2xl font-black text-slate-950">Course reviews</h2></div>
-        {reviews.length ? <div className="flex items-center gap-2 text-sm font-bold text-slate-700"><Star className="h-5 w-5 fill-amber-400 text-amber-400" />{average.toFixed(1)} · {reviews.length} {reviews.length === 1 ? "review" : "reviews"}</div> : null}
+        <div><p className="text-[11px] font-bold uppercase tracking-[0.15em] text-cyan-800 dark:text-cyan-300">Student feedback</p><h2 id="course-reviews-heading" className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">Course reviews</h2></div>
+        {reviews.length ? <div className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />{average.toFixed(1)} · {reviews.length} {reviews.length === 1 ? "review" : "reviews"}</div> : null}
       </div>
 
       {courseId === "demo-hsc-first-paper" ? <article className="mt-5 rounded-2xl border border-dashed border-cyan-300 bg-cyan-50/70 p-4">
@@ -141,16 +141,16 @@ export function CourseReviews({ courseId }: { courseId: string }) {
         <p className="mt-3 text-sm leading-6 text-slate-700">ধারণাগুলো ধাপে ধাপে সাজানো থাকায় বিষয়টি বুঝতে সুবিধা হয়েছে। গ্রাফ ও উদাহরণগুলো পড়া মনে রাখতে সাহায্য করেছে।</p>
       </article> : null}
 
-      {loading ? <p className="mt-5 text-sm text-slate-500">Loading course reviews...</p> : reviews.length ? <div className="mt-5 grid gap-3 md:grid-cols-2">
-        {reviews.map((review) => <article key={review.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <div className="flex items-center justify-between gap-3"><p className="font-bold text-slate-900">{review.user.name}</p><time className="text-xs text-slate-500" dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}</time></div>
+      {loading ? <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">Loading course reviews...</p> : reviews.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {reviews.map((review) => <article key={review.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-[#202f45]">
+          <div className="flex items-center justify-between gap-3"><p className="font-bold text-slate-900 dark:text-slate-100">{review.user.name}</p><time className="text-xs text-slate-500 dark:text-slate-400" dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium" })}</time></div>
           <div className="mt-2 flex gap-0.5" aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={`h-4 w-4 ${index < review.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />)}</div>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{review.comment}</p>
+          <p className="mt-2 whitespace-pre-wrap text-[13px] leading-5 text-slate-700 dark:text-slate-200">{review.comment}</p>
         </article>)}
-      </div> : <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No student reviews yet.</p>}
+      </div> : <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-[#202f45] dark:text-slate-300">No student reviews yet.</p>}
 
-      {!loading && canReview && !hasReviewed ? <form onSubmit={submit} className="mt-6 border-t border-slate-200 pt-5">
-        <h3 className="font-bold text-slate-950">Share your course experience</h3>
+      {!loading && canReview && !hasReviewed ? <form onSubmit={submit} className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+        <h3 className="font-bold text-slate-950 dark:text-slate-100">Share your course experience</h3>
         <div className="mt-3 flex items-center gap-1" role="radiogroup" aria-label="Your rating">
           {Array.from({ length: 5 }, (_, index) => {
             const value = index + 1
