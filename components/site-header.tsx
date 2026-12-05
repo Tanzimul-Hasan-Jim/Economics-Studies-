@@ -194,7 +194,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             ) : (
               null
             )}
-            {!currentUser ? (
+            {!currentUser && pathname !== "/assistant" ? (
               <Link
                 href="/login"
                 data-ripple
@@ -269,9 +269,9 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                   <LogOut className="h-4 w-4" />{loggingOut ? t("nav.signingOut") : t("nav.signOut")}
                 </button>
               </div>
-            ) : (
+            ) : !currentUser && pathname !== "/assistant" ? (
               <Link href="/login" onClick={() => setIsOpen(false)} className="mt-2 block rounded-xl bg-slate-950 px-3 py-3 text-sm font-semibold text-white">{t("nav.signIn")}</Link>
-            )}
+            ) : null}
           </nav>
         ) : null}
       </div>
