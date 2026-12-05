@@ -49,29 +49,16 @@ function getAudioContextConstructor() {
   return window.AudioContext || audioWindow.webkitAudioContext || null
 }
 
-function playNotificationChime(context: AudioContext | null) {
-  if (!context) return false
+function playNotificationSound(context: AudioContext | null, sound: AudioBuffer | null) {
+  if (!context || !sound || context.state !== "running") return false
   try {
-    if (context.state === "suspended") void context.resume().catch(() => undefined)
-    if (context.state !== "running") return false
-    const now = context.currentTime
-    const notes = [
-      { freq: 880, start: 0, duration: 0.14 },
-      { freq: 1174.66, start: 0.11, duration: 0.24 },
-    ]
-    for (const note of notes) {
-      const oscillator = context.createOscillator()
-      const gain = context.createGain()
-      oscillator.type = "sine"
-      oscillator.frequency.setValueAtTime(note.freq, now + note.start)
-      gain.gain.setValueAtTime(0.0001, now + note.start)
-      gain.gain.exponentialRampToValueAtTime(0.16, now + note.start + 0.02)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration)
-      oscillator.connect(gain)
-      gain.connect(context.destination)
-      oscillator.start(now + note.start)
-      oscillator.stop(now + note.start + note.duration + 0.02)
-    }
+    const source = context.createBufferSource()
+    const volume = context.createGain()
+    source.buffer = sound
+    volume.gain.value = 0.45
+    source.connect(volume)
+    volume.connect(context.destination)
+    source.start()
     return true
   } catch {
     return false
@@ -94,6 +81,7 @@ export function NotificationBell() {
   const [accessMessage, setAccessMessage] = useState("")
   const [soundEnabled, setSoundEnabled] = useState(true)
   const audioContextRef = useRef<AudioContext | null>(null)
+  const soundBufferRef = useRef<AudioBuffer | null>(null)
   const pendingChimeRef = useRef(false)
   const soundEnabledRef = useRef(true)
   const seenApprovedPayments = useRef<Set<string> | null>(null)
@@ -113,6 +101,24 @@ export function NotificationBell() {
       // Ignore storage errors and keep sound enabled by default.
     }
 
+    void (async () => {
+      const AudioCtor = getAudioContextConstructor()
+      if (!AudioCtor) return
+      try {
+        const response = await fetch("/sounds/police-radio-bleep-edit.mp3")
+        if (!response.ok) return
+        if (!audioContextRef.current) audioContextRef.current = new AudioCtor()
+        soundBufferRef.current = await audioContextRef.current.decodeAudioData(await response.arrayBuffer())
+        const context = audioContextRef.current
+        if (pendingChimeRef.current && soundEnabledRef.current && context.state === "running") {
+          pendingChimeRef.current = false
+          playNotificationSound(context, soundBufferRef.current)
+        }
+      } catch {
+        // Keep notifications usable when audio is unavailable or the browser blocks sound.
+      }
+    })()
+
     const ensureAudioReady = () => {
       const AudioCtor = getAudioContextConstructor()
       if (!AudioCtor) return
@@ -122,14 +128,14 @@ export function NotificationBell() {
       const ctx = audioContextRef.current
       if (ctx.state === "suspended") {
         void ctx.resume().then(() => {
-          if (pendingChimeRef.current && soundEnabledRef.current) {
+          if (pendingChimeRef.current && soundEnabledRef.current && soundBufferRef.current) {
             pendingChimeRef.current = false
-            playNotificationChime(ctx)
+            playNotificationSound(ctx, soundBufferRef.current)
           }
         }).catch(() => undefined)
-      } else if (pendingChimeRef.current && soundEnabledRef.current) {
+      } else if (pendingChimeRef.current && soundEnabledRef.current && soundBufferRef.current) {
         pendingChimeRef.current = false
-        playNotificationChime(ctx)
+        playNotificationSound(ctx, soundBufferRef.current)
       }
     }
 
@@ -211,7 +217,7 @@ export function NotificationBell() {
         if (AudioCtor && !audioContextRef.current) {
           audioContextRef.current = new AudioCtor()
         }
-        const played = playNotificationChime(audioContextRef.current)
+        const played = playNotificationSound(audioContextRef.current, soundBufferRef.current)
         if (!played) pendingChimeRef.current = true
       }
     } else {
@@ -415,6 +421,7 @@ export function NotificationBell() {
     const next = !soundEnabled
     setSoundEnabled(next)
     soundEnabledRef.current = next
+    if (!next) pendingChimeRef.current = false
     try {
       localStorage.setItem(SOUND_PREF_KEY, String(next))
     } catch {
@@ -427,9 +434,11 @@ export function NotificationBell() {
       }
       const ctx = audioContextRef.current
       if (ctx?.state === "suspended") {
-        void ctx.resume().then(() => playNotificationChime(ctx)).catch(() => undefined)
+        void ctx.resume().then(() => {
+          if (!playNotificationSound(ctx, soundBufferRef.current)) pendingChimeRef.current = true
+        }).catch(() => undefined)
       } else {
-        playNotificationChime(ctx)
+        if (!playNotificationSound(ctx, soundBufferRef.current)) pendingChimeRef.current = true
       }
     }
   }
