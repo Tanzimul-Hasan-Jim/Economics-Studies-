@@ -74,6 +74,7 @@ const bn: Record<keyof typeof en, string> = {
   "auth.student": "শিক্ষার্থী",
   "auth.admin": "অ্যাডমিন",
   "auth.email": "ইমেইল",
+  "auth.mobileNumber": "মোবাইল নম্বর",
   "auth.password": "পাসওয়ার্ড",
   "auth.forgotPassword": "পাসওয়ার্ড ভুলে গেছেন?",
   "auth.enterPassword": "পাসওয়ার্ড লিখুন",

@@ -10,6 +10,7 @@ export type AppUser = {
   id: string;
   name: string;
   email: string;
+  phoneNumber?: string | null;
   passwordHash: string;
   role: UserRole;
   accountStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -58,12 +59,13 @@ export async function ensureBootstrapAdmin() {
   return true
 }
 
-export async function createUser({ name, email, password, role = 'STUDENT', accountStatus, profileImage }: { name: string; email: string; password: string; role?: UserRole; accountStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'; profileImage?: string }) {
+export async function createUser({ name, email, password, role = 'STUDENT', accountStatus, profileImage, phoneNumber }: { name: string; email: string; password: string; role?: UserRole; accountStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'; profileImage?: string; phoneNumber?: string }) {
   const passwordHash = await hashPassword(password);
   const user: AppUser = {
     id: crypto.randomUUID(),
     name,
     email: email.toLowerCase(),
+    phoneNumber: phoneNumber ?? null,
     passwordHash,
     role,
     accountStatus: accountStatus ?? 'APPROVED',

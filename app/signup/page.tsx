@@ -18,6 +18,7 @@ export default function SignupPage() {
   const router = useRouter()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
+  const [phoneNumber, setPhoneNumber] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
@@ -52,6 +53,7 @@ export default function SignupPage() {
         const form = new FormData()
         form.set("name", name)
         form.set("email", email)
+        form.set("phoneNumber", phoneNumber)
         form.set("password", password)
         form.set("profileImage", profilePicture)
         response = await fetch("/api/auth/register", { method: "POST", body: form })
@@ -59,7 +61,7 @@ export default function SignupPage() {
         response = await fetch("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({ name, email, phoneNumber, password }),
         })
       }
 
@@ -112,6 +114,21 @@ export default function SignupPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="signup-phone">{t("auth.mobileNumber")}</Label>
+              <Input
+                id="signup-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phoneNumber}
+                onChange={(event) => setPhoneNumber(event.target.value)}
+                placeholder="01XXXXXXXXX"
+                maxLength={24}
                 required
               />
             </div>

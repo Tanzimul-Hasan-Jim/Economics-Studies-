@@ -8,6 +8,10 @@ import { consumeRateLimit, requestBodyTooLarge } from "@/lib/request-guards"
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters long."),
   email: z.string().trim().email("Please provide a valid email address."),
+  phoneNumber: z.string().trim().min(7, "Enter a valid mobile number.").max(24).regex(/^[+0-9()\s-]+$/, "Enter a valid mobile number.").refine((value) => {
+    const digitCount = value.replace(/\D/g, "").length
+    return digitCount >= 7 && digitCount <= 20
+  }, "Enter a valid mobile number."),
   password: z.string().min(10, "Password must be at least 10 characters long.").max(128),
 })
 
@@ -17,7 +21,7 @@ export async function POST(request: Request) {
     const isMultipart = request.headers.get("content-type")?.includes("multipart/form-data") ?? false
     const formData = isMultipart ? await request.formData() : null
     const body = formData
-      ? { name: formData.get("name"), email: formData.get("email"), password: formData.get("password") }
+      ? { name: formData.get("name"), email: formData.get("email"), phoneNumber: formData.get("phoneNumber"), password: formData.get("password") }
       : await request.json()
     const parsed = registerSchema.safeParse(body)
 
@@ -25,7 +29,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid registration data." }, { status: 400 })
     }
 
-    const { name, email, password } = parsed.data
+    const { name, email, phoneNumber, password } = parsed.data
     const rate = consumeRateLimit(`register:${email.toLowerCase()}`, 5, 60 * 60_000)
     if (!rate.allowed) return NextResponse.json({ error: "Too many sign-up attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
 
@@ -41,7 +45,7 @@ export async function POST(request: Request) {
     }
     let user: Awaited<ReturnType<typeof createUser>>
     try {
-      user = await createUser({ name, email, password, profileImage: profileImage || undefined })
+      user = await createUser({ name, email, password, phoneNumber, profileImage: profileImage || undefined })
     } catch (error) {
       if (profileImage) await deleteSiteImage(siteImageFilename(profileImage) ?? "")
       throw error

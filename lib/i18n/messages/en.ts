@@ -72,6 +72,7 @@ const en = {
   "auth.student": "Student",
   "auth.admin": "Admin",
   "auth.email": "Email",
+  "auth.mobileNumber": "Mobile number",
   "auth.password": "Password",
   "auth.forgotPassword": "Forgot password?",
   "auth.enterPassword": "Enter your password",
