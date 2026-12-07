@@ -204,8 +204,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const assignmentFormRef = useRef<HTMLDivElement>(null)
   const assignmentTitleRef = useRef<HTMLInputElement>(null)
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse)
-  const [studentDraft, setStudentDraft] = useState({ name: "", email: "", password: "", profilePicture: null as File | null })
-  const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", password: "" })
+  const [studentDraft, setStudentDraft] = useState({ name: "", email: "", phoneNumber: "", password: "", profilePicture: null as File | null })
+  const [instructorDraft, setInstructorDraft] = useState({ name: "", email: "", phoneNumber: "", password: "" })
   const [enrollmentDraft, setEnrollmentDraft] = useState({ userId: "", courseId: "" })
   const [removingEnrollment, setRemovingEnrollment] = useState<{ userId: string; courseId: string; studentName: string; courseTitle: string; password: string; error: string } | null>(null)
   const [deletingStudent, setDeletingStudent] = useState<{ id: string; name: string; password: string; error: string } | null>(null)
@@ -522,13 +522,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         const form = new FormData()
         form.set("name", studentDraft.name)
         form.set("email", studentDraft.email)
+        form.set("phoneNumber", studentDraft.phoneNumber)
         form.set("password", studentDraft.password)
         form.set("profileImage", studentDraft.profilePicture)
         await api("/api/admin/students", { method: "POST", body: form })
       } else {
-        await api("/api/admin/students", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: studentDraft.name, email: studentDraft.email, password: studentDraft.password }) })
+        await api("/api/admin/students", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: studentDraft.name, email: studentDraft.email, phoneNumber: studentDraft.phoneNumber, password: studentDraft.password }) })
       }
-      setStudentDraft({ name: "", email: "", password: "", profilePicture: null })
+      setStudentDraft({ name: "", email: "", phoneNumber: "", password: "", profilePicture: null })
     }, "Student account created.")
   }
 
@@ -540,7 +541,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(instructorDraft),
       })
-      setInstructorDraft({ name: "", email: "", password: "" })
+      setInstructorDraft({ name: "", email: "", phoneNumber: "", password: "" })
       return instructor
     }, "Instructor account created. They can now manage their own courses.")
   }
@@ -859,6 +860,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Manage students</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStudent}>
                 <label className="text-sm font-medium">Full name<input required className={inputClass} value={studentDraft.name} onChange={(e) => setStudentDraft({ ...studentDraft, name: e.target.value })} /></label>
                 <label className="text-sm font-medium">Email<input type="email" required className={inputClass} value={studentDraft.email} onChange={(e) => setStudentDraft({ ...studentDraft, email: e.target.value })} /></label>
+                <label className="text-sm font-medium">Mobile number<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={studentDraft.phoneNumber} onChange={(e) => setStudentDraft({ ...studentDraft, phoneNumber: e.target.value })} /></label>
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-3 text-sm font-semibold text-cyan-900 sm:col-span-2"><Upload aria-hidden="true" className="h-4 w-4" />{studentDraft.profilePicture?.name ?? "Optional profile picture (JPG, PNG, WebP)"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setStudentDraft({ ...studentDraft, profilePicture: event.target.files?.[0] ?? null })} /></label>
                 <label className="text-sm font-medium sm:col-span-2">Temporary password (12+ characters)<input type="password" minLength={12} required className={inputClass} value={studentDraft.password} onChange={(e) => setStudentDraft({ ...studentDraft, password: e.target.value })} /></label>
                 <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white sm:col-span-2"><Plus className="mr-2 h-4 w-4" />Create student account</Button>
@@ -970,6 +972,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 <form className="mt-4 grid gap-3" onSubmit={createInstructor}>
                   <label className="text-sm font-medium">Full name<input required minLength={2} maxLength={120} className={inputClass} value={instructorDraft.name} onChange={(event) => setInstructorDraft({ ...instructorDraft, name: event.target.value })} /></label>
                   <label className="text-sm font-medium">Email<input type="email" required maxLength={254} className={inputClass} value={instructorDraft.email} onChange={(event) => setInstructorDraft({ ...instructorDraft, email: event.target.value })} /></label>
+                  <label className="text-sm font-medium">Mobile number<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={instructorDraft.phoneNumber} onChange={(event) => setInstructorDraft({ ...instructorDraft, phoneNumber: event.target.value })} /></label>
                   <label className="text-sm font-medium">Temporary password (14+ characters)<input type="password" required minLength={14} maxLength={200} autoComplete="new-password" className={inputClass} value={instructorDraft.password} onChange={(event) => setInstructorDraft({ ...instructorDraft, password: event.target.value })} /></label>
                   <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />Create instructor account</Button>
                 </form>

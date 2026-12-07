@@ -27,11 +27,12 @@ export async function POST(request: Request) {
   const isMultipart = request.headers.get("content-type")?.includes("multipart/form-data") ?? false
   const formData = isMultipart ? await request.formData() : null
   const body = formData
-    ? { name: formData.get("name"), email: formData.get("email"), password: formData.get("password") }
+    ? { name: formData.get("name"), email: formData.get("email"), phoneNumber: formData.get("phoneNumber"), password: formData.get("password") }
     : await request.json()
   const parsed = z.object({
     name: z.string().trim().min(2).max(120),
     email: z.string().trim().email(),
+    phoneNumber: z.string().trim().min(7, "Enter a valid mobile number.").max(24).regex(/^[+0-9()\s-]+$/, "Enter a valid mobile number.").refine((value) => { const digits = value.replace(/\D/g, "").length; return digits >= 7 && digits <= 20 }, "Enter a valid mobile number."),
     password: z.string().min(12).max(200),
   }).safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid student details." }, { status: 400 })

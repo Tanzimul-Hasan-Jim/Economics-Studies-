@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   const parsed = z.object({
     name: z.string().trim().min(2).max(120),
     email: z.string().trim().email().max(254),
+    phoneNumber: z.string().trim().min(7, "Enter a valid mobile number.").max(24).regex(/^[+0-9()\s-]+$/, "Enter a valid mobile number.").refine((value) => { const digits = value.replace(/\D/g, "").length; return digits >= 7 && digits <= 20 }, "Enter a valid mobile number."),
     password: z.string().min(14).max(200),
   }).safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid instructor details." }, { status: 400 })
