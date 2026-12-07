@@ -37,6 +37,8 @@ export function CoursePlayer({
   completedLessonIds: initialCompletedIds,
   previewMode = false,
   showReviews = false,
+  studentWatermark,
+  studentPhoneNumber,
 }: {
   courseId: string
   courseTitle: string
@@ -54,6 +56,8 @@ export function CoursePlayer({
   completedLessonIds: string[]
   previewMode?: boolean
   showReviews?: boolean
+  studentWatermark?: string
+  studentPhoneNumber?: string | null
 }) {
   const { language, t } = useLanguage()
   const displayCourseTitle = resolveLocalizedField(courseLocalizedTitle, language, courseTitle, "Course")
@@ -104,6 +108,7 @@ export function CoursePlayer({
   const [lessonNote, setLessonNote] = useState("")
   const [noteStatus, setNoteStatus] = useState("")
   const [activeMaterial, setActiveMaterial] = useState<{ name: string; fileId: string } | null>(null)
+  const [acceptedMaterialIds, setAcceptedMaterialIds] = useState<string[]>([])
   const [clockNow, setClockNow] = useState(0)
   const playerRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -452,7 +457,16 @@ export function CoursePlayer({
             </div> : null}
             {activeMaterial ? <section className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={activeMaterial.name}>
               <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2"><p className="truncate text-sm font-semibold text-slate-800">{activeMaterial.name}</p><Button type="button" variant="outline" size="sm" onClick={() => setActiveMaterial(null)}>Close</Button></div>
-              <iframe title={activeMaterial.name} src={`/api/course-material-preview?courseId=${encodeURIComponent(courseId)}&fileId=${encodeURIComponent(activeMaterial.fileId)}`} className="h-[560px] w-full bg-slate-100" referrerPolicy="no-referrer" />
+              {acceptedMaterialIds.includes(activeMaterial.fileId) ? <div className="relative">
+                <iframe title={activeMaterial.name} src={`/api/course-material-preview?courseId=${encodeURIComponent(courseId)}&fileId=${encodeURIComponent(activeMaterial.fileId)}`} className="h-[560px] w-full bg-slate-100" referrerPolicy="no-referrer" />
+                {studentWatermark ? <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-3 overflow-hidden">
+                  {Array.from({ length: 6 }, (_, index) => <span key={index} className="flex items-center justify-center -rotate-35 whitespace-nowrap text-center text-sm font-semibold text-slate-700/[0.16]">{studentWatermark}{studentPhoneNumber ? ` · ${studentPhoneNumber}` : ""}</span>)}
+                </div> : null}
+              </div> : <div className="space-y-4 bg-amber-50 p-5 text-sm leading-6 text-slate-800">
+                <h3 className="font-bold">{language === "bn" ? "নোট ব্যবহারের নিয়ম" : "Notes use policy"}</h3>
+                <p>{language === "bn" ? "এই নোটগুলো শুধুমাত্র আপনার ব্যক্তিগত পড়াশোনার জন্য। অননুমোদিতভাবে কপি, পুনরায় আপলোড বা অন্য কারও সঙ্গে শেয়ার করবেন না। শেয়ার বা পুনর্বিতরণের প্রমাণ পাওয়া গেলে প্রতিষ্ঠানের নীতিমালা ও প্রযোজ্য আইন অনুযায়ী ব্যবস্থা নেওয়া হতে পারে। নোট দেখলে আপনার নাম, ইমেইল ও ফোন নম্বরের জলছাপ থাকবে।" : "These notes are for your personal study only. Do not copy, re-upload, or share them with others without authorization. If unauthorized sharing or redistribution is identified, action may be taken under institutional policy and applicable law. Your name, email, and phone number will appear as a watermark while viewing."}</p>
+                <Button type="button" onClick={() => setAcceptedMaterialIds((current) => current.includes(activeMaterial.fileId) ? current : [...current, activeMaterial.fileId])}>{language === "bn" ? "আমি সম্মত (I Agree)" : "I Agree"}</Button>
+              </div>}
             </section> : null}
             {error ? <p role="alert" className="mt-3 text-sm text-red-600">{error}</p> : null}
             <Button onClick={markComplete} disabled={previewMode || !activeLesson || completedIds.includes(activeId) || isSaving} className="mt-5 bg-slate-900 text-white hover:bg-slate-700">

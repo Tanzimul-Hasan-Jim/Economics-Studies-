@@ -1,6 +1,7 @@
 ﻿"use client"
 
 import Link from "next/link"
+import { BookOpen } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Award, ArrowRight, BookOpenCheck, CalendarDays, Filter, GraduationCap, Landmark, Search, Sparkles, Star, type LucideIcon } from "lucide-react"
 
@@ -222,6 +223,12 @@ export default function CoursesPage() {
         <div className="hidden min-w-0 lg:col-span-7 lg:block"><HeroShowcase showcase={heroShowcase} /></div>
         </div>
       </RevealSection>
+
+      <Link href="/books" className="group mt-5 flex items-center gap-4 overflow-hidden rounded-2xl border border-amber-200 bg-[#f5f1e8] p-4 text-stone-900 shadow-sm transition hover:shadow-md sm:gap-6 sm:p-6">
+        <span className="flex h-16 w-12 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-amber-200 to-orange-300 shadow-[3px_4px_0_0_rgba(68,50,28,0.18)] sm:h-20 sm:w-16"><BookOpen className="h-7 w-7 text-amber-950"/></span>
+        <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-amber-800">Economics Studies · Bookshop</span><span className="mt-1 block font-serif text-xl font-black sm:text-2xl">{language === "bn" ? "কোর্সের পাশাপাশি বইও দেখুন" : "Browse books alongside your courses"}</span><span className="mt-1 block text-sm text-stone-600">{language === "bn" ? "SSC, HSC, Honours ও Masters-এর জন্য বই" : "Books for SSC, HSC, Honours and Masters"}</span></span>
+        <span className="shrink-0 rounded-full bg-stone-900 px-4 py-2 text-xs font-bold text-white transition group-hover:bg-amber-900 sm:text-sm">{language === "bn" ? "বই দেখুন" : "Explore books"}</span>
+      </Link>
 
       <section aria-labelledby="quick-select-heading" className="mt-5">
         <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">

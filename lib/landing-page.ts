@@ -48,6 +48,22 @@ const itemSchema = z.object({
 })
 
 export const landingPageSchema = z.object({
+  books: z.array(z.object({
+    id: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(1).max(160),
+    author: z.string().trim().max(160).default(""),
+    description: z.string().trim().min(1).max(3000),
+    category: z.string().trim().max(80).default("Economics"),
+    level: z.string().trim().max(80).default(""),
+    edition: z.string().trim().max(80).default(""),
+    language: z.string().trim().max(50).default("বাংলা"),
+    format: z.enum(["Printed", "Digital", "Both"]).default("Digital"),
+    price: z.number().finite().min(0).max(1000000),
+    discount: z.number().finite().min(0).max(100).default(0),
+    image: z.string().trim().max(500).default("").refine((value) => !value || /^https:\/\/drive\.google\.com\/(?:file\/d\/[A-Za-z0-9_-]{10,110}(?:\/view)?|open\?id=[A-Za-z0-9_-]{10,110}|uc\?id=[A-Za-z0-9_-]{10,110})/.test(value), "Provide a Google Drive image sharing link for the book cover."),
+    pdfUrl: z.string().trim().min(1).max(500).refine((value) => /^https:\/\/drive\.google\.com\/(?:file\/d\/[A-Za-z0-9_-]{10,110}(?:\/view)?|open\?id=[A-Za-z0-9_-]{10,110}|uc\?id=[A-Za-z0-9_-]{10,110})/.test(value), "Provide a Google Drive sharing link for the book PDF."),
+    published: z.boolean().default(false),
+  }).strict()).max(200).default([]),
   heroShowcase: heroShowcaseSchema,
   localizedContent: z.record(
     z.string().trim().min(1).max(120),
@@ -132,6 +148,7 @@ export function resolveLandingContent(settings: LandingPageSettings, key: string
 }
 
 export const defaultLandingPageSettings: LandingPageSettings = {
+  books: [],
   heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems },
   localizedContent: {},
   logoUrl: "",

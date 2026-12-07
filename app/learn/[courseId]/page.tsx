@@ -52,6 +52,8 @@ export default async function LearnCoursePage({
       weeks={weeks}
       completedLessonIds={enrollment.completedLessonIds}
       showReviews={showReviews}
+      studentWatermark={`${user.name} · ${user.email}`}
+      studentPhoneNumber={user.phoneNumber}
     />
     {showReviews ? <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
       <CourseReviews courseId={courseId} />

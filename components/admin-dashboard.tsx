@@ -8,6 +8,8 @@ import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, Graduati
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CatalogPageEditor } from "@/components/catalog-page-editor"
+import { AdminBooksEditor } from "@/components/admin-books-editor"
+import { AdminBookOrders } from "@/components/admin-book-orders"
 import { LandingPageEditor } from "@/components/landing-page-editor"
 import { ProfileEditor } from "@/components/admin-profile-editor"
 import { CourseScheduleEditor } from "@/components/course-schedule-editor"
@@ -188,7 +190,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { t } = useLanguage()
-  const [tab, setTab] = useState<"courses" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
+  const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -674,6 +676,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   const tabs = [
     { id: "courses" as const, label: t("admin.tab.courses"), icon: BookOpen },
+    { id: "books" as const, label: "Books", icon: BookOpen },
     { id: "catalog" as const, label: t("admin.tab.catalog"), icon: LayoutDashboard },
     { id: "showcase" as const, label: t("admin.tab.showcase"), icon: GraduationCap },
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
@@ -983,6 +986,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           ) : null}
 
           {tab === "payments" ? <PaymentAdminPanel onApproved={() => { void load().catch(showError) }} /> : null}
+          {tab === "books" ? <><AdminBooksEditor /><AdminBookOrders /></> : null}
           {tab === "questions" ? <AdminLessonQuestions /> : null}
           {tab === "security" ? <SessionPolicyPanel /> : null}
           {tab === "notices" ? <AdminNoticeComposer /> : null}

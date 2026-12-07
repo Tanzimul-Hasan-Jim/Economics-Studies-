@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getUserEnrollments } from "@/lib/learning"
 import { getCourses } from "@/lib/course-store"
-import { googleDrivePreviewUrl, parseGoogleDriveFileId } from "@/lib/google-drive"
+import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 
 export const dynamic = "force-dynamic"
 
@@ -36,7 +36,36 @@ export async function GET(request: Request) {
     })
   })
   if (!attachedAndReleased) return NextResponse.json({ error: "This note is not available yet." }, { status: 404 })
-  return NextResponse.redirect(googleDrivePreviewUrl(fileId), 302)
+  const verification = await verifyPublicDriveFile(fileId, "pdf")
+  if (!verification.ok) return NextResponse.json({ error: "The course note is currently unavailable." }, { status: 502 })
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20000)
+  try {
+    const response = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, {
+      redirect: "follow",
+      signal: controller.signal,
+      cache: "no-store",
+    })
+    const contentType = response.headers.get("content-type") ?? ""
+    if (!response.ok || !contentType.toLowerCase().includes("pdf")) {
+      await response.body?.cancel()
+      return NextResponse.json({ error: "The course note is currently unavailable." }, { status: 502 })
+    }
+    return new Response(response.body, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": "inline; filename=course-note.pdf",
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+      },
+    })
+  } catch {
+    return NextResponse.json({ error: "The course note is currently unavailable." }, { status: 502 })
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 function getWeekStart(kickoffAt: string | undefined, weekIndex: number) {
