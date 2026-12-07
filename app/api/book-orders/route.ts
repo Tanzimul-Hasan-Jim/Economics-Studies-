@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser(); if (!user) return NextResponse.json({ error: "Sign in before ordering." }, { status: 401 }); if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
   const parsed = schema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: "Complete all payment fields with valid details." }, { status: 400 })
   const settings = await getLandingPageSettings(); const book = settings.books.find((item) => item.id === parsed.data.bookId && item.published); if (!book) return NextResponse.json({ error: "Book is not available." }, { status: 404 })
+  if (!book.inStock) return NextResponse.json({ error: "This book is currently unavailable to order." }, { status: 409 })
   const ref = `BK-${book.id.slice(0, 8).toUpperCase()}`; if (parsed.data.reference.toUpperCase() !== ref) return NextResponse.json({ error: `Use this payment reference: ${ref}` }, { status: 400 })
   const paymentSettings = await getPaymentSettings(); if (!paymentSettings[parsed.data.provider].number) return NextResponse.json({ error: "That payment method is not configured." }, { status: 400 })
   const duplicate = await prisma.bookOrder.findFirst({ where: { studentId: user.id, bookId: book.id, status: "pending" } }); if (duplicate) return NextResponse.json({ error: "You already have a payment awaiting review for this book." }, { status: 409 })
