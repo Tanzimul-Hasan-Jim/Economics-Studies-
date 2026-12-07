@@ -205,11 +205,11 @@ export const defaultLandingPageSettings: LandingPageSettings = {
     showLevelFilter: true,
   },
   colors: {
-    primary: "#1555d9",
-    accent: "#b88628",
-    background: "#f8f7f4",
+    primary: "#2563eb",
+    accent: "#7c3aed",
+    background: "#f4f7ff",
     surface: "#ffffff",
-    hero: "#0b1625",
+    hero: "#111a33",
   },
   hero: {
     eyebrow: "SSC · HSC · Honours · Masters",

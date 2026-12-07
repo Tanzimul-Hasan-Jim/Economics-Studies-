@@ -237,7 +237,7 @@ export function CoursePlayer({
   }
 
   return (
-    <div className="course-player-shell min-h-[calc(100vh-4rem)] bg-slate-50">
+    <div className="min-h-[calc(100vh-4rem)] bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
           <Link href={previewMode ? "/admin/preview/courses" : "/dashboard/my-courses"} aria-label={previewMode ? "Back to course previews" : "Back to my courses"} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">

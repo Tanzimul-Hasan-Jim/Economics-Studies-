@@ -37,7 +37,7 @@ export function StudentDashboardView({ userName, activeCourses, preview = false 
   ]
 
   return (
-    <div className="student-workspace mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {preview ? <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
         <div><p className="font-bold">{t("student.readOnlyPreview")}</p><p className="mt-1 text-sm">{t("student.viewingDashboard", { name: userName })}</p></div>
         <Button asChild variant="outline" className="border-amber-400 bg-white text-amber-950 hover:bg-amber-100"><Link href="/admin/preview/students">{t("student.chooseStudent")}</Link></Button>

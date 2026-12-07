@@ -214,16 +214,16 @@ html[lang="bn"] body {
 /* Administrator-selected site palette. Color utility classes remain useful as
    fallbacks, while these tokens keep the main interface in the saved palette. */
 body {
-  --site-primary: #1555d9;
-  --site-primary-soft: #eaf0fb;
-  --site-primary-light: #a9c4f5;
-  --site-primary-dark: #1247b4;
+  --site-primary: #2563eb;
+  --site-primary-soft: #eaf1ff;
+  --site-primary-light: #b8d0ff;
+  --site-primary-dark: #1d4ed8;
   --site-primary-contrast: #ffffff;
-  --site-accent: #b88628;
-  --site-accent-soft: #f8f0df;
-  --site-accent-dark: #805b17;
+  --site-accent: #7c3aed;
+  --site-accent-soft: #f1eafe;
+  --site-accent-dark: #5b21b6;
   --site-accent-contrast: #ffffff;
-  --site-page-light: #f8f7f4;
+  --site-page-light: #ffffff;
   --site-page-dark: #0b1220;
   --site-page: var(--site-page-light);
   --site-page-contrast-light: #0f172a;
@@ -235,7 +235,7 @@ body {
   --site-surface-contrast-light: #0f172a;
   --site-surface-contrast-dark: #f8fafc;
   --site-surface-contrast: var(--site-surface-contrast-light);
-  --site-hero-light: #0b1625;
+  --site-hero-light: #111a33;
   --site-hero-dark: #0b1022;
   --site-hero: var(--site-hero-light);
   --site-hero-contrast-light: #ffffff;
@@ -244,8 +244,8 @@ body {
   background-image:
     radial-gradient(ellipse at 6% 0%, color-mix(in srgb, var(--site-primary) 9%, transparent), transparent 28rem),
     radial-gradient(ellipse at 94% 12%, color-mix(in srgb, var(--site-accent) 8%, transparent), transparent 30rem),
-    linear-gradient(180deg, #f8f7f4 0%, #ffffff 100%);
-  background-color: #f8f7f4;
+    linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  background-color: #ffffff;
 }
 
 body .landing-home .bg-white,
@@ -287,15 +287,15 @@ body .hover\:border-cyan-300:hover { border-color: var(--site-primary) !importan
 
 /* Keep light mode crisp white while preserving the glossy brand accents. */
 html:not(.dark) body {
-  --site-page-light: #f8f7f4 !important;
+  --site-page-light: #eaf7ff !important;
   --site-surface-light: #ffffff !important;
-  --site-page: #f8f7f4 !important;
+  --site-page: #eaf7ff !important;
   --site-surface: #ffffff !important;
-  background-color: #f8f7f4 !important;
+  background-color: #ffffff !important;
   background-image:
-    radial-gradient(ellipse at 7% 0%, rgba(184, 134, 40, 0.07), transparent 30rem),
-    radial-gradient(ellipse at 93% 10%, rgba(21, 85, 217, 0.045), transparent 32rem),
-    linear-gradient(180deg, #f8f7f4 0%, #f4f2ed 100%) !important;
+    radial-gradient(ellipse at 7% 0%, rgba(125, 211, 252, 0.18), transparent 30rem),
+    radial-gradient(ellipse at 93% 10%, rgba(186, 230, 253, 0.2), transparent 32rem),
+    linear-gradient(180deg, #f5fbff 0%, #eaf7ff 100%) !important;
 }
 
 body .landing-home { color: var(--site-page-contrast, #0f172a); }
@@ -370,56 +370,6 @@ html.dark body .site-header .site-nav .text-cyan-950 { color: var(--site-surface
   box-shadow: inset 0 1px rgba(255,255,255,.75), 0 4px 14px color-mix(in srgb, var(--site-primary) 8%, transparent);
 }
 .site-header :is(button, [role="button"]):hover { transform: translateY(-1px); }
-
-/* Midnight navy identity from the Economics Studies reference system. */
-.site-header {
-  background: #0b1625 !important;
-  border-bottom: 1px solid rgba(255,255,255,.12) !important;
-  box-shadow: 0 8px 26px rgba(2,8,20,.18) !important;
-}
-.site-header > div > div > a:first-child img {
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-.site-header .site-nav {
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.site-header .site-nav a[aria-current="page"] {
-  border: 0 !important;
-  background: rgba(148, 174, 204, .22) !important;
-  color: #fff !important;
-  box-shadow: none !important;
-}
-.site-header :is(button, [role="button"]) { box-shadow: none; }
-.site-header :is(button, [role="button"]):hover { transform: none; }
-.site-header .bg-cyan-50 { background: rgba(255,255,255,.1) !important; color: #fff !important; }
-.site-header nav[aria-label] a[aria-current="page"] { color: #fff !important; }
-.site-header .site-brand-gradient { background: #1d3b5e !important; }
-
-.reference-hero-art { object-position: 65% center; }
-.reference-hero-wash {
-  background: linear-gradient(90deg, #f8f7f4 0%, rgba(248,247,244,.98) 28%, rgba(248,247,244,.9) 43%, rgba(248,247,244,.22) 62%, rgba(248,247,244,0) 100%);
-}
-.reference-hero-title em { font-style: italic; }
-.reference-values { backdrop-filter: blur(8px); }
-html.dark body .reference-hero { background: #0b1625 !important; border-color: #334155 !important; }
-html.dark body .reference-hero-art { opacity: .52; }
-html.dark body .reference-hero-wash { background: linear-gradient(90deg, #0b1625 0%, rgba(11,22,37,.98) 28%, rgba(11,22,37,.91) 43%, rgba(11,22,37,.35) 66%, rgba(11,22,37,.08) 100%); }
-html.dark body .reference-hero :is(.text-\[\#0b1625\], .text-\[\#24364c\], .text-\[\#1d2d42\]) { color: #f8f7f4 !important; }
-html.dark body .reference-hero :is(.border-\[\#0b1625\]\/10) { border-color: rgba(248,247,244,.2) !important; }
-html.dark body .reference-values { background-color: #101d2f !important; border-color: #334155 !important; }
-html.dark body .reference-values .text-\[\#14253a\] { color: #f8f7f4 !important; }
-
-@media (max-width: 767px) {
-  .reference-hero { min-height: 740px !important; }
-  .reference-hero-art { object-position: 63% bottom; opacity: .42; }
-  .reference-hero-wash { background: linear-gradient(180deg, rgba(248,247,244,.99) 0%, rgba(248,247,244,.97) 50%, rgba(248,247,244,.72) 100%); }
-  .reference-hero > div.relative { min-height: 740px !important; }
-  html.dark body .reference-hero-wash { background: linear-gradient(180deg, rgba(11,22,37,.98) 0%, rgba(11,22,37,.95) 50%, rgba(11,22,37,.65) 100%); }
-}
 
 .quick-select-card {
   position: relative;
@@ -501,89 +451,6 @@ html.dark body .reference-values .text-\[\#14253a\] { color: #f8f7f4 !important;
 }
 html.dark body .course-card { box-shadow: inset 0 1px rgba(255,255,255,.11), 0 8px 24px rgba(0,0,0,.2) !important; }
 html.dark body .course-filter-glass select { background: linear-gradient(145deg, #223047, #172033) !important; }
-
-/* Premium academic components shared by public learning and account routes. */
-main :is(h1, h2, h3) {
-  font-family: Georgia, "Noto Serif Bengali", "Nirmala UI", "Vrinda", serif;
-  letter-spacing: -.018em;
-}
-html[lang="bn"] body main :is(h1, h2, h3) {
-  font-family: "Noto Serif Bengali", "Nirmala UI", "Vrinda", Georgia, serif;
-  letter-spacing: 0;
-}
-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-main textarea,
-main select {
-  border-radius: .75rem;
-  border-color: #d7dce3;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
-main textarea:focus,
-main select:focus {
-  border-color: #1555d9;
-  box-shadow: 0 0 0 3px rgba(21,85,217,.14);
-  outline: 0;
-}
-main .course-card { border-radius: 1.2rem !important; transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
-.quick-select-card {
-  background-image: linear-gradient(130deg, #17283c, #0b1625 78%) !important;
-  border-color: rgba(184,134,40,.48) !important;
-  box-shadow: 0 10px 22px rgba(11,22,37,.13) !important;
-}
-.quick-select-card::before { background: linear-gradient(120deg, rgba(255,255,255,.07), transparent 46%, rgba(184,134,40,.08)) !important; }
-.quick-select-icon {
-  color: #e7bd65 !important;
-  border-color: rgba(212,155,50,.5) !important;
-  background: rgba(184,134,40,.12) !important;
-  box-shadow: none !important;
-}
-.quick-select-icon--hsc, .quick-select-icon--ssc, .quick-select-icon--honours, .quick-select-icon--masters { color: #f3d48e; }
-html.dark body main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-html.dark body main textarea,
-html.dark body main select {
-  border-color: #475569;
-  background-color: #172033;
-}
-html.dark body main input::placeholder, html.dark body main textarea::placeholder { color: #aeb9c9; }
-
-.admin-workspace > header {
-  border-color: rgba(184,134,40,.3) !important;
-  border-top: 3px solid #b88628 !important;
-  border-radius: 1.35rem !important;
-  box-shadow: 0 16px 42px -32px rgba(11,22,37,.42) !important;
-}
-.admin-workspace > nav {
-  position: sticky;
-  top: 5.25rem;
-  z-index: 30;
-  border-color: #d8dce3 !important;
-  border-radius: 1rem !important;
-  box-shadow: 0 12px 30px -25px rgba(11,22,37,.48) !important;
-}
-.admin-workspace > nav button[aria-current="page"] { background: #0b1625 !important; color: #fff !important; }
-.student-workspace > header {
-  background: radial-gradient(ellipse at 86% 8%, rgba(184,134,40,.19), transparent 34%), linear-gradient(120deg, #0b1625, #14253a 74%) !important;
-  border: 1px solid rgba(184,134,40,.28) !important;
-}
-.student-workspace > header .text-cyan-200 { color: #e7bd65 !important; }
-.course-player-shell { background: #f8f7f4 !important; }
-.course-player-shell > header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  border-color: rgba(255,255,255,.12) !important;
-  background: #0b1625 !important;
-}
-.course-player-shell > header :is(.text-slate-900, .text-slate-600, .text-slate-500) { color: #f8f7f4 !important; }
-.course-player-shell > header .bg-cyan-50 { background-color: rgba(255,255,255,.1) !important; color: #f8f7f4 !important; }
-html.dark body .course-player-shell { background: #0b1220 !important; }
-html.dark body .admin-workspace > header, html.dark body .admin-workspace > nav { background-color: #121b30 !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  main .course-card, .quick-select-card { transition: none !important; }
-  main .course-card:hover, .quick-select-card:hover { transform: none !important; }
-}
 
 
 @keyframes customer-care-button-enter {

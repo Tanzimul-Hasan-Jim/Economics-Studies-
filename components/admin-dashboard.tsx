@@ -696,7 +696,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   ]
 
   return (
-    <div ref={dashboardRef} className="admin-workspace mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div ref={dashboardRef} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
         <div>
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-cyan-800"><ShieldCheck className="h-4 w-4" /> {t("admin.secureWorkspace")}</p>
