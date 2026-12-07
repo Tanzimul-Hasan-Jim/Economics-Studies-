@@ -1,6 +1,7 @@
 ﻿"use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Award, ArrowRight, BookOpenCheck, CalendarDays, Filter, GraduationCap, Landmark, Search, Sparkles, Star, type LucideIcon } from "lucide-react"
 
@@ -16,12 +17,13 @@ import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 import { defaultLandingPageSettings } from "@/lib/landing-page"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 import { HeroShowcase } from "@/components/hero-showcase"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
-type CatalogBook = { id: string; title: string; author: string; category: string; level: string; price: number; discount: number }
+type CatalogBook = { id: string; title: string; author: string; category: string; level: string; edition: string; format: "Printed" | "Digital" | "Both"; price: number; discount: number; image: string; inStock: boolean; rating: number; reviewCount: number }
 type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: CatalogBook[] }
 const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 const topClassStyles = {
@@ -397,12 +399,22 @@ export default function CoursesPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {books.slice(0, 4).map((book) => <Link key={book.id} href={`/books/${encodeURIComponent(book.id)}`} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
-            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${localizedTerm(book.level, language, t)}` : ""}</span>
-            <h3 className="mt-2 line-clamp-2 min-h-12 font-serif text-base font-bold text-slate-950 group-hover:text-cyan-800 dark:text-white dark:group-hover:text-cyan-300 sm:text-lg">{book.title}</h3>
-            {book.author ? <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{book.author}</p> : null}
-            <p className="mt-4 text-sm font-black text-slate-900 dark:text-slate-100">৳{formatNumber(Math.round(book.price * (100 - book.discount) / 100), language)}</p>
-          </Link>)}
+          {books.slice(0, 4).map((book) => <Card key={book.id} className="group overflow-hidden border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
+            <Link href={`/books/${encodeURIComponent(book.id)}`} aria-label={`${language === "bn" ? "বই দেখুন" : "View book"}: ${book.title}`} className="block">
+              <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-950">
+                {book.image ? <Image src={googleDriveImageUrlFromShareLink(book.image) ?? book.image} alt={`${book.title} cover`} fill sizes="(max-width: 640px) 45vw, 280px" unoptimized className="object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full flex-col justify-between bg-gradient-to-br from-cyan-800 via-blue-900 to-indigo-950 p-4 text-white"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-100">Economics Studies</span><span className="line-clamp-3 font-serif text-lg font-black sm:text-xl">{book.title}</span><span className="text-xs text-white/75">{book.level} · {book.edition || book.format}</span></div>}
+                <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-800 shadow dark:bg-slate-950/90 dark:text-slate-100">{book.format}</span>
+              </div>
+              <div className="p-3 sm:p-4">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${localizedTerm(book.level, language, t)}` : ""}</span>
+                <h3 className="mt-1 line-clamp-2 min-h-10 font-serif text-base font-bold text-slate-950 group-hover:text-cyan-800 dark:text-white dark:group-hover:text-cyan-300 sm:text-lg">{book.title}</h3>
+                {book.author ? <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{book.author}</p> : null}
+                <div className="mt-3 flex items-baseline gap-2"><p className="text-base font-black text-slate-900 dark:text-slate-100">৳{formatNumber(Math.round(book.price * (100 - book.discount) / 100), language)}</p>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{formatNumber(book.price, language)}</del> : null}</div>
+                <p className={`mt-1 text-xs font-semibold ${book.inStock ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>{book.inStock ? language === "bn" ? "অর্ডার করা যাবে" : "Available to order" : language === "bn" ? "এখন অর্ডার করা যাচ্ছে না" : "Currently unavailable"}</p>
+              </div>
+            </Link>
+            <div className="px-3 pb-3 sm:px-4 sm:pb-4">{book.inStock ? <Button asChild className="w-full rounded-full bg-slate-950 text-white hover:bg-cyan-800 dark:bg-cyan-700 dark:hover:bg-cyan-600"><Link href={`/books/${encodeURIComponent(book.id)}`}>{language === "bn" ? "বই কিনুন" : "Buy book"}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button> : <Button disabled className="w-full rounded-full">{language === "bn" ? "এখন পাওয়া যাচ্ছে না" : "Unavailable"}</Button>}</div>
+          </Card>)}
         </div>
       </RevealSection> : null}
     </div>
