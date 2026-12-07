@@ -10,6 +10,7 @@ import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 import { formatLiveClassConflict, hasParseableRoutineTimeRange } from "@/lib/instructor-schedule"
+import { synchronizeCourseText } from "@/lib/course-text"
 
 export const dynamic = "force-dynamic"
 
@@ -149,38 +150,6 @@ async function validateDriveCourseFiles(course: z.infer<typeof courseSchema>) {
   return invalid.reason === "wrong_type"
     ? `Google Drive file ${invalid.fileId} is not a valid ${files.get(invalid.fileId) === "pdf" ? "PDF" : "JPG, PNG, or WEBP image"}.`
     : `Google Drive file ${invalid.fileId} is not publicly accessible. Set General access to Anyone with the link and role to Viewer.`
-}
-
-function synchronizeCourseText(input: z.infer<typeof courseSchema>, existing?: ManagedCourse) {
-  const localized = mergeLocalizedCourseContent(existing?.localized, input.localized) ?? { version: 1 as const }
-  const fields = {
-    title: "title",
-    category: "category",
-    description: "description",
-    shortDescription: "shortDescription",
-    batch: "batchName",
-  } as const
-  const canonical: Record<keyof typeof fields, string> = {
-    title: "",
-    category: "",
-    description: "",
-    shortDescription: "",
-    batch: "",
-  }
-
-  for (const [baseField, localizedField] of Object.entries(fields) as Array<[keyof typeof fields, typeof fields[keyof typeof fields]]>) {
-    const baseValue = input[baseField].trim()
-    const supplied = input.localized?.[localizedField]
-    const previous = existing?.localized?.[localizedField]
-    const english = baseValue || (supplied && Object.hasOwn(supplied, "en") ? supplied.en?.trim() : previous?.en?.trim()) || ""
-    const bengali = supplied?.bn?.trim() || previous?.bn?.trim() || ""
-    localized[localizedField] = {
-      ...(english ? { en: english } : {}),
-      ...(bengali ? { bn: bengali } : {}),
-    }
-    canonical[baseField] = english || bengali || baseValue
-  }
-  return { localized, canonical }
 }
 
 function slugify(value: string) {

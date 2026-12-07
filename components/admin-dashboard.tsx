@@ -335,7 +335,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     setCourseDraft({
       title: course.title, studentLevel: course.studentLevel || "Honours", whatsappGroupUrl: course.whatsappGroupUrl ?? "", category: course.category, level: course.level as CourseDraft["level"],
       type: course.type as CourseDraft["type"], language: course.language ?? "English",
-      description: course.description, shortDescription: course.shortDescription, instructor: course.instructor,
+      description: course.localized?.description?.en ?? course.description, shortDescription: course.localized?.shortDescription?.en ?? course.shortDescription, instructor: course.instructor,
       duration: durationWeeks ? `${durationWeeks} weeks` : "", batch: course.batch ?? "Self-paced", schedule: course.schedule ?? "On-demand",
       supportClassSchedule: course.supportClassSchedule ?? "", seatCapacity: course.seatCapacity ?? null,
       liveClassDays: course.liveClassDays ?? [], supportClassDays: course.supportClassDays ?? [],
