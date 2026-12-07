@@ -1,6 +1,7 @@
 const en = {
   "nav.explore": "Explore learning",
   "nav.assistant": "AI assistant",
+  "nav.aboutUs": "About Us",
   "nav.admin": "Admin workspace",
   "nav.learning": "My learning",
   "nav.profile": "Profile",

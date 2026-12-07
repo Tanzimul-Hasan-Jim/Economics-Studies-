@@ -25,6 +25,7 @@ import {
 const publicNavItems = [
   { href: '/courses', key: 'nav.explore' as const },
   { href: '/assistant', key: 'nav.assistant' as const },
+  { href: '/about', key: 'nav.aboutUs' as const },
 ];
 
 export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
@@ -43,6 +44,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
         ? [{ href: "/dashboard/my-courses", key: "nav.learning" as const }]
         : []),
     publicNavItems[1],
+    publicNavItems[2],
   ];
 
   useEffect(() => {

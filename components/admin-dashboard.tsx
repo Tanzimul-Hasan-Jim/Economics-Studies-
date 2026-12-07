@@ -11,6 +11,7 @@ import { CatalogPageEditor } from "@/components/catalog-page-editor"
 import { AdminBooksEditor } from "@/components/admin-books-editor"
 import { AdminBookOrders } from "@/components/admin-book-orders"
 import { LandingPageEditor } from "@/components/landing-page-editor"
+import { AdminAboutEditor } from "@/components/admin-about-editor"
 import { ProfileEditor } from "@/components/admin-profile-editor"
 import { CourseScheduleEditor } from "@/components/course-schedule-editor"
 import { PaymentAdminPanel } from "@/components/payment-admin-panel"
@@ -190,7 +191,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { t } = useLanguage()
-  const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
+  const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -216,7 +217,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "about" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
@@ -683,6 +684,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     { id: "books" as const, label: "Books", icon: BookOpen },
     { id: "catalog" as const, label: t("admin.tab.catalog"), icon: LayoutDashboard },
     { id: "showcase" as const, label: t("admin.tab.showcase"), icon: GraduationCap },
+    { id: "about" as const, label: t("nav.aboutUs"), icon: Users },
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
     { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
     { id: "students" as const, label: t("admin.tab.students"), icon: Users },
@@ -999,6 +1001,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
           {tab === "showcase" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
+          {tab === "about" ? <AdminAboutEditor /> : null}
           {tab === "profile" ? <ProfileEditor /> : null}
         </>
       )}

@@ -3,6 +3,7 @@ import type en from "./en"
 const bn: Record<keyof typeof en, string> = {
   "nav.explore": "শেখার উপকরণ দেখুন",
   "nav.assistant": "এআই সহায়ক",
+  "nav.aboutUs": "আমাদের সম্পর্কে",
   "nav.admin": "অ্যাডমিন প্যানেল",
   "nav.learning": "আমার শেখা",
   "nav.profile": "প্রোফাইল",

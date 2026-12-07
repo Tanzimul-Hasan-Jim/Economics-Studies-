@@ -48,6 +48,27 @@ const itemSchema = z.object({
 })
 
 export const landingPageSchema = z.object({
+  about: z.object({
+    intro: z.string().trim().min(1).max(3000).default("Economics Studies makes economics easier to understand through clear lessons, practical examples, and supportive learning."),
+    mission: z.string().trim().min(1).max(2000).default("Help learners build strong foundations in economics and use what they learn with confidence."),
+    vision: z.string().trim().min(1).max(2000).default("Make high-quality economics education approachable and accessible to learners everywhere."),
+    values: z.array(z.object({ title: z.string().trim().min(1).max(100), description: z.string().trim().min(1).max(500) })).max(12).default([]),
+    posts: z.array(z.object({ id: z.string().trim().min(1).max(100), title: z.string().trim().min(1).max(160), category: z.string().trim().min(1).max(80), date: z.string().trim().max(40).default(""), excerpt: z.string().trim().min(1).max(500), body: z.string().trim().min(1).max(5000), published: z.boolean().default(true) })).max(30).default([]),
+  }).default({
+    intro: "Economics Studies makes economics easier to understand through clear lessons, practical examples, and supportive learning.",
+    mission: "Help learners build strong foundations in economics and use what they learn with confidence.",
+    vision: "Make high-quality economics education approachable and accessible to learners everywhere.",
+    values: [
+      { title: "Learn with clarity", description: "We break complex economic ideas into clear, manageable lessons." },
+      { title: "Connect theory to life", description: "Examples and practice help learners see how economics works around them." },
+      { title: "Keep growing", description: "We keep building courses and resources for learners at every stage." },
+    ],
+    posts: [
+      { id: "welcome", title: "Welcome to Economics Studies", category: "News", date: "December 2026", excerpt: "A learning space for curious minds, practical economics, and steady progress.", body: "Welcome to Economics Studies. We are building a friendly place to learn economics step by step. Explore our courses and books, meet the ideas behind our work, and check back as we share new learning resources and updates.", published: true },
+      { id: "learning-approach", title: "How we make economics easier to learn", category: "Learning", date: "December 2026", excerpt: "Start with the idea, connect it to an example, then practise until it makes sense.", body: "Our approach starts with clear explanations. We connect each concept to familiar examples, then give learners a chance to practise and check their understanding. The goal is to build confidence alongside knowledge.", published: true },
+      { id: "resources", title: "What you can find here", category: "Resources", date: "December 2026", excerpt: "Courses, books, practice, and updates to support your economics journey.", body: "Economics Studies brings together courses for different study levels, selected books, learning activities, and helpful updates. We will keep adding resources so learners can find the next useful step in one place.", published: true },
+    ],
+  }),
   books: z.array(z.object({
     id: z.string().trim().min(1).max(100),
     title: z.string().trim().min(1).max(160),
@@ -151,6 +172,21 @@ export function resolveLandingContent(settings: LandingPageSettings, key: string
 }
 
 export const defaultLandingPageSettings: LandingPageSettings = {
+  about: {
+    intro: "Economics Studies makes economics easier to understand through clear lessons, practical examples, and supportive learning.",
+    mission: "Help learners build strong foundations in economics and use what they learn with confidence.",
+    vision: "Make high-quality economics education approachable and accessible to learners everywhere.",
+    values: [
+      { title: "Learn with clarity", description: "We break complex economic ideas into clear, manageable lessons." },
+      { title: "Connect theory to life", description: "Examples and practice help learners see how economics works around them." },
+      { title: "Keep growing", description: "We keep building courses and resources for learners at every stage." },
+    ],
+    posts: [
+      { id: "welcome", title: "Welcome to Economics Studies", category: "News", date: "December 2026", excerpt: "A learning space for curious minds, practical economics, and steady progress.", body: "Welcome to Economics Studies. We are building a friendly place to learn economics step by step. Explore our courses and books, meet the ideas behind our work, and check back as we share new learning resources and updates.", published: true },
+      { id: "learning-approach", title: "How we make economics easier to learn", category: "Learning", date: "December 2026", excerpt: "Start with the idea, connect it to an example, then practise until it makes sense.", body: "Our approach starts with clear explanations. We connect each concept to familiar examples, then give learners a chance to practise and check their understanding. The goal is to build confidence alongside knowledge.", published: true },
+      { id: "resources", title: "What you can find here", category: "Resources", date: "December 2026", excerpt: "Courses, books, practice, and updates to support your economics journey.", body: "Economics Studies brings together courses for different study levels, selected books, learning activities, and helpful updates. We will keep adding resources so learners can find the next useful step in one place.", published: true },
+    ],
+  },
   books: [],
   heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems },
   localizedContent: {},

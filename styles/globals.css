@@ -2,6 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes about-rise-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes about-photo-enter {
+  from { opacity: 0; transform: translateX(18px) scale(0.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.about-reveal > * {
+  animation: about-rise-in 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.about-photo-frame {
+  animation: about-photo-enter 800ms cubic-bezier(0.2, 0.75, 0.25, 1) 120ms both;
+}
+
+.about-card {
+  animation: about-rise-in 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.about-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 38px -22px rgb(15 23 42 / 0.32);
+}
+
+.about-float-card {
+  animation: about-rise-in 600ms cubic-bezier(0.2, 0.75, 0.25, 1) 450ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-reveal > *,
+  .about-photo-frame,
+  .about-card,
+  .about-float-card {
+    animation: none;
+    transition: none;
+  }
+
+  .about-card:hover { transform: none; }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
