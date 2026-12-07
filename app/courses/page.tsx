@@ -207,40 +207,51 @@ export default function CoursesPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <RevealSection className="relative isolate overflow-hidden rounded-[2rem] bg-[#07111f] px-5 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_10%,_rgba(34,211,238,0.22),_transparent_36%),radial-gradient(ellipse_at_72%_100%,_rgba(99,102,241,0.16),_transparent_40%)]" />
-        <div aria-hidden="true" className="particle-field" />
-        <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
-        <div className="min-w-0 lg:col-span-5">
-          <div className="hidden lg:block">
-            <Badge className="border border-cyan-200/20 bg-cyan-300/10 text-cyan-100">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
-            <h1 className="mt-4 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
-            <p className="mt-3 max-w-2xl leading-6 text-slate-300">{landingText("hero.description", t("catalog.heroDescription"))}</p>
+    <div className="mx-auto w-full max-w-screen-2xl px-3 pb-8 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+      <RevealSection className="reference-hero relative isolate min-h-[620px] overflow-hidden rounded-[2rem] border border-[#e8e1d5] bg-[#f8f7f4] shadow-[0_24px_70px_-42px_rgba(11,22,37,.45)] sm:min-h-[660px] lg:min-h-[690px]">
+        <Image src="/academic-economics-hero.webp" alt="A globe, economics textbooks and a supply and demand graph on a university study desk" fill priority sizes="(max-width: 1024px) 100vw, 92vw" className="reference-hero-art object-cover object-[65%_center]" />
+        <div className="reference-hero-wash absolute inset-0" aria-hidden="true" />
+        <div className="relative z-10 flex min-h-[620px] max-w-[760px] flex-col justify-center px-6 py-9 sm:min-h-[660px] sm:px-10 sm:py-12 lg:min-h-[690px] lg:px-12 lg:py-14">
+          <div className="inline-flex w-fit items-center gap-3 text-[#0b1625]">
+            <GraduationCap aria-hidden="true" className="h-9 w-9 text-[#b88628]" />
+            <span className="text-xs font-bold uppercase tracking-[0.16em] sm:text-sm">{language === "bn" ? "ইকোনমিকস স্টাডিজ" : "Economics Studies"}</span>
           </div>
-          <h1 className="max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:hidden">{language === "bn" ? "বইয়ের গণ্ডি পেরিয়ে, সীমাহীন জ্ঞানের পথে।" : "Beyond Books, Beyond Boundaries."}</h1>
-          <div className="relative mt-4 max-w-xl lg:mt-6">
-            <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("catalog.search")}
-              aria-label={t("catalog.search")}
-              className="h-12 rounded-2xl border-white/15 bg-white/10 pl-11 text-white placeholder:text-slate-400 focus-visible:ring-cyan-300"
-            />
-            {query ? (
-              <button type="button" onClick={() => setQuery("")} className="absolute right-3 top-2.5 rounded-lg px-2 py-1 text-xs font-bold text-cyan-100 hover:bg-white/10" aria-label={t("catalog.clearSearch")}>{t("catalog.clearSearch")}</button>
-            ) : null}
+          <h1 className="reference-hero-title mt-5 max-w-[680px] font-serif text-[2.65rem] font-bold leading-[1.02] tracking-[-.045em] text-[#0b1625] sm:text-6xl lg:text-[5.25rem]">
+            {landingText("hero.headline", language === "bn" ? "অর্থনীতি শিখুন। চিন্তার দিগন্ত ছাড়িয়ে।" : "Learn Economics. Think Beyond.")}
+          </h1>
+          <p className="mt-5 max-w-[680px] text-base leading-8 text-[#24364c] sm:text-lg">
+            {landingText("hero.description", language === "bn" ? "অর্থনীতিকে জানুন, বুঝুন এবং নিজের ভবিষ্যৎকে আরও সমৃদ্ধ করুন।" : "Understand the forces shaping our world and build the confidence to shape what comes next.")}
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3 sm:gap-4">
+            <Button asChild className="min-h-14 rounded-2xl bg-[#1555d9] px-6 text-base font-bold text-white shadow-lg shadow-blue-900/15 transition hover:-translate-y-0.5 hover:bg-blue-700 sm:px-8">
+              <Link href="#course-catalog"><BookOpenCheck className="mr-2 h-5 w-5" />{language === "bn" ? "কোর্স দেখুন" : "Explore Courses"}<ArrowRight className="ml-2 h-4 w-4" /></Link>
+            </Button>
+            <Button asChild variant="outline" className="min-h-14 rounded-2xl border-[#24364c]/40 bg-white/80 px-6 text-base font-bold text-[#0b1625] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:px-8">
+              <Link href="/books"><BookOpenCheck className="mr-2 h-5 w-5" />{language === "bn" ? "বই দেখুন" : "Browse Books"}</Link>
+            </Button>
           </div>
-          {query ? (
-            <p role="status" aria-live="polite" className="mt-3 max-w-xl rounded-xl border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-sm text-cyan-100">
-              {t("catalog.searching")}: <strong className="text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.found")}`}
-            </p>
-          ) : null}
-        </div>
-        <div className="hidden min-w-0 lg:col-span-7 lg:block"><HeroShowcase showcase={heroShowcase} /></div>
+          <div className="mt-9 grid max-w-[720px] grid-cols-2 gap-x-4 gap-y-4 border-t border-[#0b1625]/10 pt-6 sm:grid-cols-4 sm:gap-x-5">
+            {[
+              { icon: BookOpenCheck, en: "High-quality courses", bn: "মানসম্মত কোর্স" },
+              { icon: BookOpenCheck, en: "Academic books", bn: "একাডেমিক বই" },
+              { icon: Sparkles, en: "AI tutor support", bn: "এআই টিউটর সহায়তা" },
+              { icon: Award, en: "Practice & assignments", bn: "অনুশীলন ও অ্যাসাইনমেন্ট" },
+            ].map(({ icon: Icon, en, bn }) => <div key={en} className="flex items-center gap-2.5 text-sm font-semibold leading-5 text-[#1d2d42]"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#b88628]/10 text-[#b88628]"><Icon className="h-5 w-5" /></span><span>{language === "bn" ? bn : en}</span></div>)}
+          </div>
         </div>
       </RevealSection>
+      <section aria-label={language === "bn" ? "শেখার বিশেষত্ব" : "Learning values"} className="reference-values mt-5 grid gap-3 rounded-[1.75rem] border border-white bg-white/90 p-4 shadow-[0_18px_50px_-36px_rgba(11,22,37,.38)] sm:grid-cols-2 sm:p-6 lg:grid-cols-4 lg:gap-0 lg:p-7">
+        {[
+          { icon: GraduationCap, en: "Quality Learning for Economics", bn: "অর্থনীতির মানসম্মত শিক্ষা" },
+          { icon: BookOpenCheck, en: "Structured Courses", bn: "সুশৃঙ্খল কোর্স" },
+          { icon: BookOpenCheck, en: "Academic Resources", bn: "একাডেমিক রিসোর্স" },
+          { icon: Award, en: "Student-Focused Learning", bn: "শিক্ষার্থী-কেন্দ্রিক শিক্ষা" },
+        ].map(({ icon: Icon, en, bn }, index) => <div key={en} className={`flex min-h-[76px] items-center gap-4 px-3 text-[#14253a] sm:px-5 lg:px-7 ${index > 0 ? "lg:border-l lg:border-[#cbd5e1]" : ""}`}><Icon aria-hidden="true" className="h-11 w-11 shrink-0 text-[#b88628]" strokeWidth={1.6} /><span className="max-w-40 text-lg font-semibold leading-7">{language === "bn" ? bn : en}</span></div>)}
+      </section>
+      {heroShowcase.items.length ? <RevealSection className="mt-10 rounded-[1.75rem] border border-slate-200/80 bg-white/75 p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900/75">
+        <div className="mb-4"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#b88628]">{language === "bn" ? "সর্বশেষ আপডেট" : "From our learning team"}</p><h2 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{language === "bn" ? "ক্লাস, কোর্স ও গুরুত্বপূর্ণ খবর" : "Course highlights and important updates"}</h2></div>
+        <HeroShowcase showcase={heroShowcase} />
+      </RevealSection> : null}
 
       <section aria-labelledby="quick-select-heading" className="mt-5">
         <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
@@ -278,7 +289,8 @@ export default function CoursesPage() {
         </button>
       </section> : null}
 
-      {contentMode !== "books" ? <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
+      {contentMode !== "books" ? <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
+        <label className="relative block w-full text-xs font-semibold text-slate-600 dark:text-slate-300 sm:min-w-[260px] sm:flex-1">{t("catalog.search")}<Search className="pointer-events-none absolute left-3 top-[2.15rem] h-4 w-4 text-slate-400" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("catalog.search")} aria-label={t("catalog.search")} className="mt-1.5 h-11 rounded-xl pl-9" /></label>
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> {t("catalog.filter")}
         </div>
