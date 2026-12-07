@@ -21,7 +21,8 @@ const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
-type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: Array<{ level: string }> }
+type CatalogBook = { id: string; title: string; author: string; category: string; level: string; price: number; discount: number }
+type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: CatalogBook[] }
 const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 const topClassStyles = {
   HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
@@ -82,7 +83,7 @@ export default function CoursesPage() {
   const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
   const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
-  const [books, setBooks] = useState<Array<{ level: string }>>([])
+  const [books, setBooks] = useState<CatalogBook[]>([])
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -384,6 +385,26 @@ export default function CoursesPage() {
         )}
       </RevealSection>
       </div>
+      {books.length ? <RevealSection className="mt-12 border-t border-slate-200 pt-10 dark:border-slate-800">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{language === "bn" ? "বইয়ের সংগ্রহ" : "From our bookshelf"}</p>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 dark:text-white">{language === "bn" ? "পড়াশোনার জন্য বই" : "Books for your studies"}</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{language === "bn" ? "কোর্সের পাশাপাশি বইও দেখে নিন।" : "Explore books alongside your courses."}</p>
+          </div>
+          <Button asChild variant="outline" className="rounded-full dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <Link href="/books">{language === "bn" ? "সব বই দেখুন" : "View all books"}<ArrowRight className="ml-2 h-4 w-4" /></Link>
+          </Button>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+          {books.slice(0, 4).map((book) => <Link key={book.id} href={`/books/${encodeURIComponent(book.id)}`} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${localizedTerm(book.level, language, t)}` : ""}</span>
+            <h3 className="mt-2 line-clamp-2 min-h-12 font-serif text-base font-bold text-slate-950 group-hover:text-cyan-800 dark:text-white dark:group-hover:text-cyan-300 sm:text-lg">{book.title}</h3>
+            {book.author ? <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{book.author}</p> : null}
+            <p className="mt-4 text-sm font-black text-slate-900 dark:text-slate-100">৳{formatNumber(Math.round(book.price * (100 - book.discount) / 100), language)}</p>
+          </Link>)}
+        </div>
+      </RevealSection> : null}
     </div>
   )
 }
