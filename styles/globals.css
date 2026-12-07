@@ -59,7 +59,7 @@
 
 @layer base {
   :root {
-    --font-sans: Arial, Helvetica, sans-serif;
+    --font-sans: "Inter", "Noto Sans Bengali", "Nirmala UI", "Vrinda", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: Consolas, 'Courier New', monospace;
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
@@ -163,11 +163,13 @@ html[lang="bn"] body {
   }
   body {
     @apply bg-background text-foreground;
+    line-height: 1.55;
     background-image:
       radial-gradient(circle at 8% 4%, rgba(34, 211, 238, 0.06), transparent 24rem),
       radial-gradient(circle at 92% 14%, rgba(99, 102, 241, 0.055), transparent 28rem),
       linear-gradient(180deg, #fbfdff 0%, #f8fafc 100%);
   }
+  html[lang="bn"] body { line-height: 1.75; }
   ::selection {
     background: rgba(34, 211, 238, 0.28);
     color: #0f172a;

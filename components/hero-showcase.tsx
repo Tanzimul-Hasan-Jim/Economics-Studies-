@@ -32,7 +32,7 @@ function RotatingPanel({ items, interval, autoRotate, language, side }: { items:
   }, [autoRotate, items, interval, side])
   if (!items.length) return null
   const item = items[index % items.length]
-  const panelColors = side === "left" ? "border-violet-400/80 from-blue-950/95 via-indigo-950/90 to-cyan-950/90 shadow-violet-500/20" : "border-emerald-400/80 from-emerald-950/95 via-teal-950/90 to-cyan-950/90 shadow-emerald-500/20"
+  const panelColors = "border-white/15 from-slate-900 via-slate-900 to-slate-800 shadow-slate-950/10"
 
   if (item.type === "image") {
     return <article data-slide-id={item.id} data-slide-type="image" className={`relative isolate h-full w-full min-w-0 min-h-[18rem] overflow-hidden rounded-[1.5rem] border-2 bg-slate-900 shadow-xl sm:min-h-[19.25rem] ${panelColors}`}>
@@ -44,13 +44,16 @@ function RotatingPanel({ items, interval, autoRotate, language, side }: { items:
 
   const category = categoryLabels[item.category]
   const Icon = category.icon
-  return <article data-slide-id={item.id} data-slide-type="text" className={`relative isolate flex h-full w-full min-w-0 min-h-[18rem] flex-col justify-between overflow-hidden rounded-[1.5rem] border-2 bg-gradient-to-br p-5 text-white shadow-xl sm:min-h-[19.25rem] sm:p-6 ${panelColors}`}>
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(34,211,238,0.25),transparent_38%),linear-gradient(120deg,rgba(2,6,23,0.15),rgba(2,6,23,0.62))]" />
+  return <article data-slide-id={item.id} data-slide-type="text" className={`relative isolate flex h-full w-full min-w-0 min-h-[16rem] flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-br p-5 text-white shadow-md sm:min-h-[17rem] sm:p-6 ${panelColors}`}>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(2,6,23,0.08),rgba(2,6,23,0.28))]" />
     <div key={item.id} className="relative z-10 flex h-full min-h-[15rem] animate-in fade-in duration-700 flex-col justify-between">
-      <span className="inline-flex w-fit max-w-[90%] items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold backdrop-blur"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" />{category[language]}</span>
+      <span className="inline-flex w-fit max-w-[90%] items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white">
+        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span>{category[language]}</span>
+      </span>
       <div className="max-w-[92%]">
-        <h2 className="text-xl font-black leading-tight tracking-tight sm:text-2xl">{item.title[language]}</h2>
-        <p className="mt-2 max-w-sm text-sm leading-6 text-slate-200">{item.description[language]}</p>
+        <h2 className="text-xl font-black leading-tight tracking-tight text-white sm:text-2xl">{item.title[language]}</h2>
+        <p className="mt-2 max-w-sm text-sm leading-6 text-slate-100">{item.description[language]}</p>
       </div>
     </div>
   </article>

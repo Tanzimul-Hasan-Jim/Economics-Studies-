@@ -20,9 +20,13 @@ function assertSafeLocalDatabaseTarget(databaseUrl: string | undefined, label: s
         : "local"
   if (!databaseUrl) throw new Error(`${label} is required for local development and tests.`)
   const hostname = new URL(databaseUrl).hostname.toLowerCase()
+  const parsedUrl = new URL(databaseUrl)
   const localHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)
   if (mode === "local" && !localHost && appMode !== "production" && vercelMode !== "production") {
     throw new Error(`Refusing an unclassified/local Prisma command against non-local database host '${hostname}'. Set APP_ENV=production only for an explicitly intended production command.`)
+  }
+  if (mode === "test" && (!localHost || !/(^|[-_])test($|[-_])/i.test(decodeURIComponent(parsedUrl.pathname.replace(/^\//, ""))))) {
+    throw new Error("Automated tests and Prisma commands require a dedicated local PostgreSQL database with 'test' in its name.")
   }
   if ((mode === "preview" || mode === "staging") && !localHost && process.env.DATABASE_TARGET !== mode) {
     throw new Error(`Set DATABASE_TARGET=${mode} after verifying the isolated ${mode} database before running Prisma commands.`)

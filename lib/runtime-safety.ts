@@ -15,6 +15,10 @@ export function externalSideEffectsAllowed(env: NodeJS.ProcessEnv = process.env)
   return getRuntimeMode(env) === "production"
 }
 
+export function remoteObjectStorageAllowed(env: NodeJS.ProcessEnv = process.env, configured = true) {
+  return configured && externalSideEffectsAllowed(env)
+}
+
 export async function runExternalSideEffect<T>(action: () => Promise<T>, env: NodeJS.ProcessEnv = process.env) {
   if (!externalSideEffectsAllowed(env)) return { allowed: false as const }
   return { allowed: true as const, value: await action() }
@@ -26,6 +30,7 @@ export function assertSafeLocalDatabaseTarget(databaseUrl: string | undefined, e
   if (!databaseUrl) throw new Error("DATABASE_URL is required for local development and tests.")
   let hostname: string
   try { hostname = new URL(databaseUrl).hostname.toLowerCase() } catch { throw new Error("DATABASE_URL must be a valid PostgreSQL URL.") }
+  const parsedUrl = new URL(databaseUrl)
   const localHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)
   if (mode === "preview" || mode === "staging") {
     if (!localHost && env.DATABASE_TARGET !== mode) {
@@ -35,5 +40,8 @@ export function assertSafeLocalDatabaseTarget(databaseUrl: string | undefined, e
   }
   if (!localHost) {
     throw new Error(`Refusing ${mode} database access to non-local host '${hostname}'. Use a dedicated local database.`)
+  }
+  if (mode === "test" && !/(^|[-_])test($|[-_])/i.test(decodeURIComponent(parsedUrl.pathname.replace(/^\//, "")))) {
+    throw new Error("Automated tests require a dedicated local PostgreSQL database with 'test' in its name, such as economics_studies_test.")
   }
 }

@@ -4,12 +4,17 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { Files, FilesError } from "files-sdk"
 import { neon } from "files-sdk/neon"
+import { remoteObjectStorageAllowed } from "@/lib/runtime-safety"
 
 export const OBJECT_STORAGE_BUCKET = "assets"
 
 export class ObjectStorageConfigError extends Error {}
 
 let cachedFiles: Files | undefined
+
+function shouldUseRemoteObjectStorage() {
+  return remoteObjectStorageAllowed(process.env, hasObjectStorageConfig())
+}
 
 export function hasObjectStorageConfig() {
   return Boolean(
@@ -47,7 +52,7 @@ export async function putStoredObject(
   bytes: Buffer,
   contentType: string,
 ) {
-  if (hasObjectStorageConfig()) {
+  if (shouldUseRemoteObjectStorage()) {
     await getFilesClient().upload(storageKey, bytes, { contentType })
     return
   }
@@ -64,7 +69,7 @@ export async function putStoredObject(
 }
 
 export async function readStoredObject(storageKey: string): Promise<Buffer | null> {
-  if (hasObjectStorageConfig()) {
+  if (shouldUseRemoteObjectStorage()) {
     try {
       const file = await getFilesClient().download(storageKey)
       return Buffer.from(await file.arrayBuffer())
@@ -86,7 +91,7 @@ export async function readStoredObject(storageKey: string): Promise<Buffer | nul
 }
 
 export async function deleteStoredObject(storageKey: string) {
-  if (hasObjectStorageConfig()) {
+  if (shouldUseRemoteObjectStorage()) {
     try {
       await getFilesClient().delete(storageKey)
     } catch (error) {

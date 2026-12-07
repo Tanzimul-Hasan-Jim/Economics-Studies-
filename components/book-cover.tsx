@@ -1,0 +1,55 @@
+"use client"
+
+import Image from "next/image"
+import { BookOpen } from "lucide-react"
+import { useState } from "react"
+
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
+
+type BookCoverProps = {
+  title: string
+  author: string
+  category: string
+  level: string
+  edition: string
+  image: string
+  isDemo?: boolean
+}
+
+function coverPalette(level: string) {
+  if (level === "HSC") return "from-slate-800 via-blue-950 to-slate-950"
+  if (level === "Honours") return "from-slate-800 via-indigo-950 to-slate-950"
+  if (level === "Masters") return "from-slate-800 via-teal-950 to-slate-950"
+  return "from-slate-800 via-cyan-950 to-slate-950"
+}
+
+export function BookCover({ title, author, category, level, edition, image, isDemo = false }: BookCoverProps) {
+  const [failed, setFailed] = useState(false)
+  const imageUrl = googleDriveImageUrlFromShareLink(image) ?? image
+  const showImage = Boolean(imageUrl && !failed)
+
+  return (
+    <div className="relative mx-auto aspect-[2/3] w-full max-w-[290px] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      {showImage ? (
+        <Image src={imageUrl} alt={`${title} cover`} fill sizes="(max-width: 640px) 45vw, 290px" unoptimized className="object-cover" onError={() => setFailed(true)} />
+      ) : (
+        <div aria-hidden="true" className={`relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-br p-4 text-white ${coverPalette(level)}`}>
+          <div className="absolute -right-12 top-10 h-40 w-40 rounded-full border border-white/15" />
+          <div className="absolute -right-5 top-16 h-28 w-28 rounded-full border border-white/15" />
+          <div className="relative flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-white/75">
+            <BookOpen aria-hidden="true" className="h-4 w-4" /> Economics Studies
+          </div>
+          <div className="relative">
+            <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200">{category}</span>
+            <h3 className="mt-2 line-clamp-4 font-serif text-xl font-black leading-tight sm:text-2xl">{title}</h3>
+            <p className="mt-2 line-clamp-2 text-[11px] text-slate-200">{author}</p>
+          </div>
+          <span className="relative border-t border-white/20 pt-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/70">
+            {level}{edition ? ` · ${edition}` : " · Study guide"}
+          </span>
+        </div>
+      )}
+      {isDemo ? <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-800 shadow">Sample</span> : null}
+    </div>
+  )
+}

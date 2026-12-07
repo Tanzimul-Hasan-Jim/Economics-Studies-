@@ -7,8 +7,12 @@
 /.next/
 /.next-db-build/
 /.next-production-check/
+/.next-audit/
 /generated/prisma/
 /out/
+/test-results/
+/playwright-report/
+/artifacts/
 
 # production
 /build
