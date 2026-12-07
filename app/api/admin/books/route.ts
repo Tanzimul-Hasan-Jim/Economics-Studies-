@@ -25,6 +25,11 @@ export async function PUT(request: Request) {
   const current = await getLandingPageSettings()
   const parsed = landingPageSchema.safeParse({ ...current, books: body?.books })
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid book catalog." }, { status: 400 })
-  await saveLandingPageSettings(parsed.data)
-  return NextResponse.json({ books: parsed.data.books })
+  const saved = await saveLandingPageSettings(parsed.data)
+  const savedBooks = saved.books
+  if (JSON.stringify(savedBooks) !== JSON.stringify(parsed.data.books)) {
+    console.error("Book catalog read-back did not match the submitted catalog.")
+    return NextResponse.json({ error: "The book catalog could not be confirmed after saving. Please reload and try again." }, { status: 500 })
+  }
+  return NextResponse.json({ books: savedBooks })
 }

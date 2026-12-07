@@ -6,6 +6,7 @@ export async function getLandingPageSettings(): Promise<LandingPageSettings> {
   return config ? landingPageSchema.parse(config.settings) : defaultLandingPageSettings
 }
 
-export async function saveLandingPageSettings(settings: LandingPageSettings): Promise<void> {
+export async function saveLandingPageSettings(settings: LandingPageSettings): Promise<LandingPageSettings> {
   await prisma.landingPageConfiguration.upsert({ where: { id: 1 }, create: { id: 1, settings: settings as never }, update: { settings: settings as never } })
+  return getLandingPageSettings()
 }

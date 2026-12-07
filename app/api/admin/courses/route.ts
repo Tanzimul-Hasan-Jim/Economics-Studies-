@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { courses as catalogCourses } from "@/lib/site-data"
-import { deleteOwnedCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, mergeLocalizedCourseContent, saveOwnedCourse, type ManagedCourse } from "@/lib/course-store"
+import { deleteOwnedCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, saveOwnedCourse, type ManagedCourse } from "@/lib/course-store"
 import { dispatchCourseNotifications } from "@/lib/course-notifications"
 import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
