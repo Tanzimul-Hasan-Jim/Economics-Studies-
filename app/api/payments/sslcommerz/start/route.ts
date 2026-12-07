@@ -8,6 +8,7 @@ import { getUserEnrollments } from "@/lib/learning"
 import { createPaymentRequest, getPaymentReviewMode } from "@/lib/payment-store"
 import { prisma } from "@/lib/prisma"
 import { getSslCommerzSiteUrl, sslCommerzConfigured, sslCommerzGatewayUrl } from "@/lib/sslcommerz"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -20,8 +21,12 @@ export async function POST(request: Request) {
   if (reviewMode !== "gateway" && reviewMode !== "both") return NextResponse.json({ error: "Online gateway checkout is currently switched off." }, { status: 409 })
   if (!sslCommerzConfigured()) return NextResponse.json({ error: "The administrator has not configured the payment gateway yet." }, { status: 503 })
 
-  let body: unknown
-  try { body = await request.json() } catch { return NextResponse.json({ error: "Submit a valid course and phone number." }, { status: 400 }) }
+  const result = await readBoundedJson(request, 4 * 1024)
+  if (!result.ok) {
+    const error = boundedJsonError(result)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const body = result.value
   const courseId = typeof body === "object" && body !== null && "courseId" in body && typeof body.courseId === "string" ? body.courseId.trim() : ""
   const phone = typeof body === "object" && body !== null && "phone" in body && typeof body.phone === "string" ? body.phone.trim() : ""
   if (!courseId || !/^[+0-9()\s-]{7,24}$/.test(phone)) return NextResponse.json({ error: "Enter a valid mobile number for the gateway checkout." }, { status: 400 })

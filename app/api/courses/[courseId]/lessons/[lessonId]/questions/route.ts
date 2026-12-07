@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { deleteExpiredLessonQuestions, getUnansweredLessonQuestionExpiry } from "@/lib/lesson-questions"
 import { getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { prisma } from "@/lib/prisma"
@@ -75,7 +76,12 @@ export async function POST(
     return NextResponse.json({ error: "Only enrolled students can ask lesson questions." }, { status: 403 })
   }
 
-  const parsed = questionSchema.safeParse(await request.json().catch(() => null))
+  const body = await readBoundedJson(request, 4 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = questionSchema.safeParse(body.value)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Write a question before sending." }, { status: 400 })
   }

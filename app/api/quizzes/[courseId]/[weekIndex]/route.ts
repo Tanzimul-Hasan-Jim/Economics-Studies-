@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { omitKeys } from "@/lib/utils"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getCourses, type CourseQuiz } from "@/lib/course-store"
@@ -116,7 +117,12 @@ export async function POST(
   if (!context) return NextResponse.json({ error: "Quiz not found." }, { status: 404 })
   if (!(await requireStudentEnrollment(user.id, courseId))) return NextResponse.json({ error: "Enroll in this course to take its quiz." }, { status: 403 })
 
-  const parsed = submissionSchema.safeParse(await request.json())
+  const body = await readBoundedJson(request, 32 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = submissionSchema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: "Invalid quiz request." }, { status: 400 })
   if (parsed.data.action === "start") {
     const existing = await getQuizAttempt(user.id, courseId, context.weekIndex)

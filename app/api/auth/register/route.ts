@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { createUser } from "@/lib/auth"
 import { deleteSiteImage, saveSiteImage, SiteImageValidationError, siteImageFilename } from "@/lib/site-image-store"
-import { consumeRateLimit, requestBodyTooLarge } from "@/lib/request-guards"
+import { boundedJsonError, consumeRateLimit, readBoundedJson, requestBodyTooLarge } from "@/lib/request-guards"
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters long."),
@@ -20,9 +20,17 @@ export async function POST(request: Request) {
     if (requestBodyTooLarge(request, 5 * 1024 * 1024 + 64 * 1024)) return NextResponse.json({ error: "Profile image must be 5 MB or smaller." }, { status: 413 })
     const isMultipart = request.headers.get("content-type")?.includes("multipart/form-data") ?? false
     const formData = isMultipart ? await request.formData() : null
-    const body = formData
-      ? { name: formData.get("name"), email: formData.get("email"), phoneNumber: formData.get("phoneNumber"), password: formData.get("password") }
-      : await request.json()
+    let body: unknown
+    if (formData) {
+      body = { name: formData.get("name"), email: formData.get("email"), phoneNumber: formData.get("phoneNumber"), password: formData.get("password") }
+    } else {
+      const json = await readBoundedJson(request, 8 * 1024)
+      if (!json.ok) {
+        const error = boundedJsonError(json)
+        return NextResponse.json({ error: error.message }, { status: error.status })
+      }
+      body = json.value
+    }
     const parsed = registerSchema.safeParse(body)
 
     if (!parsed.success) {

@@ -5,7 +5,7 @@ import { z } from "zod"
 
 import { createUserSession, ensureBootstrapAdmin, getUserByEmail, shouldUseSecureCookie, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { consumeRateLimit } from "@/lib/request-guards"
+import { boundedJsonError, consumeRateLimit, readBoundedJson } from "@/lib/request-guards"
 
 const loginSchema = z.object({
   email: z.string().trim().email("Please provide a valid email address."),
@@ -15,8 +15,12 @@ const loginSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const parsed = loginSchema.safeParse(body)
+    const body = await readBoundedJson(request, 4 * 1024)
+    if (!body.ok) {
+      const error = boundedJsonError(body)
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    const parsed = loginSchema.safeParse(body.value)
 
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid credentials." }, { status: 400 })

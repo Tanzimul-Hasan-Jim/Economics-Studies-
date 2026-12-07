@@ -8,6 +8,7 @@ import { getQuizAttempts } from "@/lib/quiz-store"
 import { sendLearningEmail, smtpConfigured } from "@/lib/email"
 import { prisma } from "@/lib/prisma"
 import { omitKeys } from "@/lib/utils"
+import { selectNotificationBatch } from "@/lib/notification-batch"
 import type { LocalizedText } from "@/lib/i18n/types"
 
 let operationQueue: Promise<void> = Promise.resolve()
@@ -740,6 +741,7 @@ export function getAdminLearningNotifications(adminId: string) {
 export type DispatchOptions = string | { courseId?: string; recipientId?: string; recipientIds?: string[]; eventIds?: string[] }
 
 export function dispatchDueLearningNotifications(options?: DispatchOptions) {
+  const batchSize = 50
   const courseId = typeof options === "string" ? options : options?.courseId
   const recipientId = typeof options === "string" ? undefined : options?.recipientId
   const recipientIds = typeof options === "string" ? undefined : options?.recipientIds ? new Set(options.recipientIds) : undefined
@@ -754,16 +756,20 @@ export function dispatchDueLearningNotifications(options?: DispatchOptions) {
     const sentSet = new Set(record.sent)
     const users = await readUsers()
     const userById = new Map(users.map((user) => [user.id, user]))
+    const eligibleEvents = events.filter((event) => {
+      if (courseId && event.courseId !== courseId) return false
+      if (recipientId && event.recipientId !== recipientId) return false
+      if (recipientIds && !recipientIds.has(event.recipientId)) return false
+      if (eventIds && !eventIds.has(event.id)) return false
+      return Boolean(userById.get(event.recipientId)) && !sentSet.has(deliveryKey(event))
+    })
+    const { batch, remaining } = selectNotificationBatch(eligibleEvents, batchSize)
     let sent = 0
     const failures: string[] = []
-    for (const event of events) {
-      if (courseId && event.courseId !== courseId) continue
-      if (recipientId && event.recipientId !== recipientId) continue
-      if (recipientIds && !recipientIds.has(event.recipientId)) continue
-      if (eventIds && !eventIds.has(event.id)) continue
+    for (const event of batch) {
       const recipient = userById.get(event.recipientId)
       const eventKey = deliveryKey(event)
-      if (!recipient || sentSet.has(eventKey)) continue
+      if (!recipient) continue
       try {
         const baseUrl = process.env.SITE_URL?.trim() || "http://localhost:3000"
         const actionUrl = new URL(event.href, baseUrl).toString()
@@ -776,11 +782,14 @@ export function dispatchDueLearningNotifications(options?: DispatchOptions) {
         await recordEmailDelivery(eventKey)
         sent += 1
       } catch (error) {
-        console.error(`Unable to deliver learning notification ${event.id}.`, error)
+        console.error("Unable to deliver learning notification email.", {
+          kind: event.kind,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        })
         failures.push(event.id)
       }
     }
     if (failures.length) throw new Error(`Some learning notification emails could not be sent (${failures.length}). Check the SMTP configuration and server logs.`)
-    return { sent, configured: true }
+    return { sent, configured: true, remaining }
   })
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { consumePasswordReset } from "@/lib/password-reset"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 
 export const dynamic = "force-dynamic"
 
@@ -11,7 +12,12 @@ const schema = z.object({
 })
 
 export async function POST(request: Request) {
-  const parsed = schema.safeParse(await request.json().catch(() => null))
+  const body = await readBoundedJson(request, 4 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = schema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid reset request." }, { status: 400 })
 
   try {

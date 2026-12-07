@@ -3,6 +3,7 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/auth"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { prisma } from "@/lib/prisma"
 import { getPublicCourses } from "@/lib/course-store"
 
@@ -66,7 +67,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cou
   const course = (await getPublicCourses()).find((item) => item.id === courseId)
   if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
-  const parsed = reviewSchema.safeParse(await request.json().catch(() => null))
+  const body = await readBoundedJson(request, 8 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = reviewSchema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a rating and review." }, { status: 400 })
 
   const enrollment = await prisma.enrollment.findUnique({ where: { userId_courseId: { userId: user.id, courseId } } })

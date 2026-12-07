@@ -157,6 +157,10 @@ html[lang="bn"] body {
   * {
     @apply border-border;
   }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
   body {
     @apply bg-background text-foreground;
     background-image:
@@ -167,6 +171,17 @@ html[lang="bn"] body {
   ::selection {
     background: rgba(34, 211, 238, 0.28);
     color: #0f172a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

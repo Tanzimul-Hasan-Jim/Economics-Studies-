@@ -11,12 +11,15 @@ import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { prisma } from "@/lib/prisma"
 import { getAssignments } from "@/lib/assignment-store"
 import { getVisibleShowcaseItems } from "@/lib/hero-showcase-data"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
+import { getAssistantContextNeeds } from "@/lib/assistant-context-policy"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
 export async function GET() {
-  return NextResponse.json({ available: Boolean(process.env.GEMINI_API_KEY?.trim()) }, {
+  return NextResponse.json({ available: externalSideEffectsAllowed() && Boolean(process.env.GEMINI_API_KEY?.trim()) }, {
     headers: { "Cache-Control": "no-store" },
   })
 }
@@ -52,20 +55,21 @@ function isRateLimited(userId: string) {
   return false
 }
 
-async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
+async function getStudyContext(userId: string | undefined, role: "STUDENT" | "ADMIN" | undefined, messages: Array<{ content: string }>) {
+  const needs = getAssistantContextNeeds(messages)
   const [courses, enrollments, paymentSettings, paymentReviewMode, landingPage, assignmentData, announcements] = await Promise.all([
     getPublicCourses(),
     role === "STUDENT" && userId ? getUserEnrollments(userId) : Promise.resolve([]),
-    getPaymentSettings(),
-    getPaymentReviewMode(),
-    getLandingPageSettings(),
-    getAssignments(),
-    prisma.liveAnnouncement.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
+    needs.payments ? getPaymentSettings() : Promise.resolve(null),
+    needs.payments ? getPaymentReviewMode() : Promise.resolve(null),
+    needs.books || needs.homepage ? getLandingPageSettings() : Promise.resolve(null),
+    needs.assignments ? getAssignments() : Promise.resolve(null),
+    needs.announcements ? prisma.liveAnnouncement.findMany({ orderBy: { createdAt: "desc" }, take: 20 }) : Promise.resolve([]),
   ])
   const enrolledCoursesById = new Map(enrollments.map((enrollment) => [enrollment.courseId, enrollment]))
   const publicCourseIds = new Set(courses.map((course) => course.id))
   const courseContext = await Promise.all(courses.map(async (course) => {
-    const learningPlan = await getCourseLearningPlan(course.id)
+    const learningPlan = needs.learningPlans ? await getCourseLearningPlan(course.id) : []
     const enrollment = enrollments.find((item) => item.courseId === course.id)
     return {
       id: course.id,
@@ -88,9 +92,8 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
       shortDescription: course.shortDescription,
       description: course.description,
       features: "features" in course ? course.features : [],
-      learningOutcomes: course.learningOutcomes,
-      curriculum: course.curriculum,
-      learningPlan: learningPlan.map((week) => ({
+      ...(needs.learningPlans ? { learningOutcomes: course.learningOutcomes, curriculum: course.curriculum } : {}),
+      ...(needs.learningPlans ? { learningPlan: learningPlan.map((week) => ({
         week: week.index + 1,
         title: week.title,
         startAt: week.startAt,
@@ -106,7 +109,7 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
           questionCount: week.quiz.questionCount,
           practice: week.quiz.practice,
         } : null,
-      })),
+      })) } : {}),
       priceBdt: course.finalPrice,
       originalPriceBdt: course.price,
       discountPercent: course.discount,
@@ -117,11 +120,11 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
       progress: enrollment
         ? `${enrollment.completedLessonIds.length} lessons completed`
         : undefined,
-      paymentReference: getCoursePaymentCode(course.id),
+      ...(needs.payments ? { paymentReference: getCoursePaymentCode(course.id) } : {}),
       enrollmentUrl: `/courses/${encodeURIComponent(course.id)}/enroll`,
     }
   }))
-  const assignments = assignmentData.assignments
+  const assignments = (assignmentData?.assignments ?? [])
     .filter((assignment) => publicCourseIds.has(assignment.courseId) && (!userId || role === "ADMIN" || enrolledCoursesById.has(assignment.courseId)))
     .map((assignment) => ({
       title: assignment.title,
@@ -131,21 +134,23 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
       maxMarks: assignment.maxMarks,
       latePenaltyPercent: assignment.latePenaltyPercent,
     }))
-  const showcaseItems = getVisibleShowcaseItems(landingPage.heroShowcase.items, "left")
-  const rightItems = getVisibleShowcaseItems(landingPage.heroShowcase.items, "right")
-  const homepage = {
-    hero: landingPage.hero,
-    highlights: landingPage.highlights,
-    categories: landingPage.categories,
-    courseSection: landingPage.courses,
-    benefits: landingPage.benefits,
-    closing: landingPage.closing,
-    localizedContent: landingPage.localizedContent,
-    showcase: [...showcaseItems, ...rightItems].map((item) => ({ category: item.category, title: item.title, description: item.description, actionLabel: item.actionLabel, actionUrl: item.actionUrl })),
-  }
+  const homepage = landingPage && needs.homepage ? (() => {
+    const showcaseItems = getVisibleShowcaseItems(landingPage.heroShowcase.items, "left")
+    const rightItems = getVisibleShowcaseItems(landingPage.heroShowcase.items, "right")
+    return {
+      hero: landingPage.hero,
+      highlights: landingPage.highlights,
+      categories: landingPage.categories,
+      courseSection: landingPage.courses,
+      benefits: landingPage.benefits,
+      closing: landingPage.closing,
+      localizedContent: landingPage.localizedContent,
+      showcase: [...showcaseItems, ...rightItems].map((item) => ({ category: item.category, title: item.title, description: item.description, actionLabel: item.actionLabel, actionUrl: item.actionUrl })),
+    }
+  })() : undefined
   return {
     role: role ?? "GUEST",
-    books: landingPage.books.filter((book) => book.published).map((book) => ({
+    ...(needs.books ? { books: (landingPage?.books ?? []).filter((book) => book.published).map((book) => ({
       title: book.title,
       author: book.author,
       category: book.category,
@@ -159,26 +164,26 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
       inStock: book.inStock,
       description: book.description,
       detailsUrl: `/books/${encodeURIComponent(book.id)}`,
-    })),
+    })) } : {}),
     courses: courseContext,
-    assignments,
-    announcements: announcements.map((announcement) => ({
+    ...(needs.assignments ? { assignments } : {}),
+    ...(needs.announcements ? { announcements: announcements.map((announcement) => ({
       title: announcement.title,
       message: announcement.message,
       titleBn: announcement.titleBn,
       messageBn: announcement.messageBn,
       category: announcement.category,
       createdAt: announcement.createdAt.toISOString(),
-    })),
-    homepage,
-    payment: {
+    })) } : {}),
+    ...(homepage ? { homepage } : {}),
+    ...(needs.payments ? { payment: {
       currency: "BDT",
       reviewMode: paymentReviewMode,
-      gatewayAvailable: (paymentReviewMode === "gateway" || paymentReviewMode === "both") && sslCommerzConfigured(),
+      gatewayAvailable: Boolean((paymentReviewMode === "gateway" || paymentReviewMode === "both") && sslCommerzConfigured()),
       gatewayProvider: paymentReviewMode === "gateway" || paymentReviewMode === "both" ? "SSLCOMMERZ" : null,
-      manualMethods: (Object.entries(paymentSettings) as Array<[keyof typeof paymentSettings, typeof paymentSettings.bkash]>)
+      manualMethods: paymentSettings ? (Object.entries(paymentSettings) as Array<[keyof typeof paymentSettings, typeof paymentSettings.bkash]>)
         .filter(([, setting]) => Boolean(setting.number))
-        .map(([provider, setting]) => ({ provider: paymentProviderLabels[provider], receiverNumber: setting.number })),
+        .map(([provider, setting]) => ({ provider: paymentProviderLabels[provider], receiverNumber: setting.number })) : [],
       instructions: [
         "Open the chosen provider app and use Send Money, or scan the QR shown on the selected course enrollment page.",
         "Use the exact course amount and that course's paymentReference as the Send Money reference.",
@@ -187,7 +192,7 @@ async function getStudyContext(userId?: string, role?: "STUDENT" | "ADMIN") {
         "Never share a PIN or OTP.",
       ],
       enrollmentUrl: "/courses",
-    },
+    } } : {}),
     accountDataRequiresLogin: ["payment request status", "enrollment status", "course progress"],
   }
 }
@@ -199,21 +204,20 @@ export async function POST(request: Request) {
   if (isRateLimited(rateLimitKey)) {
     return NextResponse.json({ error: "You have reached the assistant's short-term message limit. Please try again in a minute." }, { status: 429 })
   }
-  if (Number(request.headers.get("content-length") ?? 0) > 20_000) {
-    return NextResponse.json({ error: "This conversation is too long. Start a new chat and try again." }, { status: 413 })
+  const body = await readBoundedJson(request, 20_000)
+  if (!body.ok) {
+    if (body.reason === "too_large") return NextResponse.json({ error: "This conversation is too long. Start a new chat and try again." }, { status: 413 })
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: body.reason === "invalid_json" ? "The chat request was not valid JSON." : error.message }, { status: error.status })
   }
-
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: "The chat request was not valid JSON." }, { status: 400 })
-  }
-  const parsed = requestSchema.safeParse(body)
+  const parsed = requestSchema.safeParse(body.value)
   if (!parsed.success || parsed.data.messages.at(-1)?.role !== "user") {
     return NextResponse.json({ error: "Send a valid message to continue the conversation." }, { status: 400 })
   }
 
+  if (!externalSideEffectsAllowed()) {
+    return NextResponse.json({ error: "The AI assistant is disabled outside the production environment." }, { status: 503 })
+  }
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) {
     return NextResponse.json({
@@ -222,7 +226,7 @@ export async function POST(request: Request) {
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
-  const context = await getStudyContext(user?.id, user?.role)
+  const context = await getStudyContext(user?.id, user?.role, parsed.data.messages)
   const systemInstruction = [
     "You are the friendly personal study assistant for Economics Studies, an online learning platform.",
     "Help learners with all information in the site context: course outlines and lesson topics, course schedules, prices, instructors, books, public announcements, assignments, homepage information, payment and study plans. Explain general economics concepts using your knowledge. Never provide hidden quiz answer keys.",

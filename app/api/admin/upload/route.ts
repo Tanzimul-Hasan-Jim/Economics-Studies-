@@ -6,6 +6,7 @@ import { deleteStoredObject, ObjectStorageConfigError, putStoredObject } from "@
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { prisma } from "@/lib/prisma"
+import { hasSupportedVideoSignature } from "@/lib/media-validation"
 
 export const runtime = "nodejs"
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   if (!resolvedType) return NextResponse.json({ error: "Only MP4 or WebM lesson videos can be uploaded. Add PDFs and thumbnails with Google Drive sharing links." }, { status: 400 })
   const data = Buffer.from(await file.arrayBuffer())
   const { extension, mimeType } = resolvedType
+  if (!hasSupportedVideoSignature(data, mimeType)) return NextResponse.json({ error: "The selected file does not contain a supported MP4 or WebM video." }, { status: 400 })
 
   const filename = `${crypto.randomUUID()}${extension}`
   const storageKey = `uploads/${filename}`

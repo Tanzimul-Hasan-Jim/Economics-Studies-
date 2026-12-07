@@ -21,7 +21,7 @@
     "db:import-json": "node --experimental-strip-types scripts/import-json-to-postgres.ts",
     "db:studio": "prisma studio --config prisma7.config.ts",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test lib/i18n/resolver.test.mjs lib/landing-page.test.mjs lib/google-drive.test.mjs lib/instructor-schedule.test.mjs lib/course-progress.test.mjs lib/course-text.test.mjs",
+    "test": "node --experimental-strip-types --test lib/i18n/resolver.test.mjs lib/landing-page.test.mjs lib/google-drive.test.mjs lib/instructor-schedule.test.mjs lib/course-progress.test.mjs lib/course-text.test.mjs lib/request-guards.test.mjs lib/media-validation.test.mjs lib/runtime-safety.test.mjs lib/notification-batch.test.mjs lib/assistant-context-policy.test.mjs",
     "start": "next start --port 3000",
     "start:lan": "next start --hostname 0.0.0.0 --port 3000"
   },

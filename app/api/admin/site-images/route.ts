@@ -6,34 +6,32 @@ import { deleteStoredObject, ObjectStorageConfigError, putStoredObject } from "@
 import { requestBodyTooLarge } from "@/lib/request-guards"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { prisma } from "@/lib/prisma"
+import { MAX_SITE_IMAGE_BYTES, validateRasterImage } from "@/lib/media-validation"
 
 export const runtime = "nodejs"
-
-const imageTypes = new Map([
-  ["image/jpeg", { extension: ".jpg", signature: (bytes: Buffer) => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff }],
-  ["image/png", { extension: ".png", signature: (bytes: Buffer) => bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) }],
-  ["image/webp", { extension: ".webp", signature: (bytes: Buffer) => bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" }],
-])
-const maxFileSize = 5 * 1024 * 1024
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to upload site images." }, { status: 401 })
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
-  if (requestBodyTooLarge(request, maxFileSize + 64 * 1024)) return NextResponse.json({ error: "Site images must be 5 MB or smaller." }, { status: 413 })
+  if (requestBodyTooLarge(request, MAX_SITE_IMAGE_BYTES + 64 * 1024)) return NextResponse.json({ error: "Site images must be 5 MB or smaller." }, { status: 413 })
 
   const formData = await request.formData()
   const purpose = formData.get("purpose")
   if (purpose !== "logo" && purpose !== "profile" && purpose !== "showcase" && purpose !== "book-cover") return NextResponse.json({ error: "Choose a logo, profile, showcase, or book cover image upload." }, { status: 400 })
   const file = formData.get("file")
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 })
-  const type = imageTypes.get(file.type)
-  if (!type) return NextResponse.json({ error: "Upload a JPG, PNG, or WebP image." }, { status: 400 })
-  if (file.size < 1 || file.size > maxFileSize) return NextResponse.json({ error: "Images must be between 1 byte and 5 MB." }, { status: 400 })
+  if (file.size < 1 || file.size > MAX_SITE_IMAGE_BYTES) return NextResponse.json({ error: "Images must be between 1 byte and 5 MB." }, { status: 400 })
 
   const bytes = Buffer.from(await file.arrayBuffer())
-  if (!type.signature(bytes)) return NextResponse.json({ error: "The selected file does not contain a valid image." }, { status: 400 })
-  const filename = `${crypto.randomUUID()}${type.extension}`
+  const validation = validateRasterImage(bytes, file.type)
+  if (!validation.ok) {
+    const error = validation.reason === "unsupported_type" ? "Upload a JPG, PNG, or WebP image."
+      : validation.reason === "dimensions_too_large" ? "Image dimensions must be 16,384 pixels or smaller and no more than 20 megapixels."
+        : "The selected file does not contain a valid image with supported dimensions."
+    return NextResponse.json({ error }, { status: 400 })
+  }
+  const filename = `${crypto.randomUUID()}${validation.extension}`
   const storageKey = `site-images/${filename}`
   try {
     await putStoredObject(storageKey, bytes, file.type)

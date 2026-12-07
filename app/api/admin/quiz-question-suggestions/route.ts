@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
@@ -85,6 +86,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a topic and source text." }, { status: 400 })
   }
 
+  if (!externalSideEffectsAllowed()) {
+    return NextResponse.json({ error: "AI question suggestions are disabled outside the production environment." }, { status: 503 })
+  }
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) {
     return NextResponse.json({ error: "AI question help is not configured. Add GEMINI_API_KEY to the private server environment." }, { status: 503 })

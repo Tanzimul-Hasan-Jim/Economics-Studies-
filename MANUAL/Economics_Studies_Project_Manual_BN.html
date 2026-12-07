@@ -1,0 +1,2390 @@
+<!doctype html><html lang='bn'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Economics Studies — Project Manual</title><style>
+@page { size: A4; margin: 16mm 15mm 17mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Nirmala UI','Noto Sans Bengali','Segoe UI',sans-serif; color:#1f2937; font-size:10pt; line-height:1.55; }
+h1,h2,h3 { break-after: avoid; color:#12365b; line-height:1.25; }
+h1 { font-size:21pt; margin:26pt 0 9pt; border-bottom:2px solid #087e8b; padding-bottom:5pt; }
+h1:first-of-type { font-size:30pt; text-align:center; border:0; margin-top:40mm; }
+h2 { color:#087e8b; font-size:15pt; margin:19pt 0 6pt; }
+h3 { font-size:11.5pt; margin:14pt 0 5pt; }
+p,li { orphans:3; widows:3; }
+table { border-collapse:collapse; width:100%; font-size:8pt; margin:7pt 0 12pt; break-inside:auto; }
+tr { break-inside:avoid; }
+th { background:#12365b; color:#fff; text-align:left; }
+th,td { border:1px solid #bdcbd6; padding:4pt 5pt; vertical-align:top; }
+tr:nth-child(even) td { background:#f4f8fa; }
+blockquote { border-left:4px solid #087e8b; background:#eaf3f8; padding:8pt 12pt; margin:10pt 0; }
+img { display:block; max-width:100%; max-height:235mm; height:auto; margin:6pt auto; object-fit:contain; break-inside:avoid; }
+hr { border:0; border-top:1px solid #087e8b; margin:16pt 0; }
+code { font-family:Consolas,monospace; font-size:8.5pt; color:#087e8b; }
+pre { white-space:pre-wrap; background:#f1f5f9; padding:8pt; }
+@media print { a { color:inherit; text-decoration:none; } }
+</style></head><body><h1 id="economics-studies">Economics Studies</h1>
+<h2 id="project-documentation-user-manual">Project Documentation &amp; User Manual</h2>
+<p><strong>প্রকল্প:</strong> Economics Studies learning platform<br />
+<strong>ডকুমেন্টের ধরন:</strong> ডেভেলপার হ্যান্ডবুক + অ্যাডমিন গাইড + শিক্ষার্থী/ভিজিটর ব্যবহারবিধি<br />
+<strong>যাচাইয়ের তারিখ:</strong> ৮ ডিসেম্বর ২০২৬<br />
+<strong>ভাষা:</strong> বাংলা; code, API, database ও UI-এর আসল নাম ইংরেজিতে রাখা হয়েছে।</p>
+<blockquote>
+<p>এই নথি repository-র কোড, Prisma schema, deployment configuration, <code>ADMIN_SETUP.md</code> এবং <code>http://localhost:3000</code>-এ চলমান ওয়েবসাইট দেখে তৈরি। Screenshots স্থানীয় development runtime থেকে নেওয়া। Admin ও signed-in student-এর ব্যক্তিগত screen-এর screenshot যোগ করা হয়নি, কারণ authenticated account দিয়ে session তৈরি করা হয়নি; সেসব workflow-এর নির্দেশনা source code থেকে যাচাই করা। <code>.env.local</code> এবং কোনো secret value নথিতে অন্তর্ভুক্ত নয়।</p>
+</blockquote>
+<h2 id="_1">সূচিপত্র</h2>
+<ol>
+<li><a href="#1-project-overview-ও-architecture">Project overview ও architecture</a></li>
+<li><a href="#2-technology-stack">Technology stack</a></li>
+<li><a href="#3-project-structure">Project structure</a></li>
+<li><a href="#4-বাস্তব-ui-walkthrough-ও-screenshot">বাস্তব UI walkthrough ও screenshot</a></li>
+<li><a href="#5-visitor-ও-student-user-manual">Visitor ও student user manual</a></li>
+<li><a href="#6-admin-panel-guide">Admin panel guide</a></li>
+<li><a href="#7-business-logic-ও-code-map">Business logic ও code map</a></li>
+<li><a href="#8-database-documentation">Database documentation</a></li>
+<li><a href="#9-api-reference">API reference</a></li>
+<li><a href="#10-installation-ও-local-setup">Installation ও local setup</a></li>
+<li><a href="#11-deployment-backup-ও-maintenance">Deployment, backup ও maintenance</a></li>
+<li><a href="#12-troubleshooting">Troubleshooting</a></li>
+<li><a href="#13-নিরাপত্তা-ও-operational-notes">নিরাপত্তা ও operational notes</a></li>
+<li><a href="#14-source-verification-index">Source verification index</a></li>
+</ol>
+<hr />
+<h2 id="1-project-overview-architecture">1. Project overview ও architecture</h2>
+<p>Economics Studies হলো economics course discovery, online learning ও course administration platform। Visitor public course ও book catalog দেখতে পারে; learner account খুলে approval পাওয়ার পর course payment/enrollment করে lesson, live class, quiz, assignment ও certificate flow ব্যবহার করে। Admin একই ওয়েব অ্যাপের <code>/admin</code> workspace থেকে course, learner, payment, content এবং site settings পরিচালনা করে।</p>
+<h3 id="11-user-role">1.1 মূল user role</h3>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>কী করতে পারে</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Visitor</td>
+<td>Catalog, published course/book detail, About Us ও assistant landing দেখতে পারে; signup/login করতে পারে।</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>Approved account দিয়ে sign in, payment request, enrollment-পরবর্তী learning, quiz, assignment, Q&amp;A, review, notification, profile ও certificate ব্যবহার করে।</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>Admin workspace-এ content ও account পরিচালনা, payment review, course/assignment moderation, settings ও notices পরিচালনা করে। Server-side route-এ role যাচাই হয়।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="12-request-data">1.2 Request থেকে data পর্যন্ত</h3>
+<ol>
+<li>Next.js App Router <code>app/</code>-এর page অথবা API route resolve করে।</li>
+<li>Shared layout session language, theme, header/footer এবং site settings যুক্ত করে।</li>
+<li>Client component UI event অনুযায়ী <code>/api/...</code> request করে।</li>
+<li>Route handler session/role/ownership যাচাই করে এবং Zod দিয়ে input validate করে।</li>
+<li>Domain/store helper business rule চালায়; Prisma PostgreSQL/Neon-এ row ও JSONB data রাখে।</li>
+<li>File upload S3-compatible object storage-এ থাকে; local development-এ কিছু path filesystem-backed হতে পারে। Protected learning material authorization পার হয়ে stream হয়।</li>
+<li>Scheduled learning notifications server worker অথবা secured cron endpoint-এ process হয়।</li>
+</ol>
+<h3 id="13-route-map">1.3 Route map</h3>
+<table>
+<thead>
+<tr>
+<th>URL</th>
+<th>উদ্দেশ্য</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code></td>
+<td>স্থায়ীভাবে <code>/courses</code>-এ redirect।</td>
+</tr>
+<tr>
+<td><code>/courses</code>, <code>/courses/[id]</code>, <code>/courses/[id]/enroll</code></td>
+<td>Catalog, course detail, enrollment/payment initiation।</td>
+</tr>
+<tr>
+<td><code>/books</code>, <code>/books/[id]</code></td>
+<td>Published book catalog ও detail/order flow।</td>
+</tr>
+<tr>
+<td><code>/about</code></td>
+<td>প্রতিষ্ঠান পরিচিতি, mission/vision/values ও published updates।</td>
+</tr>
+<tr>
+<td><code>/assistant</code></td>
+<td>Course context-ভিত্তিক study assistant।</td>
+</tr>
+<tr>
+<td><code>/signup</code>, <code>/login</code>, <code>/forgot-password</code>, <code>/reset-password</code></td>
+<td>Account ও recovery।</td>
+</tr>
+<tr>
+<td><code>/dashboard</code>, <code>/dashboard/my-courses</code>, <code>/dashboard/assignments</code></td>
+<td>Student summary, enrollment ও assignment workspace।</td>
+</tr>
+<tr>
+<td><code>/learn/[courseId]</code>, <code>/quizzes/[courseId]/[weekIndex]</code></td>
+<td>Course player ও weekly quiz।</td>
+</tr>
+<tr>
+<td><code>/certificates/[courseId]</code>, <code>/leaderboard/[courseId]</code>, <code>/live-updates</code>, <code>/profile</code></td>
+<td>Certificate, leaderboard, notices এবং profile।</td>
+</tr>
+<tr>
+<td><code>/admin</code>, <code>/admin/preview/courses</code>, <code>/admin/preview/courses/[courseId]</code></td>
+<td>Admin workspace ও preview।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-technology-stack">2. Technology stack</h2>
+<table>
+<thead>
+<tr>
+<th>স্তর</th>
+<th>ব্যবহৃত প্রযুক্তি</th>
+<th>ব্যবহার</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Language</td>
+<td>TypeScript, JavaScript, CSS</td>
+<td>App, API, business logic, styles।</td>
+</tr>
+<tr>
+<td>Web framework</td>
+<td>Next.js 15 App Router</td>
+<td>Server/client pages, API route handlers, production build।</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>React 19, Tailwind CSS 3, Radix UI primitives, shadcn-style local UI components, Lucide icons</td>
+<td>Responsive forms, dashboard, accessible controls, icons।</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>PostgreSQL; Neon adapter / <code>pg</code>; Prisma 7</td>
+<td>Relational data, JSONB course/settings data, migrations।</td>
+</tr>
+<tr>
+<td>Validation/auth</td>
+<td>Zod 4, <code>bcryptjs</code>, secure session cookie logic</td>
+<td>Request validation, password hashing, session/account control।</td>
+</tr>
+<tr>
+<td>File/object storage</td>
+<td>AWS SDK S3 clients, Neon Object Storage compatible endpoint</td>
+<td>Uploaded images, materials, PDFs, assignment files, QR assets।</td>
+</tr>
+<tr>
+<td>Email</td>
+<td>Nodemailer / SMTP</td>
+<td>Password recovery and supported learning notifications।</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>SSLCOMMERZ integration; manual wallet flow; optional Android SMS relay</td>
+<td>Payment checkout or payment-match assistance; admin still reviews payment before enrollment.</td>
+</tr>
+<tr>
+<td>AI</td>
+<td>Google Gemini API (optional)</td>
+<td>Study assistant and admin question suggestions when configured।</td>
+</tr>
+<tr>
+<td>Runtime/deploy</td>
+<td>Node.js <code>&gt;=22.12.0</code>; Vercel config exists</td>
+<td>Local Node server or configured production host।</td>
+</tr>
+<tr>
+<td>Tests/tooling</td>
+<td>ESLint 9, TypeScript, Node test runner</td>
+<td>Static checks and six domain test files invoked by <code>npm test</code>।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-project-structure">3. Project structure</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>দায়িত্ব</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app/</code></td>
+<td>App Router pages, layouts ও <code>app/api/**/route.ts</code> API endpoints।</td>
+</tr>
+<tr>
+<td><code>app/courses/</code></td>
+<td>Course catalog, detail, enrollment route।</td>
+</tr>
+<tr>
+<td><code>app/books/</code>, <code>app/about/</code>, <code>app/assistant/</code></td>
+<td>Public book, organization, assistant pages।</td>
+</tr>
+<tr>
+<td><code>app/dashboard/</code>, <code>app/learn/</code>, <code>app/quizzes/</code></td>
+<td>Student workspace ও learning routes।</td>
+</tr>
+<tr>
+<td><code>app/admin/</code></td>
+<td>Admin workspace ও preview pages।</td>
+</tr>
+<tr>
+<td><code>app/api/</code></td>
+<td>Auth, catalog, learning, payments, admin, upload, integrations ও scheduled handlers।</td>
+</tr>
+<tr>
+<td><code>components/</code></td>
+<td>Site header/footer, course player, admin panel/editor, form, language/theme, reusable UI। <code>components/ui/</code> contains low-level primitives।</td>
+</tr>
+<tr>
+<td><code>lib/</code></td>
+<td>Domain rules, auth, database stores, payment, grading, notifications, schedule, storage, i18n।</td>
+</tr>
+<tr>
+<td><code>lib/i18n/</code></td>
+<td>Language provider, English/Bengali messages and field resolver।</td>
+</tr>
+<tr>
+<td><code>prisma/schema.prisma</code></td>
+<td>PostgreSQL data model and relations।</td>
+</tr>
+<tr>
+<td><code>prisma/migrations/</code></td>
+<td>Ordered SQL schema migrations (<code>0001</code>–<code>0015</code> in this checkout)।</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td>Database checks/imports and object-storage migration/sync helpers।</td>
+</tr>
+<tr>
+<td><code>data/</code></td>
+<td>Local/legacy JSON and local uploads; ignored from Git. Production durability must be verified separately.</td>
+</tr>
+<tr>
+<td><code>public/</code></td>
+<td>Public static images, icons and showcase photographs।</td>
+</tr>
+<tr>
+<td><code>styles/globals.css</code></td>
+<td>Global theme, layout effects, animation and reusable CSS।</td>
+</tr>
+<tr>
+<td><code>hooks/</code></td>
+<td>Reusable UI hooks।</td>
+</tr>
+<tr>
+<td><code>.env.example</code></td>
+<td>Environment variable names and safe placeholder examples; not live credentials।</td>
+</tr>
+<tr>
+<td><code>ADMIN_SETUP.md</code></td>
+<td>Extended operational and admin setup notes already in repository।</td>
+</tr>
+<tr>
+<td><code>next.config.mjs</code></td>
+<td>Build output directory, dev origins, image host and security response headers।</td>
+</tr>
+<tr>
+<td><code>prisma7.config.ts</code></td>
+<td>Prisma CLI connection selection and Neon pooled/direct URL guardrails।</td>
+</tr>
+<tr>
+<td><code>vercel.json</code></td>
+<td>Current Vercel cron declaration (<code>/api/cron/notifications</code>, daily schedule)।</td>
+</tr>
+</tbody>
+</table>
+<!-- SOURCE_FILE_INDEX_START -->
+<h3 id="31-complete-source-file-index">3.1 Complete source file index</h3>
+<p>এই index repository-র বর্তমান source/runtime tree থেকে তৈরি; <code>node_modules</code>, <code>.next</code>, environment/secrets এবং <code>data/</code>-এর ব্যক্তিগত runtime JSON/upload ইচ্ছাকৃতভাবে বাদ। Folder-wise responsibility উপরের table-এ; domain logic-এর বিস্তারিত map পরের subsection-এ।</p>
+<p><strong><code>app/</code></strong>
+- <code>app/about/page.tsx</code>
+- <code>app/admin/page.tsx</code>
+- <code>app/admin/preview/courses/[courseId]/page.tsx</code>
+- <code>app/admin/preview/courses/page.tsx</code>
+- <code>app/api/admin/book-orders/route.ts</code>
+- <code>app/api/admin/books/route.ts</code>
+- <code>app/api/admin/courses/route.ts</code>
+- <code>app/api/admin/enrollments/route.ts</code>
+- <code>app/api/admin/instructors/route.ts</code>
+- <code>app/api/admin/landing/route.ts</code>
+- <code>app/api/admin/lesson-questions/[id]/route.ts</code>
+- <code>app/api/admin/lesson-questions/route.ts</code>
+- <code>app/api/admin/notices/route.ts</code>
+- <code>app/api/admin/payment-requests/notifications/route.ts</code>
+- <code>app/api/admin/payment-requests/route.ts</code>
+- <code>app/api/admin/payment-review-mode/route.ts</code>
+- <code>app/api/admin/payment-settings/qr/route.ts</code>
+- <code>app/api/admin/payment-settings/route.ts</code>
+- <code>app/api/admin/quiz-question-suggestions/route.ts</code>
+- <code>app/api/admin/session-policy/route.ts</code>
+- <code>app/api/admin/site-images/route.ts</code>
+- <code>app/api/admin/students/[id]/route.ts</code>
+- <code>app/api/admin/students/route.ts</code>
+- <code>app/api/admin/suspension-appeals/route.ts</code>
+- <code>app/api/admin/upload/route.ts</code>
+- <code>app/api/assignments/[id]/route.ts</code>
+- <code>app/api/assignments/route.ts</code>
+- <code>app/api/assignments/submissions/[id]/file/route.ts</code>
+- <code>app/api/assignments/submissions/route.ts</code>
+- <code>app/api/assistant/route.ts</code>
+- <code>app/api/auth/forgot-password/route.ts</code>
+- <code>app/api/auth/login/route.ts</code>
+- <code>app/api/auth/logout/route.ts</code>
+- <code>app/api/auth/profile/route.ts</code>
+- <code>app/api/auth/register/route.ts</code>
+- <code>app/api/auth/reset-password/route.ts</code>
+- <code>app/api/auth/session/route.ts</code>
+- <code>app/api/auth/suspension-appeals/route.ts</code>
+- <code>app/api/book-orders/route.ts</code>
+- <code>app/api/books/[id]/pdf/route.ts</code>
+- <code>app/api/catalog-settings/route.ts</code>
+- <code>app/api/course-images/[filename]/route.ts</code>
+- <code>app/api/course-material-preview/route.ts</code>
+- <code>app/api/courses/[courseId]/availability/route.ts</code>
+- <code>app/api/courses/[courseId]/lessons/[lessonId]/questions/route.ts</code>
+- <code>app/api/courses/[courseId]/live/[weekIndex]/[liveIndex]/route.ts</code>
+- <code>app/api/courses/[courseId]/reviews/route.ts</code>
+- <code>app/api/courses/route.ts</code>
+- <code>app/api/cron/notifications/route.ts</code>
+- <code>app/api/drive-images/[fileId]/route.ts</code>
+- <code>app/api/enrollments/[courseId]/progress/route.ts</code>
+- <code>app/api/enrollments/route.ts</code>
+- <code>app/api/integrations/android-sms/route.ts</code>
+- <code>app/api/live-announcements/live/route.ts</code>
+- <code>app/api/live-announcements/route.ts</code>
+- <code>app/api/materials/[filename]/route.ts</code>
+- <code>app/api/payment-qr/[provider]/route.ts</code>
+- <code>app/api/payment-requests/route.ts</code>
+- <code>app/api/payments/sslcommerz/ipn/route.ts</code>
+- <code>app/api/payments/sslcommerz/return/route.ts</code>
+- <code>app/api/payments/sslcommerz/start/route.ts</code>
+- <code>app/api/quizzes/[courseId]/[weekIndex]/route.ts</code>
+- <code>app/api/site-images/[filename]/route.ts</code>
+- <code>app/api/student/notifications/route.ts</code>
+- <code>app/api/support/route.ts</code>
+- <code>app/assistant/page.tsx</code>
+- <code>app/books/[id]/page.tsx</code>
+- <code>app/books/page.tsx</code>
+- <code>app/certificates/[courseId]/page.tsx</code>
+- <code>app/courses/[id]/enroll/page.tsx</code>
+- <code>app/courses/[id]/page.tsx</code>
+- <code>app/courses/loading.tsx</code>
+- <code>app/courses/page.tsx</code>
+- <code>app/dashboard/assignments/page.tsx</code>
+- <code>app/dashboard/layout.tsx</code>
+- <code>app/dashboard/my-courses/page.tsx</code>
+- <code>app/dashboard/page.tsx</code>
+- <code>app/forgot-password/page.tsx</code>
+- <code>app/layout.tsx</code>
+- <code>app/leaderboard/[courseId]/page.tsx</code>
+- <code>app/learn/[courseId]/page.tsx</code>
+- <code>app/live-updates/page.tsx</code>
+- <code>app/loading.tsx</code>
+- <code>app/login/page.tsx</code>
+- <code>app/page.tsx</code>
+- <code>app/profile/page.tsx</code>
+- <code>app/quizzes/[courseId]/[weekIndex]/page.tsx</code>
+- <code>app/reset-password/page.tsx</code>
+- <code>app/signup/page.tsx</code></p>
+<p><strong><code>components/</code></strong>
+- <code>components/about-page-view.tsx</code>
+- <code>components/admin-about-editor.tsx</code>
+- <code>components/admin-book-orders.tsx</code>
+- <code>components/admin-books-editor.tsx</code>
+- <code>components/admin-dashboard.tsx</code>
+- <code>components/admin-lesson-question-notifier.tsx</code>
+- <code>components/admin-lesson-questions.tsx</code>
+- <code>components/admin-notice-composer.tsx</code>
+- <code>components/admin-payment-request-notifier.tsx</code>
+- <code>components/admin-profile-editor.tsx</code>
+- <code>components/ambient-effects.tsx</code>
+- <code>components/book-purchase.tsx</code>
+- <code>components/catalog-page-editor.tsx</code>
+- <code>components/channel-logo-editor.tsx</code>
+- <code>components/course-artwork.tsx</code>
+- <code>components/course-leaderboard.tsx</code>
+- <code>components/course-player.tsx</code>
+- <code>components/course-rating-summary.tsx</code>
+- <code>components/course-reviews.tsx</code>
+- <code>components/course-schedule-calendar.tsx</code>
+- <code>components/course-schedule-editor.tsx</code>
+- <code>components/course-seat-count.tsx</code>
+- <code>components/demo-video-frame.tsx</code>
+- <code>components/enroll-button.tsx</code>
+- <code>components/hero-showcase.tsx</code>
+- <code>components/home-hero.tsx</code>
+- <code>components/landing-page-editor.tsx</code>
+- <code>components/language-provider.tsx</code>
+- <code>components/language-switcher.tsx</code>
+- <code>components/lesson-questions.tsx</code>
+- <code>components/live-announcements-client.tsx</code>
+- <code>components/my-courses-view.tsx</code>
+- <code>components/notification-bell.tsx</code>
+- <code>components/payment-admin-panel.tsx</code>
+- <code>components/payment-gateway-checkout.tsx</code>
+- <code>components/payment-request-form.tsx</code>
+- <code>components/personal-assistant.tsx</code>
+- <code>components/print-certificate.tsx</code>
+- <code>components/promo-popup.tsx</code>
+- <code>components/quiz-attempt-form.tsx</code>
+- <code>components/reveal-section.tsx</code>
+- <code>components/session-policy-panel.tsx</code>
+- <code>components/site-footer.tsx</code>
+- <code>components/site-header.tsx</code>
+- <code>components/student-assignments.tsx</code>
+- <code>components/student-dashboard-view.tsx</code>
+- <code>components/theme-provider.tsx</code>
+- <code>components/ui/accordion.tsx</code>
+- <code>components/ui/alert-dialog.tsx</code>
+- <code>components/ui/alert.tsx</code>
+- <code>components/ui/aspect-ratio.tsx</code>
+- <code>components/ui/avatar.tsx</code>
+- <code>components/ui/badge.tsx</code>
+- <code>components/ui/breadcrumb.tsx</code>
+- <code>components/ui/button-group.tsx</code>
+- <code>components/ui/button.tsx</code>
+- <code>components/ui/calendar.tsx</code>
+- <code>components/ui/card.tsx</code>
+- <code>components/ui/carousel.tsx</code>
+- <code>components/ui/chart.tsx</code>
+- <code>components/ui/checkbox.tsx</code>
+- <code>components/ui/collapsible.tsx</code>
+- <code>components/ui/command.tsx</code>
+- <code>components/ui/context-menu.tsx</code>
+- <code>components/ui/dialog.tsx</code>
+- <code>components/ui/drawer.tsx</code>
+- <code>components/ui/dropdown-menu.tsx</code>
+- <code>components/ui/empty.tsx</code>
+- <code>components/ui/field.tsx</code>
+- <code>components/ui/form.tsx</code>
+- <code>components/ui/hover-card.tsx</code>
+- <code>components/ui/input-group.tsx</code>
+- <code>components/ui/input-otp.tsx</code>
+- <code>components/ui/input.tsx</code>
+- <code>components/ui/item.tsx</code>
+- <code>components/ui/kbd.tsx</code>
+- <code>components/ui/label.tsx</code>
+- <code>components/ui/menubar.tsx</code>
+- <code>components/ui/navigation-menu.tsx</code>
+- <code>components/ui/pagination.tsx</code>
+- <code>components/ui/popover.tsx</code>
+- <code>components/ui/progress.tsx</code>
+- <code>components/ui/radio-group.tsx</code>
+- <code>components/ui/resizable.tsx</code>
+- <code>components/ui/scroll-area.tsx</code>
+- <code>components/ui/select.tsx</code>
+- <code>components/ui/separator.tsx</code>
+- <code>components/ui/sheet.tsx</code>
+- <code>components/ui/sidebar.tsx</code>
+- <code>components/ui/skeleton.tsx</code>
+- <code>components/ui/slider.tsx</code>
+- <code>components/ui/sonner.tsx</code>
+- <code>components/ui/spinner.tsx</code>
+- <code>components/ui/switch.tsx</code>
+- <code>components/ui/table.tsx</code>
+- <code>components/ui/tabs.tsx</code>
+- <code>components/ui/textarea.tsx</code>
+- <code>components/ui/toast.tsx</code>
+- <code>components/ui/toaster.tsx</code>
+- <code>components/ui/toggle-group.tsx</code>
+- <code>components/ui/toggle.tsx</code>
+- <code>components/ui/tooltip.tsx</code>
+- <code>components/ui/use-mobile.tsx</code>
+- <code>components/ui/use-toast.ts</code>
+- <code>components/whatsapp-support.tsx</code></p>
+<p><strong><code>hooks/</code></strong>
+- <code>hooks/use-mobile.ts</code>
+- <code>hooks/use-toast.ts</code></p>
+<p><strong><code>lib/</code></strong>
+- <code>lib/assignment-store.ts</code>
+- <code>lib/auth.ts</code>
+- <code>lib/course-audience.ts</code>
+- <code>lib/course-notifications.ts</code>
+- <code>lib/course-order.ts</code>
+- <code>lib/course-payment.ts</code>
+- <code>lib/course-progress.test.mjs</code>
+- <code>lib/course-progress.ts</code>
+- <code>lib/course-schedule.ts</code>
+- <code>lib/course-store.ts</code>
+- <code>lib/course-text.test.mjs</code>
+- <code>lib/course-text.ts</code>
+- <code>lib/demo-courses.ts</code>
+- <code>lib/demo-video-coordination.ts</code>
+- <code>lib/email.ts</code>
+- <code>lib/google-drive.test.mjs</code>
+- <code>lib/google-drive.ts</code>
+- <code>lib/grading.ts</code>
+- <code>lib/hero-showcase-data.ts</code>
+- <code>lib/i18n/messages/bn.ts</code>
+- <code>lib/i18n/messages/en.ts</code>
+- <code>lib/i18n/resolver.test.mjs</code>
+- <code>lib/i18n/server.ts</code>
+- <code>lib/i18n/types.ts</code>
+- <code>lib/instructor-schedule.test.mjs</code>
+- <code>lib/instructor-schedule.ts</code>
+- <code>lib/landing-page-store.ts</code>
+- <code>lib/landing-page.test.mjs</code>
+- <code>lib/landing-page.ts</code>
+- <code>lib/leaderboard.ts</code>
+- <code>lib/learning-notification-service.ts</code>
+- <code>lib/learning.ts</code>
+- <code>lib/lesson-questions.ts</code>
+- <code>lib/object-storage.ts</code>
+- <code>lib/password-reset.ts</code>
+- <code>lib/payment-store.ts</code>
+- <code>lib/prisma.ts</code>
+- <code>lib/quiz-store.ts</code>
+- <code>lib/realtime.ts</code>
+- <code>lib/request-guards.ts</code>
+- <code>lib/session-policy.ts</code>
+- <code>lib/site-data.ts</code>
+- <code>lib/site-image-store.ts</code>
+- <code>lib/sslcommerz-callback.ts</code>
+- <code>lib/sslcommerz.ts</code>
+- <code>lib/stored-assets.ts</code>
+- <code>lib/thumbnail-image.ts</code>
+- <code>lib/utils.ts</code></p>
+<p><strong><code>prisma/</code></strong>
+- <code>prisma/migrations/0001_init/migration.sql</code>
+- <code>prisma/migrations/0002_complete_app_tables/migration.sql</code>
+- <code>prisma/migrations/0003_assignment_ids_text/migration.sql</code>
+- <code>prisma/migrations/0004_course_reviews/migration.sql</code>
+- <code>prisma/migrations/0005_payment_sms_receipts/migration.sql</code>
+- <code>prisma/migrations/0006_device_session_limits/migration.sql</code>
+- <code>prisma/migrations/0007_preserve_payment_history/migration.sql</code>
+- <code>prisma/migrations/0008_student_suspension_appeals/migration.sql</code>
+- <code>prisma/migrations/0009_lesson_questions/migration.sql</code>
+- <code>prisma/migrations/0010_payment_sender_number/migration.sql</code>
+- <code>prisma/migrations/0011_live_announcements/migration.sql</code>
+- <code>prisma/migrations/0012_live_announcement_translations/migration.sql</code>
+- <code>prisma/migrations/0013_course_ownership/migration.sql</code>
+- <code>prisma/migrations/0014_user_phone_number/migration.sql</code>
+- <code>prisma/migrations/0015_book_orders/migration.sql</code>
+- <code>prisma/schema.prisma</code></p>
+<p><strong><code>public/</code></strong>
+- <code>public/apple-icon.png</code>
+- <code>public/course-thumbnails/hsc-board.jpg</code>
+- <code>public/course-thumbnails/hsc-combined-preview-2.jpg</code>
+- <code>public/course-thumbnails/hsc-combined.jpg</code>
+- <code>public/course-thumbnails/hsc-creative-preview-2.jpg</code>
+- <code>public/course-thumbnails/hsc-creative.jpg</code>
+- <code>public/course-thumbnails/hsc-first-paper-preview-2.jpg</code>
+- <code>public/course-thumbnails/hsc-first-paper.jpg</code>
+- <code>public/course-thumbnails/hsc-mcq-preview-2.jpg</code>
+- <code>public/course-thumbnails/hsc-mcq.jpg</code>
+- <code>public/course-thumbnails/hsc-second-paper-preview-2.jpg</code>
+- <code>public/course-thumbnails/hsc-second-paper.jpg</code>
+- <code>public/favicon.ico</code>
+- <code>public/icon-dark-32x32.png</code>
+- <code>public/icon-light-32x32.png</code>
+- <code>public/icon.svg</code>
+- <code>public/placeholder-logo.png</code>
+- <code>public/placeholder-logo.svg</code>
+- <code>public/placeholder-user.jpg</code>
+- <code>public/placeholder.jpg</code>
+- <code>public/placeholder.svg</code>
+- <code>public/showcase/classroom-learning.jpg</code>
+- <code>public/showcase/credits.md</code>
+- <code>public/showcase/library-study.jpg</code>
+- <code>public/showcase/modern-classroom.jpg</code>
+- <code>public/showcase/study-books.jpg</code>
+- <code>public/sounds/police-radio-bleep-edit.mp3</code></p>
+<p><strong><code>scripts/</code></strong>
+- <code>scripts/check-database.mjs</code>
+- <code>scripts/generate-project-manual.py</code>
+- <code>scripts/import-json-to-postgres.ts</code>
+- <code>scripts/sync-local-postgres-to-neon.mjs</code>
+- <code>scripts/upload-local-assets-to-neon.mjs</code></p>
+<p><strong><code>styles/</code></strong>
+- <code>styles/globals.css</code></p>
+<!-- SOURCE_FILE_INDEX_END -->
+
+<h3 id="31-domain-modules">3.1 প্রধান domain modules</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>কাজ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lib/auth.ts</code></td>
+<td>Session, user/role, bootstrap admin, device/session guard।</td>
+</tr>
+<tr>
+<td><code>lib/course-store.ts</code></td>
+<td>Course serialization, database operations, publication/owner filtering।</td>
+</tr>
+<tr>
+<td><code>lib/course-schedule.ts</code>, <code>lib/instructor-schedule.ts</code></td>
+<td>Dhaka-time schedule calculation, duration and instructor overlap rules।</td>
+</tr>
+<tr>
+<td><code>lib/course-progress.ts</code></td>
+<td>Lesson completion and course completion computation।</td>
+</tr>
+<tr>
+<td><code>lib/quiz-store.ts</code>, <code>lib/grading.ts</code></td>
+<td>Quiz attempt lifecycle, score/late penalty calculations।</td>
+</tr>
+<tr>
+<td><code>lib/assignment-store.ts</code></td>
+<td>Assignment/submission data operations।</td>
+</tr>
+<tr>
+<td><code>lib/course-payment.ts</code>, <code>lib/payment-store.ts</code></td>
+<td>Payment request state, matching/review data।</td>
+</tr>
+<tr>
+<td><code>lib/sslcommerz.ts</code>, <code>lib/sslcommerz-callback.ts</code></td>
+<td>Gateway initiation/callback and server verification।</td>
+</tr>
+<tr>
+<td><code>lib/learning-notification-service.ts</code>, <code>lib/course-notifications.ts</code></td>
+<td>Scheduled notification/email processing।</td>
+</tr>
+<tr>
+<td><code>lib/landing-page.ts</code>, <code>lib/landing-page-store.ts</code></td>
+<td>Landing/About/settings schema defaults, validation and persistence।</td>
+</tr>
+<tr>
+<td><code>lib/object-storage.ts</code>, <code>lib/stored-assets.ts</code>, <code>lib/site-image-store.ts</code></td>
+<td>S3-compatible files and asset registry।</td>
+</tr>
+<tr>
+<td><code>lib/google-drive.ts</code></td>
+<td>Google Drive sharing URL parsing/image URL helpers।</td>
+</tr>
+<tr>
+<td><code>lib/i18n/types.ts</code></td>
+<td>Localized text resolution; Bengali falls back to alternate/base copy if missing।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-ui-walkthrough-screenshot">4. বাস্তব UI walkthrough ও screenshot</h2>
+<p>নিচের ছবিগুলো local development site-এ Chrome/Edge headless browser দিয়ে তোলা বাস্তব screenshot। Capture সময়: ৭–৮ ডিসেম্বর ২০২৬। Screenshot-এ কোনো account credential বা private admin data নেই।</p>
+<h3 id="41-course-catalog">4.1 Course catalog</h3>
+<p><img alt="বাস্তব course catalog page screenshot" src="screenshots/course-catalog-full.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> header-এ Explore learning, AI assistant, About Us, language switch, theme এবং login; hero/search; SSC/HSC/Honours/Masters quick cards; filter/sort এবং data fetch চলাকালীন course-card loading placeholders।<br />
+<strong>ব্যবহার:</strong> (১) Search field-এ course/book/subject লিখুন। (২) class card-এর Courses অথবা Books বেছে নিন। (৩) Subject/level/sort filter দিন। (৪) course-এর <strong>View course</strong> খুলে বিস্তারিত ও enrollment পথ দেখুন।<br />
+<strong>নোট:</strong> এই screenshot initial loading state-এ নেওয়া, তাই skeleton card দেখা যায়। API response আসার পর published course list ও quick-card count live database থেকে render হয়; screenshot-এর placeholder-কে empty catalog বলে ব্যাখ্যা করবেন না।</p>
+<h3 id="42-about-us-published-updates">4.2 About Us ও published updates</h3>
+<p><img alt="বাস্তব About Us page screenshot" src="screenshots/about-us.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> hero photo, introduction, mission, vision, values ও published post cards।<br />
+<strong>ব্যবহার:</strong> header-এর <strong>About Us</strong> খুলুন। Language switch করলে page copy Bengali/English-এ বদলায়। নিচে scroll করে values ও updates পড়ুন। Admin <code>/admin</code> → <strong>About Us</strong> থেকে দুই ভাষার copy ও publish status নিয়ন্ত্রণ করে।</p>
+<h3 id="43-course-detail-schedule-preview">4.3 Course detail, schedule ও preview</h3>
+<p><img alt="বাস্তব course detail screenshot" src="screenshots/course-detail.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> class/type/rating, course title/description, fee/discount, batch/schedule/seats, free demo preview, <strong>Enroll with payment</strong>, <strong>View course outline</strong>, Dhaka-time calendar এবং preview lessons।<br />
+<strong>ব্যবহার:</strong> (১) Course catalog card থেকে detail খুলুন। (২) schedule calendar-এ date বেছে class/video/assessment details দেখুন। (৩) <strong>View course outline</strong> দিয়ে curriculum দেখুন। (৪) <strong>Enroll with payment</strong> থেকে account/payment flow শুরু করুন। Free demo lesson login/enrollment ছাড়াই দেখা যেতে পারে; protected full materials enrollment চায়।</p>
+<h3 id="44-book-shelf">4.4 Book shelf</h3>
+<p><img alt="বাস্তব Books page screenshot" src="screenshots/books.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> Books page title, published listing, price/discount/availability এবং View book link। এই capture-এ নির্দিষ্ট book cover image load হয়নি; তাই screenshot-এ broken cover দেখা যায়। এটি screenshot-এর সময়কার live-state, desired/fallback appearance নয়।<br />
+<strong>ব্যবহার:</strong> book খুলে details দেখুন; available হলে detail page-এর order/payment flow ব্যবহার করুন। Cover না এলে admin image share link পরীক্ষা করবে।</p>
+<h3 id="45-login-role-selection">4.5 Login ও role selection</h3>
+<p><img alt="বাস্তব login screen screenshot" src="screenshots/login.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> Student/Admin selector, email/password, password visibility, Forgot password, Sign in ও Create account।<br />
+<strong>ব্যবহার:</strong> Student বা Admin role নির্বাচন করুন; account email/password দিন; <strong>Sign in</strong>। নতুন student-এর জন্য <strong>Create one</strong>; password ভুলে গেলে <strong>Forgot password?</strong> ব্যবহার করুন। Admin bootstrap credential ব্যক্তিগতভাবে provision হয়; manual-এ কোনো live credential নেই।</p>
+<h3 id="46-ai-study-assistant">4.6 AI study assistant</h3>
+<p><img alt="বাস্তব AI assistant screenshot" src="screenshots/assistant.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> Study Chat, sample prompt, message field এবং privacy notice।<br />
+<strong>ব্যবহার:</strong> course recommendation, lesson explanation বা study plan প্রশ্ন লিখে পাঠান। Model/key unavailable হলে service response নাও দিতে পারে। User prompt এবং প্রাসঙ্গিক published course/lesson details Google Gemini-তে পাঠানো হতে পারে; password/payment তথ্য দেবেন না; chat app-এ সংরক্ষণ হয় না বলে code/setup notes জানায়।</p>
+<h3 id="47-student-signup">4.7 Student signup</h3>
+<p><img alt="বাস্তব signup screen screenshot" src="screenshots/signup.png" /></p>
+<p><strong>যা দেখা যাচ্ছে:</strong> full name, email, mobile number, optional profile picture, password ও confirmation field।<br />
+<strong>ব্যবহার:</strong> valid contact information দিন, চাইলে supported image বাছুন, password দুবার একইভাবে লিখে <strong>Create one</strong> দিন। Public signup student account তৈরি করে; approval/account policy প্রযোজ্য।</p>
+<h3 id="48-screenshot-coverage-">4.8 Screenshot coverage-এর সীমা</h3>
+<p>Admin dashboard, student private dashboard, enrolled player, quiz result, payment review ও certificate authenticated data দেখায়। এই documentation capture-এ test account sign-in বা database record mutation করা হয়নি; তাই private screens-এর screenshot নেই। এগুলোর ধাপে ধাপে use guide code/route source ও <code>ADMIN_SETUP.md</code> থেকে যাচাই করে লেখা হয়েছে।</p>
+<hr />
+<h2 id="5-visitor-student-user-manual">5. Visitor ও student user manual</h2>
+<h3 id="51-language-theme">5.1 Language ও theme</h3>
+<ol>
+<li>Header-এর EN/বাংলা selector-এ পছন্দের ভাষা দিন।</li>
+<li>Sun/Moon control দিয়ে light/dark theme পাল্টান; preference browser theme store-এ রাখা হয়।</li>
+<li>Header links-এ Explore learning, AI assistant ও About Us আছে। Logged-in role অনুযায়ী dashboard/admin link দেখায়।</li>
+</ol>
+<h3 id="52-course">5.2 Course খোঁজা ও দেখা</h3>
+<ol>
+<li><code>/courses</code> খুলুন; catalog-এ published course দেখুন।</li>
+<li>Search box-এ title, subject, level অথবা বই খুঁজুন।</li>
+<li>SSC/HSC/Honours/Masters card থেকে class অনুযায়ী course বা book filter করুন।</li>
+<li>Dropdown-এ class, subject, level ও sort (<code>Recommended</code>, <code>Popular</code>, <code>Highest rated</code>, <code>Price low</code>) বেছে নিন।</li>
+<li>Course card-এ level/category, rating, start date, duration/type, student count ও fee দেখুন। <strong>View course</strong> খুলুন।</li>
+<li>Detail page থেকে course schedule/content/review দেখুন; enrollment/payment-এর জন্য sign-in প্রয়োজন হতে পারে। Published status এবং enrollment availability পৃথক: visible course-এ admission বন্ধ থাকতে পারে।</li>
+</ol>
+<h3 id="53-account-sign-in">5.3 Account তৈরি ও sign in</h3>
+<ol>
+<li><strong>Log in</strong> → <strong>Create one</strong> অথবা <code>/signup</code> খুলুন।</li>
+<li>Student registration details জমা দিন। Public registration Student account তৈরি করে; Admin role self-register করা যায় না।</li>
+<li>নতুন account pending approval থাকতে পারে। Admin approval না হওয়া পর্যন্ত protected learning/payment access সীমিত হতে পারে।</li>
+<li><code>/login</code>-এ Student role, email, password দিয়ে <strong>Sign in</strong> করুন। Account policy অনুযায়ী সর্বোচ্চ দুই active device; অতিরিক্ত device sign-in configured suspension trigger করতে পারে।</li>
+<li>Password reset: <strong>Forgot password?</strong> → registered email → email link → নতুন password; SMTP সেট করা প্রয়োজন।</li>
+</ol>
+<h3 id="54-course-payment-enrollment">5.4 Course payment ও enrollment</h3>
+<ol>
+<li>Course detail-এ enrollment path শুরু করে sign in করুন।</li>
+<li>Site-এ চালু payment mode দেখুন: manual wallet, gateway, অথবা configured combination। সব payment mode-এ admin final approval থাকে।</li>
+<li>Manual Send Money হলে page-এ দেখানো receiver number/reference ব্যবহার করে টাকা পাঠান; form-এ provider, transaction ID এবং প্রযোজ্য sender details দিন। ভুল/পূর্বে ব্যবহৃত transaction ID গ্রহণ হবে না।</li>
+<li>SSLCOMMERZ enabled হলে secure provider checkout সম্পন্ন করুন। App provider callback server-side যাচাই করে; checkout সফল মানেই admin review বাদ নয়।</li>
+<li>Request status দেখুন; approval হলে enrollment unlock হয়। SMS-assisted matching কেবল request খুঁজতে সাহায্য করে, স্বয়ংক্রিয় enrollment করে না।</li>
+</ol>
+<h3 id="55-my-learning-lesson-progress-live-class">5.5 My learning, lesson, progress ও live class</h3>
+<ol>
+<li>Sign in-এর পর <strong>My learning</strong> অথবা <code>/dashboard/my-courses</code> খুলুন।</li>
+<li>Enrolled course বেছে <strong>Learn</strong>/player খুলুন। Non-enrolled learner-এর জন্য protected materials, live URL ও private course lesson সীমাবদ্ধ।</li>
+<li>Course content week/module/lesson structure-এ সাজানো। Admin release schedule ভবিষ্যতে হলে lesson/video নির্দিষ্ট release time-এর আগে প্রকাশ পায় না।</li>
+<li>Lesson সম্পন্ন করলে player-এর completion control ব্যবহার করুন; course progress completed lesson ID থেকে হিসাব হয়। সব lesson complete হলে completion/certificate flow available হয়।</li>
+<li>Live class link Dhaka-local scheduled start-এর আগে locked থাকে; start হলে enrolled learner-এর জন্য validated URL দেওয়া হয়।</li>
+<li>Notes/bookmarks-এর কিছু personal tools current browser local storage-এ থাকে; device বদলালে sync নাও হতে পারে।</li>
+</ol>
+<h3 id="56-quiz-assignment">5.6 Quiz ও assignment</h3>
+<p><strong>Quiz:</strong> নির্ধারিত সপ্তাহ/দিনে quiz খুলুন, সময়সীমা শেষ হওয়ার আগে submit করুন। Attempt timer প্রথম শুরুতে গণনা হয়; server one-attempt/user/course/week rule enforce করে। Late policy থাকলে raw score ও adjusted score সংরক্ষণ হয়।<br />
+<strong>Assignment:</strong> <code>/dashboard/assignments</code> থেকে active task ও due date দেখুন। Text response অথবা allowed file জমা দিন। Due date পেরোলে late status ও configured penalty প্রযোজ্য হতে পারে। Admin grade/feedback দিলে একই workspace-এ ফল দেখুন।</p>
+<h3 id="57-lesson-qa-review-notification">5.7 Lesson Q&amp;A, review, notification</h3>
+<ul>
+<li>Enrolled lesson-এ private question পাঠানো যায়। Active প্রশ্নের সীমা আছে; unanswered প্রশ্ন ৪৮ ঘণ্টা পরে expire হতে পারে; answer-এর ২৪ ঘণ্টা পরে record delete হয়—<code>ADMIN_SETUP.md</code>-এ ঘোষিত operational rule।</li>
+<li>Review course complete হলে অথবা admin আগে review window খুললে দিন; একজন student/course-এ এক review।</li>
+<li>Notification bell-এ lesson/video release, live class, quiz, assignment/marks/answer/review event দেখা যায়; individual অথবা all-read action আছে। Email event/SMTP/worker availability-এর ওপর নির্ভরশীল।</li>
+<li><code>/live-updates</code>-এ public/live notices দেখুন; update stream technology route configuration-এর উপর নির্ভর করে।</li>
+</ul>
+<h3 id="58-books">5.8 Books</h3>
+<ol>
+<li><code>/books</code> অথবা catalog-এর Books filter খুলুন।</li>
+<li>Published book-এর title, category/level, format, price, discount, stock status পড়ুন।</li>
+<li><strong>View book</strong> খুলে description ও order rule পড়ুন।</li>
+<li>Order/payment request জমা দিলে status admin review পর্যন্ত pending থাকে।</li>
+<li>Digital PDF থাকলে sign-in এবং approved order/admin access প্রয়োজন; <code>/api/books/[id]/pdf</code> protected route থেকে file stream হয়।</li>
+</ol>
+<h3 id="59-profile-leaderboard-certificate-assistant">5.9 Profile, leaderboard, certificate, assistant</h3>
+<ul>
+<li><code>/profile</code>: personal profile details/picture update; picture removal supported।</li>
+<li>Course leaderboard: course-specific route; available standings দেখে নিন।</li>
+<li>Certificate: course completion হওয়ার পর <code>/certificates/[courseId]</code> খুলে certificate print/save করুন।</li>
+<li>AI assistant: course, lesson explanation, quiz preparation, study plan; chat request provider-এ যায়; sensitive data লিখবেন না।</li>
+</ul>
+<hr />
+<h2 id="6-admin-panel-guide">6. Admin panel guide</h2>
+<p><code>/admin</code> খুলুন এবং Admin role দিয়ে sign in করুন। Dashboard-এর tab bar থেকে module বাছুন। UI-তে link লুকানো access control নয়—API/server প্রতিটি protected action-এ role ও scope যাচাই করে। Instructor/অতিরিক্ত admin accounts-এর course ownership scope route implementation অনুযায়ী সীমিত হতে পারে।</p>
+<h3 id="61-courses">6.1 Courses</h3>
+<ol>
+<li><strong>Create new course</strong> দিয়ে draft বানান; title, class/level, category, course type, fee/discount, instructor, description, dates ও schedule দিন।</li>
+<li>Course curriculum JSON-এ week/module/lesson/submodule, video, release time ও materials সংগঠিত করুন; admin editor upload path ব্যবহার করুন।</li>
+<li>Batch start/end এবং live/support class-এর Dhaka-time day/time দিন। Duration start/end থেকে week-এ গণনা হয়; সরাসরি arbitrary duration input source notes অনুযায়ী নয়। Instructor-এর overlapping weekly বা dated live class save-block হতে পারে।</li>
+<li>Publish ও enrollment-open আলাদা control। Advance admission দরকার হলে course published, batch start future হতে পারে; admission বন্ধ করতে enrollment toggle বন্ধ করেও course visible রাখা যায়।</li>
+<li>Review open date, seat capacity, WhatsApp/course group link, course image, translations, featured order পরীক্ষা করুন।</li>
+<li><strong>Save</strong> করুন; duplicate course draft তৈরি করতে <strong>Duplicate</strong>; unwanted course delete/remove-এ confirmation/password policy প্রযোজ্য হতে পারে।</li>
+<li><code>/admin/preview/courses</code> student-facing preview, আর course detail preview দিয়ে প্রকাশের আগে দেখুন।</li>
+</ol>
+<p><strong>Curriculum/quiz behavior:</strong> সপ্তাহ kickoff থেকে সাত দিন অন্তর spaced হতে পারে; week বাড়ালে end date/duration extend হয়। Quiz selected Dhaka calendar date-এ open, student প্রথম attempt-এ timer শুরু, server auto-grade ও one-attempt rule enforce করে। Existing MCQ অন্য week-এ copy করলে independent copy হয়। AI suggestion-এ topic/source text Gemini-তে পাঠানো হয়; suggestion evidence review করে তারপর quiz-এ নিন।</p>
+<h3 id="62-books">6.2 Books</h3>
+<ul>
+<li>Books editor-এ book add/edit/remove: title, author, category, level, edition, language, Printed/Digital/Both, price/discount, rating/stock, Google Drive cover/PDF link, description এবং published toggle দিন।</li>
+<li>Save করলে public catalog-এ শুধু published entry আসে। Google Drive file accessible/valid format কি না যাচাই করুন।</li>
+<li><strong>Book Orders</strong> অংশে pending request approve/reject করুন। Approved order অনুযায়ী digital PDF access দেওয়া হতে পারে।</li>
+</ul>
+<h3 id="63-landing-page">6.3 Landing page</h3>
+<ul>
+<li>Catalog filter: class/level filter visible হবে কি না।</li>
+<li>Localized copy: hero eyebrow/headline/description এবং catalog label English/Bengali translation।</li>
+<li>Save landing page করলে settings singleton JSONB-তে persist হয়।</li>
+</ul>
+<h3 id="64-showcase">6.4 Showcase</h3>
+<ul>
+<li>Hero showcase-এর content items, category/type, side, active/draft, schedule window ও rotation interval/settings manage করুন।</li>
+<li>Preview দেখে দুই panel content verify করুন; draft/disabled/time-window-এর বাইরে item visitor-কে দেখানো হয় না।</li>
+</ul>
+<h3 id="65-about-us">6.5 About Us</h3>
+<ol>
+<li>Introduction, mission ও vision-এর English এবং বাংলা copy edit করুন।</li>
+<li><strong>Our values</strong>-এ bilingual title/description add/remove করুন।</li>
+<li><strong>Posts and updates</strong>-এ title/category/date/summary/body দুই ভাষায় দিন।</li>
+<li><strong>Published on public page</strong> checkbox চালু করলে visitor <code>/about</code> page-এ post দেখতে পাবে; off করলে hidden draft থাকবে।</li>
+<li><strong>Save About Us content</strong> চাপুন। Validation error দেখালে field length/required input ঠিক করে আবার save করুন।</li>
+</ol>
+<h3 id="66-assignments">6.6 Assignments</h3>
+<p>Admin course-এ title, description, due date, max marks, late penalty ও max file size দিয়ে assignment তৈরি/edit/delete করে। Submission list-এ answer/file দেখুন; marks ও feedback লিখে grade করুন। Course ownership অনুযায়ী instructor/admin scope প্রযোজ্য।</p>
+<h3 id="67-lesson-qa">6.7 Lesson Q&amp;A</h3>
+<p>Unanswered/student questions queue দেখুন, question-এর course/lesson context পড়ে উত্তর দিন। Expiry/active-question limit source behavior মেনে চলে। Student side-এ lesson open থাকলে Q&amp;A refresh হতে পারে।</p>
+<h3 id="68-students">6.8 Students</h3>
+<p>Student list দেখুন; pending account approve/reject করুন; account status/suspension পরিচালনা করুন; student enrollments/course access দেখুন। Student delete operation destructive, payment history archive/reference behavior আছে এবং route password re-auth চাইতে পারে—আগে প্রয়োজনীয় record/export policy নিশ্চিত করুন।</p>
+<h3 id="69-instructors">6.9 Instructors</h3>
+<p>Admin/instructor-labelled account provision করুন। Database enum-এ আলাদা <code>INSTRUCTOR</code> role নেই: <code>/api/admin/instructors</code>-এ create করা account <code>ADMIN</code> role এবং approved status পায়। New course creator-এর account-এর সঙ্গে owner ID যুক্ত হয়; course edit, assignment, enrollment, lesson Q&amp;A ও preview owner scope-এ সীমিত। Legacy owner-null course admin edit/save করলে claim হতে পারে; content পরিবর্তনের অর্থ নয়।</p>
+<h3 id="610-payments">6.10 Payments</h3>
+<ol>
+<li>Payment mode বেছে নিন: manual review, SMS-assisted matching, SSLCOMMERZ বা enabled combination।</li>
+<li>Wallet provider receiver number ও payment QR configure করুন।</li>
+<li>SSLCOMMERZ environment credentials/server configuration আগে complete করে sandbox test করুন; পরে gateway mode enable করুন।</li>
+<li>Pending request-এ provider, transaction ID, amount, course/student দেখে <strong>Approve/Reject</strong> করুন। Gateway payment server verification pass না করলে approve workflow সফল হওয়া উচিত নয়।</li>
+<li><strong>Archive · keep record</strong> queue থেকে সরায়; database history মুছে ফেলার সমান নয়।</li>
+<li>SMS receipt transaction search/matching hint; SMS notice নিজে enrollment approval নয়।</li>
+</ol>
+<h3 id="611-login-security">6.11 Login security</h3>
+<p>Device/session policy-তে third-device sign-in attempt-এর suspension hour (১–৭২০; default ২৪) configure করুন। Attempt existing session sign out করে suspension flow trigger করতে পারে। একই browser trusted device cookie দিয়ে slot পুনর্ব্যবহার করতে পারে।</p>
+<h3 id="612-notices-profile">6.12 Notices ও Profile</h3>
+<ul>
+<li>Notices composer: course-scoped অথবা live notice তৈরি, Bengali/English title/message থাকলে দুই ভাষায় লিখুন; audience এবং category দেখে publish করুন।</li>
+<li>Profile editor: admin name/profile information/photo update করুন। Password/role control নিজস্ব API policy মেনে চলুন।</li>
+</ul>
+<h3 id="613-admin-tab-reference">6.13 Admin tab দ্রুত reference</h3>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>প্রধান কাজ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Courses</td>
+<td>Course CRUD, publication, curriculum, scheduling, assignments/enrollment controls।</td>
+</tr>
+<tr>
+<td>Books</td>
+<td>Book catalog ও book-order review।</td>
+</tr>
+<tr>
+<td>Landing page</td>
+<td>Catalog filters ও landing copy translations।</td>
+</tr>
+<tr>
+<td>Showcase</td>
+<td>Hero showcase item/configuration।</td>
+</tr>
+<tr>
+<td>About Us</td>
+<td>Bilingual intro/mission/vision/values/posts ও publish।</td>
+</tr>
+<tr>
+<td>Assignments</td>
+<td>Assignment CRUD, submissions, grading।</td>
+</tr>
+<tr>
+<td>Lesson Q&amp;A</td>
+<td>Student lesson প্রশ্নের উত্তর।</td>
+</tr>
+<tr>
+<td>Students</td>
+<td>Student status, enrollment ও account management।</td>
+</tr>
+<tr>
+<td>Instructors</td>
+<td>Additional staff/admin account ও ownership।</td>
+</tr>
+<tr>
+<td>Payments</td>
+<td>Mode, wallet/QR settings, review, archive।</td>
+</tr>
+<tr>
+<td>Login security</td>
+<td>Device/session suspension policy।</td>
+</tr>
+<tr>
+<td>Notices</td>
+<td>Site/course announcement।</td>
+</tr>
+<tr>
+<td>Profile</td>
+<td>Admin profile settings।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="7-business-logic-code-map">7. Business logic ও code map</h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>বাস্তবায়ন/সম্পর্ক</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Public course visibility</td>
+<td>Course record <code>published</code>/<code>publishAt</code> এবং course-store query; admin draft public catalog-এ যায় না।</td>
+</tr>
+<tr>
+<td>Course owner scope</td>
+<td><code>Course.ownerId</code> → User; admin handlers ownership যাচাই করে; unassigned legacy course আলাদা behavior পায়।</td>
+</tr>
+<tr>
+<td>Enrollment</td>
+<td>Payment request, review decision ও enrollment আলাদা entity; payment method approval-এর আগে course access ধরে নেবেন না।</td>
+</tr>
+<tr>
+<td>Progress/certificate</td>
+<td>Enrollment-এর <code>completedLessonIds</code> থেকে progress; সব lesson complete হলে completion time/certificate condition।</td>
+</tr>
+<tr>
+<td>Schedule</td>
+<td>Schedule/date comparisons <code>Asia/Dhaka</code>; live URL start-এর আগে locked; instructor overlapping classes validation।</td>
+</tr>
+<tr>
+<td>Quiz</td>
+<td>Unique attempt <code>(userId, courseId, weekIndex)</code>; server date/timer/answer grading enforce; <code>quizSnapshot</code> পরে quiz edit হলেও audit context ধরে।</td>
+</tr>
+<tr>
+<td>Assignment grading</td>
+<td>Submission unique per student/assignment; <code>rawMarks</code>, <code>latePenaltyPercent</code>, <code>isLate</code>, final <code>marks</code> পৃথকভাবে রাখা হয়।</td>
+</tr>
+<tr>
+<td>Reviews</td>
+<td>One student/course; enrolled and eligible after course completion or admin opening date/window।</td>
+</tr>
+<tr>
+<td>Q&amp;A expiry</td>
+<td>Student+course+lesson indexed; max active-question and expiry/cleanup behavior route/store operational rule অনুযায়ী।</td>
+</tr>
+<tr>
+<td>Payment safety</td>
+<td>Unique transaction IDs; manual request + optional SMS receipt + verified gateway state; admin approval final gate।</td>
+</tr>
+<tr>
+<td>Bilingual fields</td>
+<td>UI language provider; resolver selected-language value নেয়, না থাকলে alternate/base fallback; About Us-এর English/Bengali editor fields।</td>
+</tr>
+<tr>
+<td>Landing and About persistence</td>
+<td><code>LandingPageConfiguration(id=1).settings</code> JSONB; Zod parse/default migration-compatible fields।</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td>Notification/Email delivery dedupe event keys; course schedule, assignment, quiz, mark, answer, review events; worker/cron চালানো প্রয়োজন।</td>
+</tr>
+<tr>
+<td>Uploaded file privacy</td>
+<td>Asset metadata and S3 key; course material authorization enrolled student/admin scope-এ; public static dir-এ private material রাখা যাবে না।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-database-documentation">8. Database documentation</h2>
+<p>Database PostgreSQL। Prisma table names lowercase snake_case। <code>Course.data</code> course curriculum/details JSONB; <code>LandingPageConfiguration.settings</code> site/editor settings JSONB। বাকিরা normalized rows, FK, unique/index constraint ব্যবহার করে। Exact SQL type, nullable/default ও index-এর source <code>prisma/schema.prisma</code>; migration DDL <code>prisma/migrations/</code>-এ।</p>
+<h3 id="81-modelstables">8.1 Models/tables</h3>
+<table>
+<thead>
+<tr>
+<th>Prisma model → table</th>
+<th>প্রধান field/constraint</th>
+<th>Relation/ব্যবহার</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>User</code> → <code>users</code></td>
+<td><code>id</code>, name, unique email, phone, passwordHash, role, accountStatus, profileImage, suspendedUntil, timestamps।</td>
+<td>Root account; sessions, courses, enrollments, submissions, quiz/payment/book/order, notices, questions, reviews, appeals। Password কেবল bcrypt hash।</td>
+</tr>
+<tr>
+<td><code>Session</code> → <code>sessions</code></td>
+<td>id, userId, unique tokenHash, createdAt, expiresAt, deviceId; unique <code>(userId,deviceId)</code>।</td>
+<td>User session; cookie plaintext token DB-তে রাখা হয় না, hash lookup।</td>
+</tr>
+<tr>
+<td><code>PasswordResetToken</code> → <code>password_reset_tokens</code></td>
+<td>email, unique tokenHash, expiry/created time।</td>
+<td>One-time reset link validity।</td>
+</tr>
+<tr>
+<td><code>PasswordResetRequest</code> → <code>password_reset_requests</code></td>
+<td>email unique, tokenHash unique, expiry, createdAt।</td>
+<td>Reset request/throttling state।</td>
+</tr>
+<tr>
+<td><code>Course</code> → <code>courses</code></td>
+<td>id, title, category, published, publishAt, featuredOrder, <code>data</code> JSONB, nullable ownerId, timestamps।</td>
+<td>Owner User; enrollments, assignments, quizzes, payments, notifications, reviews, questions।</td>
+</tr>
+<tr>
+<td><code>DeletedCourse</code> → <code>deleted_courses</code></td>
+<td>courseId PK, deletedAt।</td>
+<td>Deleted course tombstone/identity record।</td>
+</tr>
+<tr>
+<td><code>Enrollment</code> → <code>enrollments</code></td>
+<td>id, userId, courseId, <code>completedLessonIds[]</code>, createdAt, completedAt; unique user/course।</td>
+<td>User + Course; learner access and progress।</td>
+</tr>
+<tr>
+<td><code>CourseReview</code> → <code>course_reviews</code></td>
+<td>id, userId, courseId, rating, comment, createdAt; unique user/course।</td>
+<td>User + Course; rating/comment।</td>
+</tr>
+<tr>
+<td><code>LessonQuestion</code> → <code>lesson_questions</code></td>
+<td>courseId, lessonId/title, studentId, question, answer, created/answered/expiry times।</td>
+<td>Course + User; private learner Q&amp;A।</td>
+</tr>
+<tr>
+<td><code>Assignment</code> → <code>assignments</code></td>
+<td>id, courseId, title/description, dueDate, maxMarks, latePenaltyPercent, maxFileSizeMb, timestamps।</td>
+<td>Course; has submissions।</td>
+</tr>
+<tr>
+<td><code>AssignmentSubmission</code> → <code>assignment_submissions</code></td>
+<td>assignmentId, studentId, answer/file metadata, submittedAt, raw/final marks, late fields, feedback, evaluatedAt; unique assignment/student।</td>
+<td>Assignment + User; submitted work/grade।</td>
+</tr>
+<tr>
+<td><code>QuizAttempt</code> → <code>quiz_attempts</code></td>
+<td>user/course/week, started/submitted times, answers[], score/rawScore, late fields, totalQuestions, quizSnapshot JSONB; unique user/course/week।</td>
+<td>User + Course; one attempt record and result।</td>
+</tr>
+<tr>
+<td><code>PaymentRequest</code> → <code>payment_requests</code></td>
+<td>nullable studentId, courseId, provider, unique transactionId, sender/reference/amount/status, review fields, gateway verification fields, archive audit fields।</td>
+<td>Optional User + Course; payment reconciliation, history and approval।</td>
+</tr>
+<tr>
+<td><code>BookOrder</code> → <code>book_orders</code></td>
+<td>studentId, bookId, provider, unique transactionId, sender/reference/amount/status, review fields।</td>
+<td>User; book ID references settings catalog rather than FK Course。</td>
+</tr>
+<tr>
+<td><code>PaymentSmsReceipt</code> → <code>payment_sms_receipts</code></td>
+<td>transactionId PK, provider, senderId, amount, receivedAt, matchedRequestId, createdAt।</td>
+<td>Imported relay receipt used as matching aid।</td>
+</tr>
+<tr>
+<td><code>PaymentMethodSetting</code> → <code>payment_method_settings</code></td>
+<td>provider PK, number, QR key/MIME, updatedAt।</td>
+<td>Provider receiver/QR configuration।</td>
+</tr>
+<tr>
+<td><code>StudentNotification</code> → <code>student_notifications</code></td>
+<td>id, userId, optional courseId, kind/title/message/href, availableAt, isRead।</td>
+<td>User and optional Course; in-app notification।</td>
+</tr>
+<tr>
+<td><code>NotificationDelivery</code> → <code>notification_deliveries</code></td>
+<td>eventKey PK, recipient, eventType, optional course, activation/read/create time।</td>
+<td>Notification event delivery/dedupe state।</td>
+</tr>
+<tr>
+<td><code>EmailDelivery</code> → <code>email_deliveries</code></td>
+<td>eventKey PK, sentAt।</td>
+<td>Email dedupe/send tracking।</td>
+</tr>
+<tr>
+<td><code>SuspensionAppeal</code> → <code>suspension_appeals</code></td>
+<td>studentId, status enum, agreementText, submitted/reviewed time and reviewer ID।</td>
+<td>Student appeal of account suspension।</td>
+</tr>
+<tr>
+<td><code>LandingPageConfiguration</code> → <code>landing_page_configuration</code></td>
+<td>singleton integer id (default 1), <code>settings</code> JSONB, updatedAt।</td>
+<td>Site landing, About Us, books, colors, showcase and catalog settings।</td>
+</tr>
+<tr>
+<td><code>SiteSetting</code> → <code>site_settings</code></td>
+<td>key PK, JSONB value, updatedAt।</td>
+<td>Small keyed settings store।</td>
+</tr>
+<tr>
+<td><code>StoredAsset</code> → <code>stored_assets</code></td>
+<td>id, unique storageKey, originalName, mimeType, sizeBytes, purpose, uploadedAt।</td>
+<td>Uploaded object metadata; actual bytes stored in object storage/local storage adapter।</td>
+</tr>
+<tr>
+<td><code>LiveAnnouncement</code> → <code>live_announcements</code></td>
+<td>id, title/message, optional titleBn/messageBn, category, createdAt।</td>
+<td>Public/live bilingual notice stream।</td>
+</tr>
+</tbody>
+</table>
+<!-- DB_FIELD_CATALOG_START -->
+<h3 id="811-prisma-field-reference">8.1.1 পূর্ণ Prisma field reference</h3>
+<p>নিচের declaration সরাসরি <code>prisma/schema.prisma</code> থেকে নেওয়া। <code>?</code> nullable, <code>[]</code> array; <code>@map</code>, <code>@db</code>, <code>@default</code>, <code>@unique</code>, <code>@id</code> ও <code>@@index/@@unique</code> schema attribute-এর প্রকৃত অর্থ। Relation fields-ও তালিকায় আছে; এগুলো foreign-key column-এর সমার্থক নয়।</p>
+<h4 id="user-users"><code>User</code> → <code>users</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @db.Uuid</code> |</p>
+<p>| <code>name</code> | <code>String @db.VarChar(120)</code> |</p>
+<p>| <code>email</code> | <code>String @unique @db.VarChar(254)</code> |</p>
+<p>| <code>phoneNumber</code> | <code>String? @map("phone_number") @db.VarChar(24)</code> |</p>
+<p>| <code>passwordHash</code> | <code>String @map("password_hash") @db.VarChar(255)</code> |</p>
+<p>| <code>role</code> | <code>UserRole @default(STUDENT)</code> |</p>
+<p>| <code>accountStatus</code> | <code>AccountStatus @default(PENDING) @map("account_status")</code> |</p>
+<p>| <code>profileImage</code> | <code>String? @map("profile_image") @db.VarChar(500)</code> |</p>
+<p>| <code>suspendedUntil</code> | <code>DateTime? @map("suspended_until") @db.Timestamptz(3)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>sessions</code> | <code>Session[]</code> |</p>
+<p>| <code>enrollments</code> | <code>Enrollment[]</code> |</p>
+<p>| <code>submissions</code> | <code>AssignmentSubmission[]</code> |</p>
+<p>| <code>quizAttempts</code> | <code>QuizAttempt[]</code> |</p>
+<p>| <code>paymentRequests</code> | <code>PaymentRequest[]</code> |</p>
+<p>| <code>bookOrders</code> | <code>BookOrder[]</code> |</p>
+<p>| <code>notifications</code> | <code>StudentNotification[]</code> |</p>
+<p>| <code>notificationDeliveries</code> | <code>NotificationDelivery[]</code> |</p>
+<p>| <code>courseReviews</code> | <code>CourseReview[]</code> |</p>
+<p>| <code>suspensionAppeals</code> | <code>SuspensionAppeal[]</code> |</p>
+<p>| <code>lessonQuestions</code> | <code>LessonQuestion[]</code> |</p>
+<p>| <code>ownedCourses</code> | <code>Course[] @relation("CourseOwner")</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([role, accountStatus])</code>; <code>@@map("users")</code></p>
+<h4 id="suspensionappeal-suspension_appeals"><code>SuspensionAppeal</code> → <code>suspension_appeals</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>studentId</code> | <code>String @map("student_id") @db.Uuid</code> |</p>
+<p>| <code>status</code> | <code>SuspensionAppealStatus @default(PENDING)</code> |</p>
+<p>| <code>agreementText</code> | <code>String @map("agreement_text") @db.VarChar(1000)</code> |</p>
+<p>| <code>submittedAt</code> | <code>DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>reviewedAt</code> | <code>DateTime? @map("reviewed_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>reviewedBy</code> | <code>String? @map("reviewed_by") @db.Uuid</code> |</p>
+<p>| <code>student</code> | <code>User @relation(fields: [studentId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([status, submittedAt])</code>; <code>@@index([studentId, status])</code>; <code>@@map("suspension_appeals")</code></p>
+<h4 id="session-sessions"><code>Session</code> → <code>sessions</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @db.Uuid</code> |</p>
+<p>| <code>userId</code> | <code>String @map("user_id") @db.Uuid</code> |</p>
+<p>| <code>tokenHash</code> | <code>String @unique @map("token_hash") @db.VarChar(64)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>expiresAt</code> | <code>DateTime @map("expires_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>deviceId</code> | <code>String? @map("device_id") @db.Uuid</code> |</p>
+<p>| <code>user</code> | <code>User @relation(fields: [userId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([userId, expiresAt])</code>; <code>@@unique([userId, deviceId])</code>; <code>@@map("sessions")</code></p>
+<h4 id="passwordresettoken-password_reset_tokens"><code>PasswordResetToken</code> → <code>password_reset_tokens</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>email</code> | <code>String @db.VarChar(254)</code> |</p>
+<p>| <code>tokenHash</code> | <code>String @unique @map("token_hash") @db.VarChar(64)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>expiresAt</code> | <code>DateTime @map("expires_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([email, expiresAt])</code>; <code>@@map("password_reset_tokens")</code></p>
+<h4 id="course-courses"><code>Course</code> → <code>courses</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @db.VarChar(120)</code> |</p>
+<p>| <code>title</code> | <code>String @db.VarChar(200)</code> |</p>
+<p>| <code>category</code> | <code>String @db.VarChar(120)</code> |</p>
+<p>| <code>published</code> | <code>Boolean @default(false)</code> |</p>
+<p>| <code>publishAt</code> | <code>DateTime? @map("publish_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>featuredOrder</code> | <code>Int @default(0) @map("featured_order")</code> |</p>
+<p>| <code>data</code> | <code>Json @db.JsonB</code> |</p>
+<p>| <code>ownerId</code> | <code>String? @map("owner_id") @db.Uuid</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>enrollments</code> | <code>Enrollment[]</code> |</p>
+<p>| <code>assignments</code> | <code>Assignment[]</code> |</p>
+<p>| <code>quizAttempts</code> | <code>QuizAttempt[]</code> |</p>
+<p>| <code>paymentRequests</code> | <code>PaymentRequest[]</code> |</p>
+<p>| <code>notifications</code> | <code>StudentNotification[]</code> |</p>
+<p>| <code>notificationDeliveries</code> | <code>NotificationDelivery[]</code> |</p>
+<p>| <code>reviews</code> | <code>CourseReview[]</code> |</p>
+<p>| <code>lessonQuestions</code> | <code>LessonQuestion[]</code> |</p>
+<p>| <code>owner</code> | <code>User? @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: SetNull)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([published, publishAt])</code>; <code>@@index([category])</code>; <code>@@index([ownerId])</code>; <code>@@map("courses")</code></p>
+<h4 id="deletedcourse-deleted_courses"><code>DeletedCourse</code> → <code>deleted_courses</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>courseId</code> | <code>String @id @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>deletedAt</code> | <code>DateTime @default(now()) @map("deleted_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@map("deleted_courses")</code></p>
+<h4 id="enrollment-enrollments"><code>Enrollment</code> → <code>enrollments</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>userId</code> | <code>String @map("user_id") @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>completedLessonIds</code> | <code>String[] @default([]) @map("completed_lesson_ids")</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>completedAt</code> | <code>DateTime? @map("completed_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>user</code> | <code>User @relation(fields: [userId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@unique([userId, courseId])</code>; <code>@@index([courseId])</code>; <code>@@map("enrollments")</code></p>
+<h4 id="coursereview-course_reviews"><code>CourseReview</code> → <code>course_reviews</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>userId</code> | <code>String @map("user_id") @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>rating</code> | <code>Int</code> |</p>
+<p>| <code>comment</code> | <code>String @db.VarChar(1200)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>user</code> | <code>User @relation(fields: [userId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@unique([userId, courseId])</code>; <code>@@index([courseId, createdAt])</code>; <code>@@map("course_reviews")</code></p>
+<h4 id="lessonquestion-lesson_questions"><code>LessonQuestion</code> → <code>lesson_questions</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>lessonId</code> | <code>String @map("lesson_id") @db.VarChar(120)</code> |</p>
+<p>| <code>lessonTitle</code> | <code>String @map("lesson_title") @db.VarChar(200)</code> |</p>
+<p>| <code>studentId</code> | <code>String @map("student_id") @db.Uuid</code> |</p>
+<p>| <code>question</code> | <code>String @db.VarChar(2000)</code> |</p>
+<p>| <code>answer</code> | <code>String? @db.VarChar(4000)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>answeredAt</code> | <code>DateTime? @map("answered_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>expiresAt</code> | <code>DateTime @map("expires_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>student</code> | <code>User @relation(fields: [studentId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([expiresAt])</code>; <code>@@index([studentId, courseId, expiresAt])</code>; <code>@@index([courseId, lessonId, studentId, expiresAt])</code>; <code>@@map("lesson_questions")</code></p>
+<h4 id="assignment-assignments"><code>Assignment</code> → <code>assignments</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.VarChar(120)</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>title</code> | <code>String @db.VarChar(160)</code> |</p>
+<p>| <code>description</code> | <code>String @db.VarChar(5000)</code> |</p>
+<p>| <code>dueDate</code> | <code>DateTime @map("due_date") @db.Timestamptz(3)</code> |</p>
+<p>| <code>maxMarks</code> | <code>Int @map("max_marks")</code> |</p>
+<p>| <code>latePenaltyPercent</code> | <code>Float @default(10) @map("late_penalty_percent")</code> |</p>
+<p>| <code>maxFileSizeMb</code> | <code>Int @default(10) @map("max_file_size_mb")</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>submissions</code> | <code>AssignmentSubmission[]</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([courseId, dueDate])</code>; <code>@@map("assignments")</code></p>
+<h4 id="assignmentsubmission-assignment_submissions"><code>AssignmentSubmission</code> → <code>assignment_submissions</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>assignmentId</code> | <code>String @map("assignment_id") @db.VarChar(120)</code> |</p>
+<p>| <code>studentId</code> | <code>String @map("student_id") @db.Uuid</code> |</p>
+<p>| <code>answer</code> | <code>String? @db.Text</code> |</p>
+<p>| <code>fileKey</code> | <code>String? @map("file_key") @db.VarChar(120)</code> |</p>
+<p>| <code>fileName</code> | <code>String? @map("file_name") @db.VarChar(255)</code> |</p>
+<p>| <code>fileSize</code> | <code>Int? @map("file_size")</code> |</p>
+<p>| <code>submittedAt</code> | <code>DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>marks</code> | <code>Float?</code> |</p>
+<p>| <code>rawMarks</code> | <code>Float? @map("raw_marks")</code> |</p>
+<p>| <code>isLate</code> | <code>Boolean @default(false) @map("is_late")</code> |</p>
+<p>| <code>latePenaltyPercent</code> | <code>Float? @map("late_penalty_percent")</code> |</p>
+<p>| <code>feedback</code> | <code>String @default("") @db.Text</code> |</p>
+<p>| <code>evaluatedAt</code> | <code>DateTime? @map("evaluated_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>assignment</code> | <code>Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>student</code> | <code>User @relation(fields: [studentId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@unique([assignmentId, studentId])</code>; <code>@@index([studentId, submittedAt])</code>; <code>@@map("assignment_submissions")</code></p>
+<h4 id="quizattempt-quiz_attempts"><code>QuizAttempt</code> → <code>quiz_attempts</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>userId</code> | <code>String @map("user_id") @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>weekIndex</code> | <code>Int @map("week_index")</code> |</p>
+<p>| <code>startedAt</code> | <code>DateTime @map("started_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>submittedAt</code> | <code>DateTime? @map("submitted_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>answers</code> | <code>Int[] @default([])</code> |</p>
+<p>| <code>score</code> | <code>Float?</code> |</p>
+<p>| <code>rawScore</code> | <code>Float? @map("raw_score")</code> |</p>
+<p>| <code>isLate</code> | <code>Boolean @default(false) @map("is_late")</code> |</p>
+<p>| <code>latePenaltyPercent</code> | <code>Float? @map("late_penalty_percent")</code> |</p>
+<p>| <code>totalQuestions</code> | <code>Int @map("total_questions")</code> |</p>
+<p>| <code>quizSnapshot</code> | <code>Json? @map("quiz_snapshot") @db.JsonB</code> |</p>
+<p>| <code>user</code> | <code>User @relation(fields: [userId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@unique([userId, courseId, weekIndex])</code>; <code>@@index([courseId, submittedAt])</code>; <code>@@map("quiz_attempts")</code></p>
+<h4 id="paymentrequest-payment_requests"><code>PaymentRequest</code> → <code>payment_requests</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>studentId</code> | <code>String? @map("student_id") @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>provider</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>transactionId</code> | <code>String @unique @map("transaction_id") @db.VarChar(100)</code> |</p>
+<p>| <code>senderNumber</code> | <code>String? @map("sender_number") @db.VarChar(40)</code> |</p>
+<p>| <code>reference</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>amount</code> | <code>Decimal @db.Decimal(12, 2)</code> |</p>
+<p>| <code>submittedAt</code> | <code>DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>status</code> | <code>String @default("pending") @db.VarChar(20)</code> |</p>
+<p>| <code>reviewedAt</code> | <code>DateTime? @map("reviewed_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>reviewedBy</code> | <code>String? @map("reviewed_by") @db.Uuid</code> |</p>
+<p>| <code>gatewaySessionKey</code> | <code>String? @unique @map("gateway_session_key") @db.VarChar(100)</code> |</p>
+<p>| <code>gatewayVerifiedAt</code> | <code>DateTime? @map("gateway_verified_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>gatewayBankTransactionId</code> | <code>String? @map("gateway_bank_transaction_id") @db.VarChar(100)</code> |</p>
+<p>| <code>gatewayPaymentChannel</code> | <code>String? @map("gateway_payment_channel") @db.VarChar(100)</code> |</p>
+<p>| <code>archivedAt</code> | <code>DateTime? @map("archived_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>archivedBy</code> | <code>String? @map("archived_by") @db.Uuid</code> |</p>
+<p>| <code>student</code> | <code>User? @relation(fields: [studentId], references: [id], onDelete: SetNull)</code> |</p>
+<p>| <code>course</code> | <code>Course @relation(fields: [courseId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([studentId, courseId, status])</code>; <code>@@index([status, submittedAt])</code>; <code>@@index([archivedAt, submittedAt])</code>; <code>@@map("payment_requests")</code></p>
+<h4 id="bookorder-book_orders"><code>BookOrder</code> → <code>book_orders</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>studentId</code> | <code>String @map("student_id") @db.Uuid</code> |</p>
+<p>| <code>bookId</code> | <code>String @map("book_id") @db.VarChar(100)</code> |</p>
+<p>| <code>provider</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>transactionId</code> | <code>String @unique @map("transaction_id") @db.VarChar(100)</code> |</p>
+<p>| <code>senderNumber</code> | <code>String @map("sender_number") @db.VarChar(40)</code> |</p>
+<p>| <code>reference</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>amount</code> | <code>Decimal @db.Decimal(12, 2)</code> |</p>
+<p>| <code>status</code> | <code>String @default("pending") @db.VarChar(20)</code> |</p>
+<p>| <code>submittedAt</code> | <code>DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>reviewedAt</code> | <code>DateTime? @map("reviewed_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>reviewedBy</code> | <code>String? @map("reviewed_by") @db.Uuid</code> |</p>
+<p>| <code>student</code> | <code>User @relation(fields: [studentId], references: [id], onDelete: Cascade)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([studentId, bookId, status])</code>; <code>@@index([status, submittedAt])</code>; <code>@@map("book_orders")</code></p>
+<h4 id="paymentsmsreceipt-payment_sms_receipts"><code>PaymentSmsReceipt</code> → <code>payment_sms_receipts</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>transactionId</code> | <code>String @id @map("transaction_id") @db.VarChar(100)</code> |</p>
+<p>| <code>provider</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>senderId</code> | <code>String @map("sender_id") @db.VarChar(40)</code> |</p>
+<p>| <code>amount</code> | <code>Decimal @db.Decimal(12, 2)</code> |</p>
+<p>| <code>receivedAt</code> | <code>DateTime @map("received_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>matchedRequestId</code> | <code>String? @map("matched_request_id") @db.Uuid</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([matchedRequestId, receivedAt])</code>; <code>@@map("payment_sms_receipts")</code></p>
+<h4 id="paymentmethodsetting-payment_method_settings"><code>PaymentMethodSetting</code> → <code>payment_method_settings</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>provider</code> | <code>String @id @db.VarChar(40)</code> |</p>
+<p>| <code>number</code> | <code>String @default("") @db.VarChar(80)</code> |</p>
+<p>| <code>qrKey</code> | <code>String? @map("qr_key") @db.VarChar(120)</code> |</p>
+<p>| <code>qrMimeType</code> | <code>String? @map("qr_mime_type") @db.VarChar(80)</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@map("payment_method_settings")</code></p>
+<h4 id="studentnotification-student_notifications"><code>StudentNotification</code> → <code>student_notifications</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @db.VarChar(160)</code> |</p>
+<p>| <code>userId</code> | <code>String @map("user_id") @db.Uuid</code> |</p>
+<p>| <code>courseId</code> | <code>String? @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>kind</code> | <code>String @db.VarChar(30)</code> |</p>
+<p>| <code>title</code> | <code>String @db.VarChar(200)</code> |</p>
+<p>| <code>message</code> | <code>String @db.Text</code> |</p>
+<p>| <code>href</code> | <code>String @db.VarChar(500)</code> |</p>
+<p>| <code>availableAt</code> | <code>DateTime @map("available_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>isRead</code> | <code>Boolean @default(false) @map("is_read")</code> |</p>
+<p>| <code>user</code> | <code>User @relation(fields: [userId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>course</code> | <code>Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([userId, isRead, availableAt])</code>; <code>@@map("student_notifications")</code></p>
+<h4 id="notificationdelivery-notification_deliveries"><code>NotificationDelivery</code> → <code>notification_deliveries</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>eventKey</code> | <code>String @id @map("event_key") @db.VarChar(200)</code> |</p>
+<p>| <code>recipientId</code> | <code>String @map("recipient_id") @db.Uuid</code> |</p>
+<p>| <code>eventType</code> | <code>String @map("event_type") @db.VarChar(30)</code> |</p>
+<p>| <code>courseId</code> | <code>String? @map("course_id") @db.VarChar(120)</code> |</p>
+<p>| <code>activatedAt</code> | <code>DateTime @map("activated_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>readAt</code> | <code>DateTime? @map("read_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>recipient</code> | <code>User @relation(fields: [recipientId], references: [id], onDelete: Cascade)</code> |</p>
+<p>| <code>course</code> | <code>Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([recipientId, readAt, activatedAt])</code>; <code>@@index([courseId, eventType])</code>; <code>@@map("notification_deliveries")</code></p>
+<h4 id="emaildelivery-email_deliveries"><code>EmailDelivery</code> → <code>email_deliveries</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>eventKey</code> | <code>String @id @map("event_key") @db.VarChar(200)</code> |</p>
+<p>| <code>sentAt</code> | <code>DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@map("email_deliveries")</code></p>
+<h4 id="passwordresetrequest-password_reset_requests"><code>PasswordResetRequest</code> → <code>password_reset_requests</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>email</code> | <code>String @unique @db.VarChar(254)</code> |</p>
+<p>| <code>tokenHash</code> | <code>String @unique @map("token_hash") @db.VarChar(64)</code> |</p>
+<p>| <code>expiresAt</code> | <code>DateTime @map("expires_at") @db.Timestamptz(3)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([expiresAt])</code>; <code>@@map("password_reset_requests")</code></p>
+<h4 id="landingpageconfiguration-landing_page_configuration"><code>LandingPageConfiguration</code> → <code>landing_page_configuration</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>Int @id @default(1)</code> |</p>
+<p>| <code>settings</code> | <code>Json @db.JsonB</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@map("landing_page_configuration")</code></p>
+<h4 id="sitesetting-site_settings"><code>SiteSetting</code> → <code>site_settings</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>key</code> | <code>String @id @db.VarChar(80)</code> |</p>
+<p>| <code>value</code> | <code>Json @db.JsonB</code> |</p>
+<p>| <code>updatedAt</code> | <code>DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@map("site_settings")</code></p>
+<h4 id="storedasset-stored_assets"><code>StoredAsset</code> → <code>stored_assets</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @db.Uuid</code> |</p>
+<p>| <code>storageKey</code> | <code>String @unique @map("storage_key") @db.VarChar(255)</code> |</p>
+<p>| <code>originalName</code> | <code>String @map("original_name") @db.VarChar(255)</code> |</p>
+<p>| <code>mimeType</code> | <code>String @map("mime_type") @db.VarChar(120)</code> |</p>
+<p>| <code>sizeBytes</code> | <code>Int @map("size_bytes")</code> |</p>
+<p>| <code>purpose</code> | <code>String @db.VarChar(40)</code> |</p>
+<p>| <code>uploadedAt</code> | <code>DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([purpose, uploadedAt])</code>; <code>@@map("stored_assets")</code></p>
+<h4 id="liveannouncement-live_announcements"><code>LiveAnnouncement</code> → <code>live_announcements</code></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Prisma type and declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>| <code>id</code> | <code>String @id @default(uuid()) @db.Uuid</code> |</p>
+<p>| <code>title</code> | <code>String @db.VarChar(160)</code> |</p>
+<p>| <code>message</code> | <code>String @db.VarChar(1000)</code> |</p>
+<p>| <code>titleBn</code> | <code>String? @map("title_bn") @db.VarChar(160)</code> |</p>
+<p>| <code>messageBn</code> | <code>String? @map("message_bn") @db.VarChar(1000)</code> |</p>
+<p>| <code>category</code> | <code>String @default("notice") @db.VarChar(40)</code> |</p>
+<p>| <code>createdAt</code> | <code>DateTime @default(now()) @map("created_at") @db.Timestamptz(3)</code> |</p>
+<p><strong>Model constraints:</strong> <code>@@index([createdAt])</code>; <code>@@map("live_announcements")</code></p>
+<h4 id="enum-userrole">Enum <code>UserRole</code></h4>
+<p><code>STUDENT</code>, <code>ADMIN</code></p>
+<h4 id="enum-accountstatus">Enum <code>AccountStatus</code></h4>
+<p><code>PENDING</code>, <code>APPROVED</code>, <code>REJECTED</code></p>
+<h4 id="enum-suspensionappealstatus">Enum <code>SuspensionAppealStatus</code></h4>
+<p><code>PENDING</code>, <code>APPROVED</code>, <code>REJECTED</code></p>
+<!-- DB_FIELD_CATALOG_END -->
+
+<h3 id="82-enums-and-relation-behavior">8.2 Enums and relation behavior</h3>
+<ul>
+<li><code>UserRole</code>: <code>STUDENT</code>, <code>ADMIN</code>; <code>AccountStatus</code>: <code>PENDING</code>, <code>APPROVED</code>, <code>REJECTED</code>; <code>SuspensionAppealStatus</code>: <code>PENDING</code>, <code>APPROVED</code>, <code>REJECTED</code>।</li>
+<li>User deletion cascades many personal records; Course deletion cascades course-scoped enrollment/content/payment rows as schema defines. <code>PaymentRequest.student</code> uses <code>SetNull</code> to preserve payment history if student row is removed; <code>Course.owner</code> SetNull preserves legacy course record.</li>
+<li>Unique/index rules are integrity and query aids, not admin UI guarantees. In particular transaction ID uniqueness and one quiz/review/enrollment rules are database-enforced.</li>
+</ul>
+<h3 id="83-data-lifecycle">8.3 Data lifecycle</h3>
+<p>Page → API route → validate/authenticate → domain/store → Prisma transaction/query → PostgreSQL. Files follow API authorization → validated upload → S3-compatible object/local adapter + <code>StoredAsset</code> metadata → protected download route. <code>scripts/check-database.mjs</code> checks required tables and performs temporary transactional read/write/delete smoke operation without persistent test record।</p>
+<hr />
+<h2 id="9-api-reference">9. API reference</h2>
+<p>সব response shape প্রতিটি route-এর implementation নির্ধারণ করে। নিচের body/query field সারাংশ; optional field/bounds/default update করার আগে ঐ route-এর Zod schema পড়ুন। Error সাধারণত JSON <code>{ "error": "..." }</code> এবং status 400/401/403/404/409/429/5xx। Request-এ session cookie অথবা নির্দিষ্ট integration Bearer token লাগে। <code>Content-Type</code> multipart/form-data file endpoint-এ ব্যবহার হয়।</p>
+<h3 id="91-publiccatalog">9.1 Public/catalog</h3>
+<table>
+<thead>
+<tr>
+<th>Method + endpoint</th>
+<th>Access</th>
+<th>প্রধান input / success result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/courses</code></td>
+<td>Public</td>
+<td>Published/visible course summaries।</td>
+</tr>
+<tr>
+<td><code>GET /api/courses/[courseId]/availability</code></td>
+<td>Public</td>
+<td>Course ID path; remaining seat info অথবা null।</td>
+</tr>
+<tr>
+<td><code>GET /api/catalog-settings</code></td>
+<td>Public</td>
+<td>Catalog filter visibility, localized copy, showcase, published books।</td>
+</tr>
+<tr>
+<td><code>GET /api/support</code></td>
+<td>Public</td>
+<td>Support link/settings।</td>
+</tr>
+<tr>
+<td><code>GET /api/courses/[courseId]/reviews</code></td>
+<td>Public</td>
+<td>Review list/summary; signed-in eligibility indicator থাকতে পারে।</td>
+</tr>
+<tr>
+<td><code>GET /api/site-images/[filename]</code>, <code>GET /api/payment-qr/[provider]</code></td>
+<td>Public asset</td>
+<td>Image bytes + MIME/cache headers।</td>
+</tr>
+<tr>
+<td><code>GET /api/course-images/[filename]</code>, <code>GET /api/drive-images/[fileId]?courseId=...</code></td>
+<td>Asset access check</td>
+<td>Referenced image; private course references-এর ক্ষেত্রে owner/enrollment rules।</td>
+</tr>
+<tr>
+<td><code>POST /api/live-announcements/live</code></td>
+<td>Public as configured</td>
+<td>Neon Realtime sealed query config/token; এটি SSE stream নয়।</td>
+</tr>
+<tr>
+<td><code>GET /api/assistant</code></td>
+<td>Public</td>
+<td><code>{available}</code> assistant service configured কি না।</td>
+</tr>
+<tr>
+<td><code>POST /api/assistant</code></td>
+<td>Guest/student/admin; rate-limited</td>
+<td><code>{messages:[{role:'user'|'assistant',content}]}</code>; সর্বোচ্চ ১২টি message, শেষটি user message; context-grounded response। API key absent হলে 503, rate limit হলে 429। Request provider-এ যায় এবং configured call-এ <code>store:false</code> থাকে।</td>
+</tr>
+<tr>
+<td><code>GET /api/cron/notifications</code></td>
+<td>Bearer CRON_SECRET</td>
+<td>Notification processing trigger; <code>{Authorization: Bearer ...}</code>।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="92-authenticationprofile">9.2 Authentication/profile</h3>
+<table>
+<thead>
+<tr>
+<th>Method + endpoint</th>
+<th>Access</th>
+<th>Input / result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/auth/register</code></td>
+<td>Public</td>
+<td>Name/email/password registration; Student account create, admin approval policy।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/login</code></td>
+<td>Public, rate-limited</td>
+<td><code>{email,password,role}</code>; success safe user/session cookie; pending/suspended/device checks।</td>
+</tr>
+<tr>
+<td><code>GET /api/auth/session</code></td>
+<td>Cookie</td>
+<td><code>{authenticated}</code> plus safe current user details।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/logout</code></td>
+<td>Cookie</td>
+<td>Current session revoke, cookie clear।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/forgot-password</code></td>
+<td>Public</td>
+<td><code>{email}</code>; generic response avoids account enumeration; SMTP needed to send link।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/reset-password</code></td>
+<td>Reset token</td>
+<td>One-time reset token + new password (see route schema for exact keys)।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/suspension-appeals</code></td>
+<td>Student credentials</td>
+<td>Email/password + agreement acceptance; creates eligible appeal।</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/profile</code>, <code>DELETE /api/auth/profile</code></td>
+<td>Cookie</td>
+<td>Multipart profile image update or remove; safe updated profile response।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="93-student-learningcourse">9.3 Student learning/course</h3>
+<table>
+<thead>
+<tr>
+<th>Method + endpoint</th>
+<th>Access</th>
+<th>Input / result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/enrollments</code></td>
+<td>Signed-in</td>
+<td>Own enrollments।</td>
+</tr>
+<tr>
+<td><code>POST /api/enrollments</code></td>
+<td>Signed-in</td>
+<td>Enrollment/self-entry route; payment/approval policy prevents unpaid access।</td>
+</tr>
+<tr>
+<td><code>POST /api/enrollments/[courseId]/progress</code></td>
+<td>Enrolled student</td>
+<td><code>{lessonId}</code>; update completed lesson/progress/course completion।</td>
+</tr>
+<tr>
+<td><code>GET, POST /api/courses/[courseId]/reviews</code></td>
+<td>Public GET; eligible student POST</td>
+<td>POST <code>{rating,comment}</code>; unique review eligibility enforced।</td>
+</tr>
+<tr>
+<td><code>GET /api/courses/[courseId]/live/[weekIndex]/[liveIndex]</code></td>
+<td>Enrolled student</td>
+<td>Scheduled live entry; HTTPS URL only after allowed start time।</td>
+</tr>
+<tr>
+<td><code>GET, POST /api/quizzes/[courseId]/[weekIndex]</code></td>
+<td>Enrolled student</td>
+<td>GET quiz/current attempt; POST start or selected answer indices; server date/timer/attempt/grade rules।</td>
+</tr>
+<tr>
+<td><code>GET, POST /api/courses/[courseId]/lessons/[lessonId]/questions</code></td>
+<td>Enrolled student/admin scope</td>
+<td>GET thread; POST <code>{question}</code>; caps and expiry apply।</td>
+</tr>
+<tr>
+<td><code>GET /api/assignments</code></td>
+<td>Signed-in; role/scope</td>
+<td>Current student's assignments or staff-managed scoped list।</td>
+</tr>
+<tr>
+<td><code>POST, PUT /api/assignments</code></td>
+<td>Admin/instructor scoped</td>
+<td>Create/update course assignment and due/grade/file parameters।</td>
+</tr>
+<tr>
+<td><code>DELETE /api/assignments/[id]</code></td>
+<td>Admin/instructor scoped</td>
+<td>Delete assignment; related rows follow DB cascade。</td>
+</tr>
+<tr>
+<td><code>POST /api/assignments/submissions</code></td>
+<td>Enrolled student</td>
+<td>Text/file submission. File limit/type enforced by handler.</td>
+</tr>
+<tr>
+<td><code>PUT /api/assignments/submissions</code></td>
+<td>Admin/instructor scoped</td>
+<td>Grade marks/raw marks and feedback।</td>
+</tr>
+<tr>
+<td><code>GET /api/assignments/submissions/[id]/file</code></td>
+<td>Submission owner/staff</td>
+<td>Authorized file stream।</td>
+</tr>
+<tr>
+<td><code>GET, POST /api/student/notifications</code></td>
+<td>Current student</td>
+<td>List notifications; POST mark notification(s) read according to body action/id।</td>
+</tr>
+<tr>
+<td><code>GET /api/materials/[filename]</code>, <code>GET /api/course-material-preview</code></td>
+<td>Enrolled student/admin</td>
+<td>Protected course file/content preview।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="94-payments-and-books">9.4 Payments and books</h3>
+<table>
+<thead>
+<tr>
+<th>Method + endpoint</th>
+<th>Access</th>
+<th>Input / result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET, POST /api/payment-requests</code></td>
+<td>Signed-in student</td>
+<td>GET own request/payment options; POST courseId/provider/transactionId/sender/reference fields; pending request, not enrollment approval।</td>
+</tr>
+<tr>
+<td><code>POST /api/payments/sslcommerz/start</code></td>
+<td>Student</td>
+<td><code>{courseId}</code> → <code>{checkoutUrl}</code> when gateway configured and public HTTPS available।</td>
+</tr>
+<tr>
+<td><code>POST /api/payments/sslcommerz/return</code></td>
+<td>Gateway callback</td>
+<td>Form callback verification then safe redirect।</td>
+</tr>
+<tr>
+<td><code>POST /api/payments/sslcommerz/ipn</code></td>
+<td>Gateway server</td>
+<td>Server-to-server notification; verify gateway transaction before marking verified।</td>
+</tr>
+<tr>
+<td><code>POST /api/integrations/android-sms</code></td>
+<td>Bearer ANDROID_SMS_WEBHOOK_SECRET</td>
+<td><code>{provider,transactionId,senderId,amount,receivedAt?}</code> receipt; matching aid only।</td>
+</tr>
+<tr>
+<td><code>GET, POST /api/book-orders</code></td>
+<td>Signed-in student</td>
+<td>GET own requests; POST bookId/provider/transaction/sender/reference to create pending order।</td>
+</tr>
+<tr>
+<td><code>GET /api/books/[id]/pdf</code></td>
+<td>Approved buyer/admin</td>
+<td>Protected PDF bytes; access verified from book order/account।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="95-admin-endpoints">9.5 Admin endpoints</h3>
+<table>
+<thead>
+<tr>
+<th>Method + endpoint</th>
+<th>কাজ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET,POST,PUT,DELETE /api/admin/courses</code></td>
+<td>Scoped list, create, update, delete course; course body/schema in route; duplicate can specify assignment copy source।</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/landing</code></td>
+<td>Singleton settings GET/replace; includes About, hero, colors, showcase, books and catalog settings; server requires Admin।</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/books</code></td>
+<td>Book list/settings read/update।</td>
+</tr>
+<tr>
+<td><code>POST,DELETE /api/admin/site-images</code></td>
+<td>Multipart site image upload/remove।</td>
+</tr>
+<tr>
+<td><code>GET,POST /api/admin/students</code>; <code>PATCH,DELETE /api/admin/students/[id]</code></td>
+<td>Student list/create/status/remove; destructive delete may require password confirmation।</td>
+</tr>
+<tr>
+<td><code>GET,POST /api/admin/instructors</code></td>
+<td>Staff/account listing and account creation।</td>
+</tr>
+<tr>
+<td><code>GET,POST,DELETE /api/admin/enrollments</code></td>
+<td>Enrollment list/create/remove, scoped by course/student।</td>
+</tr>
+<tr>
+<td><code>GET,PUT,DELETE /api/admin/payment-requests</code></td>
+<td>Review queue, approve/reject, archive/delete route action; verify archive semantics in source before operation।</td>
+</tr>
+<tr>
+<td><code>GET /api/admin/payment-requests/notifications</code></td>
+<td>Pending-payment notification helper。</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/payment-settings</code></td>
+<td>Provider numbers/settings。</td>
+</tr>
+<tr>
+<td><code>POST /api/admin/payment-settings/qr</code></td>
+<td>Multipart payment QR upload।</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/payment-review-mode</code></td>
+<td>Payment mode/review policy。</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/book-orders</code></td>
+<td>Review book orders।</td>
+</tr>
+<tr>
+<td><code>GET /api/admin/lesson-questions</code>; <code>PATCH /api/admin/lesson-questions/[id]</code></td>
+<td>Staff question queue; add answer。</td>
+</tr>
+<tr>
+<td><code>GET,POST /api/admin/notices</code>; <code>POST /api/live-announcements</code></td>
+<td>Scoped course notice and live announcement management。</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/session-policy</code></td>
+<td>Session/device suspension hours policy।</td>
+</tr>
+<tr>
+<td><code>GET,PUT /api/admin/suspension-appeals</code></td>
+<td>Appeal queue and decision।</td>
+</tr>
+<tr>
+<td><code>POST /api/admin/quiz-question-suggestions</code></td>
+<td>Gemini-grounded MCQ suggestions from topic/source text; review output before use।</td>
+</tr>
+<tr>
+<td><code>POST,DELETE /api/admin/upload</code></td>
+<td>Protected lesson/course file upload/remove।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="96-other-endpoints">9.6 Other endpoints</h3>
+<p><code>GET /api/course-material-preview</code>; <code>GET /api/courses/[id]/availability</code>; <code>GET /api/admin/...</code> are route/page-specific. <code>GET /api/auth/session</code> is used by shared header. All endpoint files are discoverable with <code>rg --files app/api</code>; route auth/body contract is authoritative in matching <code>route.ts</code> and imported Zod schema. File/image routes return bytes or redirect/stream, not JSON; SSLCOMMERZ return route redirects.</p>
+<hr />
+<h2 id="10-installation-local-setup">10. Installation ও local setup</h2>
+<h3 id="101-prerequisites">10.1 Prerequisites</h3>
+<ul>
+<li>Node.js <code>22.12.0</code> বা পরের compatible release, npm, Git।</li>
+<li>PostgreSQL/Neon database। Neon হলে app-এর জন্য pooled hostname (<code>-pooler</code>), migration-এর জন্য direct unpooled hostname।</li>
+<li>Optional: SMTP, S3-compatible storage, Gemini, SSLCOMMERZ merchant configuration।</li>
+</ul>
+<h3 id="102-local-run">10.2 Local run</h3>
+<pre><code class="language-powershell">git clone &lt;repository-url&gt;
+cd &quot;Economics Studies&quot;
+npm install
+Copy-Item .env.example .env.local
+# .env.local-এ নিজস্ব development values লিখুন; file commit/share করবেন না
+npm run db:generate
+npm run db:status
+npm run db:deploy
+npm run dev
+</code></pre>
+<p>তারপর <code>http://localhost:3000</code> খুলুন। <code>dev</code> script fixed port 3000 ব্যবহার করে। <code>.env.local</code> পাল্টালে server restart করুন। <code>.env.example</code>-এর placeholder values production configuration নয়।</p>
+<h3 id="103-environment-variable-reference">10.3 Environment variable reference</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>প্রয়োজন</th>
+<th>কাজ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>Required</td>
+<td>Runtime PostgreSQL URL; Neon হলে pooled <code>-pooler</code> URL।</td>
+</tr>
+<tr>
+<td><code>DATABASE_URL_UNPOOLED</code></td>
+<td>Neon migration required</td>
+<td>Direct connection; Prisma migrations এই URL নেয়।</td>
+</tr>
+<tr>
+<td><code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD</code></td>
+<td>First admin bootstrap</td>
+<td>প্রথম admin provisioning; password অন্তত ১৪ অক্ষর; existing admin থাকলে env change password reset করে না।</td>
+</tr>
+<tr>
+<td><code>SITE_URL</code></td>
+<td>Production strongly required</td>
+<td>Public HTTPS root; email links/payment callbacks।</td>
+</tr>
+<tr>
+<td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURE</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code></td>
+<td>Email feature</td>
+<td>Password reset/learning mail।</td>
+</tr>
+<tr>
+<td><code>CRON_SECRET</code></td>
+<td>External cron</td>
+<td><code>/api/cron/notifications</code> bearer authentication।</td>
+</tr>
+<tr>
+<td><code>ANDROID_SMS_WEBHOOK_SECRET</code></td>
+<td>Optional relay</td>
+<td>Trusted relay endpoint bearer token; use strong random secret।</td>
+</tr>
+<tr>
+<td><code>SSLCOMMERZ_STORE_ID</code>, <code>SSLCOMMERZ_STORE_PASSWORD</code>, <code>SSLCOMMERZ_SANDBOX</code></td>
+<td>Optional gateway</td>
+<td>Merchant checkout/callback verification।</td>
+</tr>
+<tr>
+<td><code>GEMINI_API_KEY</code>, <code>GEMINI_MODEL</code></td>
+<td>Optional AI</td>
+<td>Assistant/MCQ suggestions; server-only key।</td>
+</tr>
+<tr>
+<td><code>AWS_ENDPOINT_URL_S3</code>, <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_REGION</code></td>
+<td>Production upload storage</td>
+<td>Neon Object Storage/S3-compatible bucket access।</td>
+</tr>
+<tr>
+<td><code>NEXT_DIST_DIR</code></td>
+<td>Optional</td>
+<td>Next build output folder override।</td>
+</tr>
+</tbody>
+</table>
+<h3 id="104-first-administrator">10.4 First administrator</h3>
+<p><code>ADMIN_SETUP.md</code> অনুযায়ী <code>.env.local</code>-এ bootstrap email/password দিন; local server চালিয়ে <code>/login?role=ADMIN</code> খুলুন, Admin role নিন ও sign in করুন। Bootstrap values শুধু তখনই ব্যবহৃত হয় যখন admin account নেই। Public signup Admin account তৈরি করে না। First login-এর পর unique password দিন/securely manage করুন; deploy-এ example value ব্যবহার করবেন না।</p>
+<h3 id="105-useful-commands">10.5 Useful commands</h3>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>ফল</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>npm run dev</code></td>
+<td>Local Next server port 3000।</td>
+</tr>
+<tr>
+<td><code>npm run build</code></td>
+<td>Prisma generate + production Next build/type validation।</td>
+</tr>
+<tr>
+<td><code>npm start</code></td>
+<td>Built production server port 3000।</td>
+</tr>
+<tr>
+<td><code>npm run lint</code></td>
+<td>ESLint repository-wide।</td>
+</tr>
+<tr>
+<td><code>npm test</code></td>
+<td>Node test runner: i18n, landing, Drive URLs, schedule, progress, course text logic tests।</td>
+</tr>
+<tr>
+<td><code>npm run db:generate</code></td>
+<td>Prisma client generate।</td>
+</tr>
+<tr>
+<td><code>npm run db:status</code></td>
+<td>Migration state inspect।</td>
+</tr>
+<tr>
+<td><code>npm run db:deploy</code></td>
+<td>Reviewed migration apply।</td>
+</tr>
+<tr>
+<td><code>npm run db:migrate:dev</code></td>
+<td>Development migration create/apply।</td>
+</tr>
+<tr>
+<td><code>npm run db:check</code></td>
+<td>Required DB table + temporary transaction health check।</td>
+</tr>
+<tr>
+<td><code>npm run db:studio</code></td>
+<td>Prisma Studio open।</td>
+</tr>
+<tr>
+<td><code>npm run db:import-json</code></td>
+<td>Existing JSON data → PostgreSQL import helper; inspect script/backup before use।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="11-deployment-backup-maintenance">11. Deployment, backup ও maintenance</h2>
+<h3 id="111-deployment-checklist-vercelnode-host">11.1 Deployment checklist (Vercel/Node host)</h3>
+<ol>
+<li>Production PostgreSQL/Neon branch তৈরি; <code>DATABASE_URL</code> pooled, <code>DATABASE_URL_UNPOOLED</code> direct দিন।</li>
+<li><code>npm run db:status</code> দেখে intended branch ও pending migrations review করুন; তারপর <code>npm run db:deploy</code>।</li>
+<li>Vercel environment variables-এ required DB/bootstrap/SITE_URL values দিন। Upload feature production-এ চলবে এমন S3-compatible persistent bucket configure করুন (<code>AWS_*</code>)।</li>
+<li>SMTP, Gemini, SSLCOMMERZ, relay/cron keys কেবল দরকার হলে configure করুন; browser/public environment-এ secret expose করবেন না।</li>
+<li>Build command <code>npm run build</code>; production HTTPS domain-এর <code>SITE_URL</code> update করুন।</li>
+<li>Merchant panel-এ <code>https://&lt;domain&gt;/api/payments/sslcommerz/ipn</code> IPN route register করুন; sandbox checkout ও callback test করে তারপর merchant-approved live credentials দিন।</li>
+<li>Smoke-check: public catalog, login, protected access, admin action, file upload/download, payment callback, scheduled notification।</li>
+</ol>
+<h3 id="112-notification-scheduling">11.2 Notification scheduling</h3>
+<p><code>vercel.json</code> বর্তমানে <code>/api/cron/notifications</code>-এর জন্য দৈনিক <code>0 0 * * *</code> schedule দিয়েছে। কিন্তু <code>ADMIN_SETUP.md</code>-এর operational notes বলে production delivery-এর জন্য worker-কে প্রতি মিনিটে বা তার চেয়ে ঘন ঘন চালানো প্রয়োজন; in-process notification scheduler continuously running Node server চায়। তাই Vercel daily declaration-কে পূর্ণ notification cadence ধরে নেবেন না। Hosting plan সমর্থন করলে external scheduler দিয়ে <code>GET /api/cron/notifications</code>-এ <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code> পাঠান, অথবা worker-enabled persistent Node host ব্যবহার করুন। Scheduler interval ও provider plan বাস্তব deploy-এ যাচাই করুন।</p>
+<h3 id="113-backup-restore">11.3 Backup ও restore</h3>
+<ul>
+<li>PostgreSQL-এর regular automated snapshot/backup চালু করুন; restore test ও retention policy নথিভুক্ত করুন।</li>
+<li>S3/Neon Object Storage-এর uploads, QR, thumbnails, PDFs, assignment submissions backup/replication করুন। DB-র <code>StoredAsset.storageKey</code> একা file bytes backup করে না।</li>
+<li>Local JSON fallback/data/uploads থাকলে <code>data/</code> persistent volume-এ রাখুন এবং DB/file backups-এর সঙ্গে secure backup করুন। <code>.gitignore</code>-এ <code>/data/</code> বাদ।</li>
+<li>Backup restore rehearsal staging-এ করুন; production-এ migration run করার আগে latest backup point যাচাই করুন।</li>
+<li><code>npm run db:check</code>, application logs, SMTP/payment callback, storage availability ও failed notification queue পর্যবেক্ষণ করুন।</li>
+</ul>
+<h3 id="114-update-routine">11.4 Update routine</h3>
+<ol>
+<li>Change review/backup → dependency lockfile review → <code>npm ci</code>/install।</li>
+<li>Migration status দেখে branch-safe migration apply।</li>
+<li><code>npm run lint</code>, <code>npm test</code>, <code>npm run build</code> চালান।</li>
+<li>Staging-এ roles, course/payment/quiz/file/internationalization flows smoke test।</li>
+<li>Deploy, production logs ও callback/notification verify।</li>
+</ol>
+<hr />
+<h2 id="12-troubleshooting">12. Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>লক্ষণ</th>
+<th>পরীক্ষা ও সম্ভাব্য সমাধান</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server <code>DATABASE_URL</code> error</td>
+<td><code>.env.local</code> আছে কি, pooled runtime URL ঠিক কি; Neon হলে hostname-এ <code>-pooler</code> আছে কি যাচাই। Value log/share করবেন না।</td>
+</tr>
+<tr>
+<td><code>db:status</code>/migration fail</td>
+<td><code>DATABASE_URL_UNPOOLED</code> direct URL কি; Neon-এ migration-এর direct endpoint required; intended branch ও SSL params যাচাই।</td>
+</tr>
+<tr>
+<td>3000 port occupied</td>
+<td>Existing service বন্ধ/অন্য port strategy স্থির করুন; current dev script port 3000-এ error দেবে।</td>
+</tr>
+<tr>
+<td>Admin login কাজ করছে না</td>
+<td><code>ADMIN_EMAIL/PASSWORD</code> first bootstrap-এর আগে configured কি; account already exists কি; bootstrap env change existing password reset করে না; role Admin select হয়েছে কি।</td>
+</tr>
+<tr>
+<td>Student login pending/denied</td>
+<td>Admin approval status, suspension expiry, role selection এবং active device/session limit পরীক্ষা।</td>
+</tr>
+<tr>
+<td>Password reset email আসে না</td>
+<td>SMTP host/port/secure/user/password/from এবং provider logs পরীক্ষা; account enumeration protection-এর কারণে email না থাকলেও generic response হতে পারে।</td>
+</tr>
+<tr>
+<td>Upload Vercel-এ fail</td>
+<td>Persistent S3-compatible storage variables/bucket/credentials/region configure; serverless local filesystem durable/writable নয়। File limit/type route-specific—form/server validation দেখুন।</td>
+</tr>
+<tr>
+<td>Book/course image দেখা যায় না</td>
+<td>Share URL permissions, supported file ID/format, asset existence, proxy route access ও browser network response পরীক্ষা। Live screenshot-এ একটি book cover unavailable ছিল।</td>
+</tr>
+<tr>
+<td>Payment pending থাকছে</td>
+<td>Receiver/reference/amount/transaction ID, gateway verification callback/IPN reachability, sandbox/live config, admin review queue পরীক্ষা; manual approval final gate।</td>
+</tr>
+<tr>
+<td>SMS receipt match হয়নি</td>
+<td>Relay bearer secret, provider/sender/amount/transaction spelling এবং <code>receivedAt</code>; SMS matching aid, auto-approval expected নয়।</td>
+</tr>
+<tr>
+<td>Live link/lesson এখনো locked</td>
+<td>Correct Dhaka-time release date/time, course enrollment/access, publication state এবং server clock config পরীক্ষা।</td>
+</tr>
+<tr>
+<td>Quiz unavailable/already submitted</td>
+<td>Dhaka calendar date, attempt timer/one-attempt key <code>(user,course,week)</code>, enrollment ও quiz configuration পরীক্ষা।</td>
+</tr>
+<tr>
+<td>Notification/email দেরি</td>
+<td>Persistent Node worker বা external scheduler schedule, CRON bearer secret, SMTP, event eligibility এবং delivery dedupe/log পরীক্ষা। Vercel config daily schedule হতে পারে, যথেষ্ট নাও।</td>
+</tr>
+<tr>
+<td>AI assistant unavailable</td>
+<td>Server-side Gemini key/model config ও provider quota/network check করুন। User prompt provider-এ পাঠানোর privacy notice পড়ুন।</td>
+</tr>
+<tr>
+<td>Bengali text English হয়ে যায়</td>
+<td>Language selector, locale cookie, saved Bengali field, content fallback/resolver check। Empty Bengali copy থাকলে fallback English/base হতে পারে।</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="13-operational-notes">13. নিরাপত্তা ও operational notes</h2>
+<ul>
+<li><code>.env.local</code>, database URL, email/password, merchant credentials, Gemini key, S3 secret ও bearer tokens কখনো Git/chat/manual/screenshot-এ রাখবেন না।</li>
+<li>Admin access UI hide/show নয়; API server-side role + ownership check authoritative।</li>
+<li>Password bcrypt hash; session token hash DB-তে; account/session policy device limit apply করে।</li>
+<li>Course materials/submission files route-level authorization ছাড়া public link হিসেবে প্রকাশ করবেন না।</li>
+<li>Payment SMS message spoof/delay হতে পারে; automated enrollment approval হিসেবে ব্যবহার করা নিষিদ্ধ operational interpretation।</li>
+<li>Gemini-তে learner prompt এবং relevant course data পাঠানো হতে পারে; sensitive data input দেবেন না। Admin MCQ source text-ও external provider-এ যায়।</li>
+<li>Account/student/payment deletion/archive irreversible impact দিতে পারে; before action, backup/audit retention policy অনুসরণ করুন।</li>
+<li>Student profile image, book cover/PDF, lesson materials upload/remote URL validations route-specific; content rights ও access rights যাচাই করুন।</li>
+<li>Support/payment/onboarding provider terms পরিবর্তিত হতে পারে; production operation-এর আগে provider-এর বর্তমান requirement পুনরায় দেখুন।</li>
+</ul>
+<hr />
+<h2 id="14-source-verification-index">14. Source verification index</h2>
+<table>
+<thead>
+<tr>
+<th>যাচাইয়ের ক্ষেত্র</th>
+<th>মূল source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project scripts/dependencies</td>
+<td><code>package.json</code>, <code>package-lock.json</code></td>
+</tr>
+<tr>
+<td>App route/page list</td>
+<td><code>app/**/page.tsx</code>, <code>app/api/**/route.ts</code></td>
+</tr>
+<tr>
+<td>Layout/language/theme/header/footer</td>
+<td><code>app/layout.tsx</code>, <code>components/site-header.tsx</code>, <code>components/site-footer.tsx</code>, <code>components/language-provider.tsx</code></td>
+</tr>
+<tr>
+<td>Admin tabs and workflows</td>
+<td><code>components/admin-dashboard.tsx</code>, module-specific editor components</td>
+</tr>
+<tr>
+<td>Auth/session</td>
+<td><code>lib/auth.ts</code>, <code>app/api/auth/**</code></td>
+</tr>
+<tr>
+<td>Course/learning</td>
+<td><code>lib/course-store.ts</code>, <code>lib/course-progress.ts</code>, <code>lib/course-schedule.ts</code>, quiz/assignment routes</td>
+</tr>
+<tr>
+<td>Payments/storage/notification</td>
+<td><code>lib/course-payment.ts</code>, <code>lib/sslcommerz*.ts</code>, <code>lib/object-storage.ts</code>, notification service files</td>
+</tr>
+<tr>
+<td>Database fields/relations</td>
+<td><code>prisma/schema.prisma</code>, <code>prisma/migrations/</code></td>
+</tr>
+<tr>
+<td>Setup/security/operational behavior</td>
+<td><code>ADMIN_SETUP.md</code>, <code>.env.example</code>, <code>prisma7.config.ts</code>, <code>next.config.mjs</code>, <code>vercel.json</code></td>
+</tr>
+<tr>
+<td>About Us content schema/UI</td>
+<td><code>lib/landing-page.ts</code>, <code>components/about-page-view.tsx</code>, <code>components/admin-about-editor.tsx</code>, <code>/api/admin/landing</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="documentation">পরিচিত documentation সীমা</h3>
+<p>Project code ও route contract বিস্তৃত; এই API reference endpoint ও প্রধান contract-কে সংক্ষেপে ধরে। কোনো integration update বা optional field নিয়ে কাজের আগে route handler/Zod schema দেখে field-by-field contract নিশ্চিত করুন। Admin/student private screenshot নেই; authenticated screen state/real account workflow-এর নির্দিষ্ট ছবির বদলে code/source path দেওয়া হয়েছে। Public live screenshot-এ Books cover error দেখা গেছে—এটি capture সময়ের অবস্থা, functional guarantee নয়।</p>
+<hr />
+<p><strong>শেষ।</strong> এই Markdown-ই editable source of truth; একই content থেকে DOCX এবং PDF deliverable তৈরি করা হয়েছে।</p></body></html>

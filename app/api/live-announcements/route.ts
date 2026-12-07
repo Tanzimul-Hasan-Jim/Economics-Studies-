@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 
 export const dynamic = "force-dynamic"
 
@@ -25,14 +26,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only administrators can publish announcements." }, { status: 403 })
   }
 
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 })
+  const body = await readBoundedJson(request, 8 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
   }
 
-  const parsed = createSchema.safeParse(body)
+  const parsed = createSchema.safeParse(body.value)
   if (!parsed.success) {
     return NextResponse.json({ error: "Provide a valid title and message." }, { status: 400 })
   }

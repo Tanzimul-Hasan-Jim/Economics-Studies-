@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { getCoursePaymentCode, paymentProviders } from "@/lib/course-payment"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getPublicCourses } from "@/lib/course-store"
@@ -32,13 +33,12 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in before submitting payment details." }, { status: 401 })
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
 
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: "Submit valid payment details." }, { status: 400 })
+  const body = await readBoundedJson(request, 8 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
   }
-  const parsed = requestSchema.safeParse(body)
+  const parsed = requestSchema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Complete all payment fields." }, { status: 400 })
 
   const course = (await getPublicCourses()).find((item) => item.id === parsed.data.courseId)

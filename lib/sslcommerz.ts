@@ -1,7 +1,9 @@
+import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
+
 const sandbox = () => process.env.SSLCOMMERZ_SANDBOX !== "false"
 
 export function sslCommerzConfigured() {
-  return Boolean(process.env.SSLCOMMERZ_STORE_ID?.trim() && process.env.SSLCOMMERZ_STORE_PASSWORD?.trim())
+  return externalSideEffectsAllowed() && Boolean(process.env.SSLCOMMERZ_STORE_ID?.trim() && process.env.SSLCOMMERZ_STORE_PASSWORD?.trim())
 }
 
 export function getSslCommerzSiteUrl() {

@@ -1,9 +1,10 @@
 import nodemailer, { type Transporter } from "nodemailer"
+import { externalSideEffectsAllowed, runExternalSideEffect } from "@/lib/runtime-safety"
 
 let transporter: Transporter | null = null
 
 export function smtpConfigured() {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM)
+  return externalSideEffectsAllowed() && Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM)
 }
 
 function getTransporter() {
@@ -35,13 +36,15 @@ export async function sendLearningEmail(to: string, subject: string, text: strin
   const escapedSubject = escapeHtml(subject)
   const escapedText = escapeHtml(text)
   const escapedUrl = escapeHtml(actionUrl)
-  const info = await client.sendMail({
+  const result = await runExternalSideEffect(() => client.sendMail({
     from,
     to,
     subject,
     text: `${text}\n\nOpen: ${actionUrl}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a"><div style="background:#071226;color:#fff;padding:24px;border-radius:16px"><p style="color:#67e8f9;font-weight:bold">ECONOMICS STUDIES</p><h1 style="font-size:22px">${escapedSubject}</h1></div><p style="line-height:1.7">${escapedText}</p><p><a href="${escapedUrl}" style="display:inline-block;background:#0e7490;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Open learning space</a></p></div>`,
-  })
+  }))
+  if (!result.allowed) return false
+  const info = result.value
   const smtpCode = Number(info.response?.match(/^\d{3}/)?.[0]) || null
   console.info("Learning notification SMTP result.", {
     acceptedRecipients: info.accepted?.length ?? 0,
@@ -56,13 +59,15 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string) {
   const client = getTransporter()
   if (!client) return false
   const escapedUrl = escapeHtml(resetUrl)
-  const info = await client.sendMail({
+  const result = await runExternalSideEffect(() => client.sendMail({
     from: process.env.SMTP_FROM!,
     to,
     subject: "Reset your Economics Studies password",
     text: `We received a request to reset your password. This link expires in 30 minutes and can only be used once:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a"><h1>Reset your password</h1><p>This link expires in 30 minutes and can only be used once.</p><p><a href="${escapedUrl}" style="display:inline-block;background:#0e7490;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Reset password</a></p><p>If you did not request this, you can ignore this email.</p></div>`,
-  })
+  }))
+  if (!result.allowed) return false
+  const info = result.value
   const smtpCode = Number(info.response?.match(/^\d{3}/)?.[0]) || null
   console.info("Password reset SMTP result.", {
     acceptedRecipients: info.accepted?.length ?? 0,

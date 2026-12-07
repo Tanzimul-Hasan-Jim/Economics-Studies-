@@ -8,18 +8,18 @@ import { getUserEnrollments } from "@/lib/learning"
 import { isSubmittedLate } from "@/lib/grading"
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 import { getCourses } from "@/lib/course-store"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to submit your work." }, { status: 401 })
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: "Enter a Google Drive sharing link for your assignment PDF." }, { status: 400 })
+  const body = await readBoundedJson(request, 4 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
   }
-  const parsed = z.object({ assignmentId: z.string().trim().min(1), link: z.string().trim().min(1).max(1000) }).safeParse(body)
+  const parsed = z.object({ assignmentId: z.string().trim().min(1), link: z.string().trim().min(1).max(1000) }).safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: "Choose an assignment and enter its Google Drive sharing link." }, { status: 400 })
   const fileId = parseGoogleDriveFileId(parsed.data.link)
   if (!fileId) return NextResponse.json({ error: "Use a Google Drive file sharing link, such as https://drive.google.com/file/d/FILE_ID/view." }, { status: 400 })
@@ -47,11 +47,16 @@ export async function PUT(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
+  const body = await readBoundedJson(request, 8 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
   const parsed = z.object({
     submissionId: z.string().min(1),
     marks: z.number().finite().min(0),
     feedback: z.string().trim().max(5000),
-  }).safeParse(await request.json())
+  }).safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid evaluation." }, { status: 400 })
   const data = await getAssignments()
   const submission = data.submissions.find((item) => item.id === parsed.data.submissionId)

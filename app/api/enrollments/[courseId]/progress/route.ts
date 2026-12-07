@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { completeCourseLesson, getCourseLessons } from "@/lib/learning"
 import { calculateCourseProgress } from "@/lib/course-progress"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { revalidatePath } from "next/cache"
 
 const progressSchema = z.object({ lessonId: z.string().min(1) })
@@ -18,7 +19,12 @@ export async function POST(
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
 
   const { courseId } = await params
-  const parsed = progressSchema.safeParse(await request.json())
+  const body = await readBoundedJson(request, 2 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = progressSchema.safeParse(body.value)
   if (!parsed.success || !(await getCourseLessons(courseId)).some((lesson) => lesson.id === parsed.data.lessonId)) {
     return NextResponse.json({ error: "Choose a valid lesson." }, { status: 400 })
   }

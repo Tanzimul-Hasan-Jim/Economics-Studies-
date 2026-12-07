@@ -1,23 +1,21 @@
 import crypto from "crypto"
 import { deleteStoredObject, putStoredObject } from "@/lib/object-storage"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
-
-const imageTypes = new Map([
-  ["image/jpeg", { extension: ".jpg", signature: (bytes: Buffer) => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff }],
-  ["image/png", { extension: ".png", signature: (bytes: Buffer) => bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) }],
-  ["image/webp", { extension: ".webp", signature: (bytes: Buffer) => bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" }],
-])
-const maxFileSize = 5 * 1024 * 1024
+import { MAX_SITE_IMAGE_BYTES, validateRasterImage } from "@/lib/media-validation"
 
 export class SiteImageValidationError extends Error {}
 
 export async function saveSiteImage(file: File) {
-  const type = imageTypes.get(file.type)
-  if (!type) throw new SiteImageValidationError("Upload a JPG, PNG, or WebP image.")
-  if (file.size < 1 || file.size > maxFileSize) throw new SiteImageValidationError("Images must be between 1 byte and 5 MB.")
+  if (file.size < 1 || file.size > MAX_SITE_IMAGE_BYTES) throw new SiteImageValidationError("Images must be between 1 byte and 5 MB.")
   const bytes = Buffer.from(await file.arrayBuffer())
-  if (!type.signature(bytes)) throw new SiteImageValidationError("The selected file does not contain a valid image.")
-  const filename = `${crypto.randomUUID()}${type.extension}`
+  const validation = validateRasterImage(bytes, file.type)
+  if (!validation.ok) {
+    const message = validation.reason === "unsupported_type" ? "Upload a JPG, PNG, or WebP image."
+      : validation.reason === "dimensions_too_large" ? "Image dimensions must be 16,384 pixels or smaller and no more than 20 megapixels."
+        : "The selected file does not contain a valid image with supported dimensions."
+    throw new SiteImageValidationError(message)
+  }
+  const filename = `${crypto.randomUUID()}${validation.extension}`
   const storageKey = `site-images/${filename}`
   await putStoredObject(storageKey, bytes, file.type)
   try {

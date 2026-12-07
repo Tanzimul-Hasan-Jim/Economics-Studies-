@@ -17,16 +17,22 @@ export async function issuePasswordReset(email: string) {
 
 export async function consumePasswordReset(token: string, password: string) {
   const tokenHash = hashResetToken(token)
-  const match = await prisma.passwordResetToken.findUnique({ where: { tokenHash } })
-  if (!match || match.expiresAt.getTime() <= Date.now()) return false
   const passwordHash = await hashPassword(password)
   return prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({ where: { email: match.email }, select: { id: true } })
+    // Deleting the unexpired token claims it inside the same transaction as the
+    // password update. Concurrent requests can return its email at most once.
+    const claimed = await tx.$queryRaw<Array<{ email: string }>>`
+      DELETE FROM password_reset_tokens
+      WHERE token_hash = ${tokenHash} AND expires_at > ${new Date()}
+      RETURNING email
+    `
+    const email = claimed[0]?.email
+    if (!email) return false
+    const user = await tx.user.findUnique({ where: { email }, select: { id: true } })
     if (!user) return false
     await tx.user.update({ where: { id: user.id }, data: { passwordHash } })
     // A reset should invalidate every session created with the old password.
     await tx.session.deleteMany({ where: { userId: user.id } })
-    await tx.passwordResetToken.delete({ where: { tokenHash } })
     return true
   })
 }
