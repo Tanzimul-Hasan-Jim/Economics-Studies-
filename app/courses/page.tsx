@@ -22,6 +22,7 @@ import { HeroShowcase } from "@/components/hero-showcase"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
+type CatalogContentMode = "all" | "courses" | "books"
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
 type CatalogBook = { id: string; title: string; author: string; category: string; level: string; edition: string; format: "Printed" | "Digital" | "Both"; price: number; discount: number; image: string; inStock: boolean; rating: number; reviewCount: number }
 type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: CatalogBook[] }
@@ -76,6 +77,7 @@ export default function CoursesPage() {
   const [catalog, setCatalog] = useState<ManagedCourse[]>([])
   const [query, setQuery] = useState("")
   const [selectedClass, setSelectedClass] = useState<TopClass | null>(null)
+  const [contentMode, setContentMode] = useState<CatalogContentMode>("all")
   const [category, setCategory] = useState("All")
   const [studentLevel, setStudentLevel] = useState("All")
   const [level, setLevel] = useState("All")
@@ -154,7 +156,7 @@ export default function CoursesPage() {
         [course.title, course.description, course.shortDescription, course.category, course.studentLevel, course.level, course.localized?.title?.en, course.localized?.title?.bn, course.localized?.description?.en, course.localized?.description?.bn, course.localized?.category?.en, course.localized?.category?.bn]
           .some((value) => value?.toLowerCase().includes(normalizedQuery))
       return matchesQuery &&
-        (!selectedClass || matchesTopStudentClass(course.studentLevel, selectedClass)) &&
+        (contentMode === "books" || !selectedClass || matchesTopStudentClass(course.studentLevel, selectedClass)) &&
         (studentLevel === "All" || course.studentLevel === studentLevel) &&
         (category === "All" || course.category === category) &&
         (level === "All" || course.level === level)
@@ -165,10 +167,20 @@ export default function CoursesPage() {
       if (sort === "price-low") return a.finalPrice - b.finalPrice
       return 0
     })
-  }, [catalog, category, level, query, selectedClass, sort, studentLevel])
+  }, [catalog, category, contentMode, level, query, selectedClass, sort, studentLevel])
 
   function selectTopClass(topClass: TopClass) {
-    setSelectedClass((current) => current === topClass ? null : topClass)
+    setSelectedClass((current) => current === topClass && contentMode === "all" ? null : topClass)
+    setContentMode("all")
+    setStudentLevel("All")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("studentLevel")
+    window.history.replaceState(null, "", url)
+  }
+
+  function selectTopClassContent(topClass: TopClass, mode: Exclude<CatalogContentMode, "all">) {
+    setSelectedClass(topClass)
+    setContentMode(mode)
     setStudentLevel("All")
     const url = new URL(window.location.href)
     url.searchParams.delete("studentLevel")
@@ -187,6 +199,7 @@ export default function CoursesPage() {
     setQuery("")
     setCategory("All")
     setSelectedClass(null)
+    setContentMode("all")
     updateStudentLevel("All")
     setLevel("All")
     catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -241,20 +254,20 @@ export default function CoursesPage() {
             const isSelected = selectedClass === name
             return (
               <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-2xl bg-gradient-to-r ${colors} p-3 text-white shadow-md sm:p-4 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}>
-                <div className="flex items-center gap-2 sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-6 w-6 sm:h-8 sm:w-8" /></span><span><span className="block text-base font-extrabold sm:text-xl">{localizedTerm(name, language, t)}</span></span></div>
-                <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected} onClick={() => selectTopClass(name)} className="rounded-lg bg-white/20 px-2 py-2 text-xs font-bold text-white transition hover:bg-white/30 sm:text-sm">{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><Link href={`/books?level=${encodeURIComponent(name)}`} className="rounded-lg bg-white px-2 py-2 text-center text-xs font-bold text-slate-900 transition hover:bg-amber-100 sm:text-sm">{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></Link></div>
+                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="flex w-full items-center gap-2 text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-6 w-6 sm:h-8 sm:w-8" /></span><span className="text-base font-extrabold sm:text-xl">{localizedTerm(name, language, t)}</span></button>
+                <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className={`rounded-lg px-2 py-2 text-xs font-bold transition sm:text-sm ${isSelected && contentMode === "courses" ? "bg-white text-slate-950" : "bg-white/20 text-white hover:bg-white/30"}`}>{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className={`rounded-lg px-2 py-2 text-xs font-bold transition sm:text-sm ${isSelected && contentMode === "books" ? "bg-white text-slate-950" : "bg-slate-950/90 text-white hover:bg-slate-900"}`}>{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></button></div>
               </div>
             )
           })}
         </div>
         {selectedClass ? (
           <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-medium text-cyan-950">
-            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}`}
+            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {contentMode === "books" ? language === "bn" ? `${formatNumber(books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length, language)}টি বই` : `${books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length} books` : contentMode === "courses" ? catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}` : catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} · ${books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length} ${language === "bn" ? "টি বই" : "books"}`}
           </p>
         ) : null}
       </section>
 
-      <section aria-label={language === "bn" ? "সব কোর্স দেখুন" : "See all courses"} className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-cyan-100 bg-white px-4 py-3 shadow-sm lg:hidden">
+      {contentMode !== "books" ? <section aria-label={language === "bn" ? "সব কোর্স দেখুন" : "See all courses"} className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-cyan-100 bg-white px-4 py-3 shadow-sm lg:hidden">
         <div className="min-w-0">
           <h2 className="text-sm font-extrabold text-slate-900">{language === "bn" ? "সব কোর্স একসাথে দেখুন" : "Explore all courses"}</h2>
           <p className="mt-0.5 text-xs text-slate-500">{formatCourseCount(catalog.length, language, t)}</p>
@@ -262,9 +275,9 @@ export default function CoursesPage() {
         <button type="button" onClick={showAllCourses} className="shrink-0 rounded-full bg-slate-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-cyan-800">
           {language === "bn" ? "সব কোর্স দেখুন" : "See all courses"}<ArrowRight aria-hidden="true" className="ml-1 inline h-3.5 w-3.5" />
         </button>
-      </section>
+      </section> : null}
 
-      <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
+      {contentMode !== "books" ? <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
           <Filter className="h-4 w-4" /> {t("catalog.filter")}
         </div>
@@ -298,9 +311,9 @@ export default function CoursesPage() {
             </select>
           </label>
         </div>
-      </RevealSection>
+      </RevealSection> : null}
 
-      <div ref={catalogRef} id="course-catalog" className="scroll-mt-28">
+      {contentMode !== "books" ? <div ref={catalogRef} id="course-catalog" className="scroll-mt-28">
       <RevealSection className="mt-9">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -386,8 +399,8 @@ export default function CoursesPage() {
           </div>
         )}
       </RevealSection>
-      </div>
-      {books.length ? <RevealSection className="mt-12 border-t border-slate-200 pt-10 dark:border-slate-800">
+      </div> : null}
+      {contentMode !== "courses" && (books.length > 0 || contentMode === "books") ? <RevealSection className="mt-12 border-t border-slate-200 pt-10 dark:border-slate-800">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{language === "bn" ? "বইয়ের সংগ্রহ" : "From our bookshelf"}</p>
@@ -399,7 +412,7 @@ export default function CoursesPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {books.slice(0, 4).map((book) => <Card key={book.id} className="group overflow-hidden border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
+          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Card key={book.id} className="group overflow-hidden border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
             <Link href={`/books/${encodeURIComponent(book.id)}`} aria-label={`${language === "bn" ? "বই দেখুন" : "View book"}: ${book.title}`} className="block">
               <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-950">
                 {book.image ? <Image src={googleDriveImageUrlFromShareLink(book.image) ?? book.image} alt={`${book.title} cover`} fill sizes="(max-width: 640px) 45vw, 280px" unoptimized className="object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full flex-col justify-between bg-gradient-to-br from-cyan-800 via-blue-900 to-indigo-950 p-4 text-white"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-100">Economics Studies</span><span className="line-clamp-3 font-serif text-lg font-black sm:text-xl">{book.title}</span><span className="text-xs text-white/75">{book.level} · {book.edition || book.format}</span></div>}
@@ -416,6 +429,7 @@ export default function CoursesPage() {
             <div className="px-3 pb-3 sm:px-4 sm:pb-4">{book.inStock ? <Button asChild className="w-full rounded-full bg-slate-950 text-white hover:bg-cyan-800 dark:bg-cyan-700 dark:hover:bg-cyan-600"><Link href={`/books/${encodeURIComponent(book.id)}`}>{language === "bn" ? "বই কিনুন" : "Buy book"}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button> : <Button disabled className="w-full rounded-full">{language === "bn" ? "এখন পাওয়া যাচ্ছে না" : "Unavailable"}</Button>}</div>
           </Card>)}
         </div>
+        {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}
     </div>
   )
