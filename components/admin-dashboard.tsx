@@ -216,7 +216,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "showcase" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
@@ -246,9 +246,12 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     let active = true
     const refresh = async () => {
       try {
-        const result = await api<{ notifications: Array<{ kind: string; isRead?: boolean }> }>("/api/student/notifications")
+        const [result, pendingPayments] = await Promise.all([
+          api<{ notifications: Array<{ kind: string; isRead?: boolean }> }>("/api/student/notifications"),
+          api<{ bookOrders?: Array<{ id: string }> }>("/api/admin/payment-requests/notifications"),
+        ])
         if (!active) return
-        const counts: Record<string, number> = { payments: 0, assignments: 0, questions: 0, students: 0, security: 0 }
+        const counts: Record<string, number> = { payments: 0, books: pendingPayments.bookOrders?.length ?? 0, assignments: 0, questions: 0, students: 0, security: 0 }
         for (const item of result.notifications ?? []) {
           const tabId = item.kind === "payment" ? "payments"
             : item.kind === "submission" ? "assignments"
@@ -269,7 +272,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "assignments" || requestedTab === "payments") setTab(requestedTab)
+    if (requestedTab === "assignments" || requestedTab === "payments" || requestedTab === "books") setTab(requestedTab)
   }, [])
 
   useEffect(() => {

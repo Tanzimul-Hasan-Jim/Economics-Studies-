@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 
 type NewPaymentRequest = { id: string; studentName: string; courseTitle: string; amount: number }
+type NewBookOrder = { id: string; studentName: string; bookTitle: string; amount: number }
 
 export function AdminPaymentRequestNotifier() {
   useEffect(() => {
@@ -23,9 +24,10 @@ export function AdminPaymentRequestNotifier() {
       try {
         const response = await fetch("/api/admin/payment-requests/notifications", { cache: "no-store" })
         if (!response.ok) return
-        const data = await response.json() as { requests: NewPaymentRequest[] }
+        const data = await response.json() as { requests: NewPaymentRequest[]; bookOrders?: NewBookOrder[] }
         if (!active) return
         const freshRequests = data.requests.filter((payment) => !seen.has(payment.id))
+        const freshBookOrders = (data.bookOrders ?? []).filter((order) => !seen.has(`book:${order.id}`))
         if (freshRequests.length) {
           const latestRequest = freshRequests[0]
           toast(freshRequests.length === 1 ? "New payment request" : "New payment requests", {
@@ -39,6 +41,20 @@ export function AdminPaymentRequestNotifier() {
             },
           })
           freshRequests.forEach((payment) => seen.add(payment.id))
+        }
+        if (freshBookOrders.length) {
+          const latestOrder = freshBookOrders[0]
+          toast(freshBookOrders.length === 1 ? "New book payment" : "New book payments", {
+            description: freshBookOrders.length === 1
+              ? `${latestOrder.studentName} · ${latestOrder.bookTitle} · ৳${latestOrder.amount.toLocaleString()}`
+              : `${freshBookOrders.length} new book orders. Latest: ${latestOrder.studentName} · ${latestOrder.bookTitle} · ৳${latestOrder.amount.toLocaleString()}`,
+            duration: 12_000,
+            action: {
+              label: "Review books",
+              onClick: () => window.location.assign("/admin?tab=books"),
+            },
+          })
+          freshBookOrders.forEach((order) => seen.add(`book:${order.id}`))
         }
         if (seen.size > 500) {
           const oldestIds = Array.from(seen).slice(0, seen.size - 300)
