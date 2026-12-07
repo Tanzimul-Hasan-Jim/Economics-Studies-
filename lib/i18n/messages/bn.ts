@@ -1,7 +1,7 @@
 import type en from "./en"
 
 const bn: Record<keyof typeof en, string> = {
-  "nav.explore": "কোর্স দেখুন",
+  "nav.explore": "শেখার উপকরণ দেখুন",
   "nav.assistant": "এআই সহায়ক",
   "nav.admin": "অ্যাডমিন প্যানেল",
   "nav.learning": "আমার শেখা",
@@ -118,7 +118,7 @@ const bn: Record<keyof typeof en, string> = {
   "catalog.heroBadge": "শ্রেণি অনুযায়ী কোর্স",
   "catalog.heroTitle": "আপনার শ্রেণির উপযোগী কোর্স বেছে নিন",
   "catalog.heroDescription": "SSC, HSC, Honours, Mastersসহ বিভিন্ন শ্রেণির উপযোগী কোর্স খুঁজে নিন।",
-  "catalog.search": "কোর্স বা বিষয় খুঁজুন",
+  "catalog.search": "কোর্স, বই বা বিষয় খুঁজুন",
   "catalog.searching": "অনুসন্ধান চলছে",
   "catalog.finding": "কোর্স খোঁজা হচ্ছে…",
   "catalog.found": "পাওয়া গেছে",

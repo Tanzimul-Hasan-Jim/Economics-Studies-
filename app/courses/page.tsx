@@ -21,7 +21,7 @@ const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
-type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase }
+type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: Array<{ level: string }> }
 const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 const topClassStyles = {
   HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
@@ -82,6 +82,7 @@ export default function CoursesPage() {
   const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
   const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
+  const [books, setBooks] = useState<Array<{ level: string }>>([])
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -107,6 +108,7 @@ export default function CoursesPage() {
         if (settings) {
           setCatalogFilterVisibility(settings)
           setLandingCopy(settings.localizedContent ?? {})
+          setBooks(settings.books ?? [])
           if (settings.heroShowcase?.items?.length) setHeroShowcase(settings.heroShowcase)
         }
         if (requestedCategory && courses.some((course) => course.category === requestedCategory)) {
@@ -232,11 +234,12 @@ export default function CoursesPage() {
             const { colors, active } = topClassStyles[name]
             const ClassIcon = topClassIcons[name]
             const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
+            const bookCount = books.filter((book) => matchesTopStudentClass(book.level, name)).length
             const isSelected = selectedClass === name
             return (
               <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-2xl bg-gradient-to-r ${colors} p-3 text-white shadow-md sm:p-4 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}>
                 <div className="flex items-center gap-2 sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-6 w-6 sm:h-8 sm:w-8" /></span><span><span className="block text-base font-extrabold sm:text-xl">{localizedTerm(name, language, t)}</span></span></div>
-                <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected} onClick={() => selectTopClass(name)} className="rounded-lg bg-white/20 px-2 py-2 text-xs font-bold text-white transition hover:bg-white/30 sm:text-sm">{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><Link href={`/books?level=${encodeURIComponent(name)}`} className="rounded-lg bg-white px-2 py-2 text-center text-xs font-bold text-slate-900 transition hover:bg-amber-100 sm:text-sm">{language === "bn" ? "বই" : "Books"}</Link></div>
+                <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected} onClick={() => selectTopClass(name)} className="rounded-lg bg-white/20 px-2 py-2 text-xs font-bold text-white transition hover:bg-white/30 sm:text-sm">{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><Link href={`/books?level=${encodeURIComponent(name)}`} className="rounded-lg bg-white px-2 py-2 text-center text-xs font-bold text-slate-900 transition hover:bg-amber-100 sm:text-sm">{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></Link></div>
               </div>
             )
           })}

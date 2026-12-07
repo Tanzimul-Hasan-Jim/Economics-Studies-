@@ -1,5 +1,5 @@
 const en = {
-  "nav.explore": "Explore courses",
+  "nav.explore": "Explore learning",
   "nav.assistant": "AI assistant",
   "nav.admin": "Admin workspace",
   "nav.learning": "My learning",
@@ -116,7 +116,7 @@ const en = {
   "catalog.heroBadge": "Courses by class",
   "catalog.heroTitle": "Find the right course for your class",
   "catalog.heroDescription": "Explore courses for SSC, HSC, Honours, Masters, and more.",
-  "catalog.search": "Search courses or subjects",
+  "catalog.search": "Search courses, books, or subjects",
   "catalog.searching": "Searching",
   "catalog.finding": "Finding courses…",
   "catalog.found": "found",
