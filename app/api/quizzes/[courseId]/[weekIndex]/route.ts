@@ -59,6 +59,7 @@ function buildReview(quiz: Pick<CourseQuiz, "questions">, answers: number[]) {
       correctOption: question.correctOption,
       explanation: question.explanation ?? "",
       localizedExplanation: question.localizedExplanation,
+      stimulusImageUrl: question.stimulusImageUrl,
       isCorrect: selectedOption === question.correctOption,
     }
   })
@@ -98,7 +99,7 @@ export async function GET(
     ? Math.max(0, new Date(attempt.startedAt).getTime() + quiz.durationMinutes * 60_000 - Date.now())
     : 0
   return NextResponse.json({
-    quiz: { title: quiz.title, localizedTitle: quiz.localizedTitle, durationMinutes: quiz.durationMinutes, practice: quiz.practice ?? false, deadlineAt: getQuizDeadline(quiz), latePenaltyPercent: quiz.latePenaltyPercent ?? 10, questions: quiz.questions.map(({ prompt, localizedPrompt, options, localizedOptions }) => ({ prompt, localizedPrompt, options, localizedOptions })) },
+    quiz: { title: quiz.title, localizedTitle: quiz.localizedTitle, durationMinutes: quiz.durationMinutes, practice: quiz.practice ?? false, deadlineAt: getQuizDeadline(quiz), latePenaltyPercent: quiz.latePenaltyPercent ?? 10, questions: quiz.questions.map(({ prompt, localizedPrompt, options, localizedOptions, stimulusImageUrl }) => ({ prompt, localizedPrompt, options, localizedOptions, stimulusImageUrl })) },
     attempt: withoutQuizSnapshot(attempt),
     review: buildAttemptReview(attempt, quiz),
     remainingMs,

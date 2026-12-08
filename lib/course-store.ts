@@ -92,7 +92,7 @@ export function mergeLocalizedCourseContent(existing: LocalizedCourseContent | u
 }
 
 export type CourseMaterial = { name: string; url: string; type: string; localizedName?: LocalizedText }
-export type QuizQuestion = { prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] }; correctOption: number; explanation?: string; localizedExplanation?: LocalizedText }
+export type QuizQuestion = { prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] }; correctOption: number; explanation?: string; localizedExplanation?: LocalizedText; stimulusImageUrl?: string }
 export type CourseQuiz = {
   title: string
   localizedTitle?: LocalizedText

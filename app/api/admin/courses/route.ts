@@ -1,6 +1,7 @@
 import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { isGoogleDriveImageShareLink } from "@/lib/google-drive"
 
 import { getCurrentUser } from "@/lib/auth"
 import { courses as catalogCourses } from "@/lib/site-data"
@@ -60,6 +61,7 @@ const quizSchema = z.object({
     correctOption: z.number().int().min(0),
     explanation: z.string().trim().max(2000).optional().default(""),
     localizedExplanation: localizedTextSchema.optional(),
+    stimulusImageUrl: z.string().trim().max(2000).optional().default("").refine((value) => !value || isGoogleDriveImageShareLink(value), "Use a supported HTTPS Google Drive image sharing link."),
   }).refine((question) => question.correctOption < question.options.length, "Choose a correct answer for every quiz question.")).min(1).max(100),
 }).refine((quiz) => quiz.practice || Boolean(quiz.availableOn), {
   path: ["availableOn"],

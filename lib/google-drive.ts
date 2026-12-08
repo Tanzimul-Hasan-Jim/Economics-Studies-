@@ -79,3 +79,7 @@ export function googleDriveImageUrlFromShareLink(value: string) {
   const fileId = parseGoogleDriveFileId(value)
   return fileId ? googleDriveImageUrl(fileId) : null
 }
+
+export function isGoogleDriveImageShareLink(value: string) {
+  return parseGoogleDriveFileId(value) !== null
+}

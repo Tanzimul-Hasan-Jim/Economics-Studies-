@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckCircle2, Clock3, Download, LoaderCircle, XCircle } from "lucide-react"
+import Image from "next/image"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { formatDhakaDateTime } from "@/lib/grading"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
-type PublicQuiz = { title: string; localizedTitle?: LocalizedText; durationMinutes: number; practice: boolean; deadlineAt: string; latePenaltyPercent: number; questions: Array<{ prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] } }> }
+type PublicQuiz = { title: string; localizedTitle?: LocalizedText; durationMinutes: number; practice: boolean; deadlineAt: string; latePenaltyPercent: number; questions: Array<{ prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] }; stimulusImageUrl?: string }> }
 type QuizReviewQuestion = {
   prompt: string
   localizedPrompt?: LocalizedText
@@ -19,6 +22,7 @@ type QuizReviewQuestion = {
   correctOption: number
   explanation: string
   localizedExplanation?: LocalizedText
+  stimulusImageUrl?: string
   isCorrect: boolean
 }
 type Attempt = { startedAt: string; submittedAt?: string; score?: number; rawScore?: number; isLate?: boolean; latePenaltyPercent?: number; totalQuestions: number; answers?: number[] }
@@ -41,6 +45,7 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({})
   const url = `/api/quizzes/${encodeURIComponent(courseId)}/${weekIndex}`
 
   const refresh = useCallback(async () => {
@@ -189,6 +194,10 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{t("quiz.question", { number: index + 1 })} | {t(question.isCorrect ? "quiz.correct" : "quiz.incorrect")}</p>
               <h3 className="mt-1 font-bold leading-6 text-slate-950">{translatedQuestion(question, language).prompt}</h3>
+              {question.stimulusImageUrl && googleDriveImageUrlFromShareLink(question.stimulusImageUrl) && !brokenImages[`review-${index}`] ? <Dialog>
+                <DialogTrigger asChild><button type="button" className="mt-3 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500" aria-label={language === "bn" ? "উদ্দীপক ছবিটি বড় করে দেখুন" : "Enlarge stimulus image"}><Image src={googleDriveImageUrlFromShareLink(question.stimulusImageUrl)!} alt={language === "bn" ? "প্রশ্নের চিত্রভিত্তিক উদ্দীপক" : "Question image stimulus"} width={1200} height={800} unoptimized onError={() => setBrokenImages((current) => ({ ...current, [`review-${index}`]: true }))} className="mx-auto max-h-80 w-full object-contain" /></button></DialogTrigger>
+                <DialogContent className="max-h-[95dvh] max-w-[95vw] overflow-auto border-slate-700 bg-slate-950 p-3"><DialogTitle className="sr-only">{language === "bn" ? "উদ্দীপক ছবি" : "Stimulus image"}</DialogTitle><DialogDescription className="sr-only">{language === "bn" ? "বড় করে দেখানো প্রশ্নের ছবি" : "Enlarged question image"}</DialogDescription><Image src={googleDriveImageUrlFromShareLink(question.stimulusImageUrl)!} alt={language === "bn" ? "বড় করে দেখানো উদ্দীপক" : "Enlarged stimulus"} width={1800} height={1200} unoptimized className="mx-auto max-h-[85dvh] w-auto max-w-full object-contain" /></DialogContent>
+              </Dialog> : question.stimulusImageUrl ? <p role="status" className="mt-3 text-sm text-slate-600">{language === "bn" ? "ছবিটি এখন দেখা যাচ্ছে না।" : "This image is unavailable."}</p> : null}
               <p className="mt-3 text-sm text-slate-700"><strong>{t("quiz.yourAnswer")}</strong> {question.selectedOption >= 0 ? translatedQuestion(question, language).options[question.selectedOption] : t("quiz.notAnswered")}</p>
               <p className="mt-1 text-sm text-emerald-900"><strong>{t("quiz.correctAnswer")}</strong> {translatedQuestion(question, language).options[question.correctOption]}</p>
               <div className="mt-3 rounded-xl bg-cyan-50 p-3 text-sm leading-6 text-cyan-950">
@@ -218,6 +227,10 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
     {quiz.questions.map((question, questionIndex) => <fieldset key={questionIndex} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <legend className="px-1 text-sm font-bold text-cyan-900">Question {questionIndex + 1}</legend>
       <p className="mt-2 font-semibold leading-6 text-slate-950">{translatedQuestion(question, language).prompt}</p>
+      {question.stimulusImageUrl && googleDriveImageUrlFromShareLink(question.stimulusImageUrl) && !brokenImages[`attempt-${questionIndex}`] ? <Dialog>
+        <DialogTrigger asChild><button type="button" className="mt-3 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500" aria-label={language === "bn" ? "উদ্দীপক ছবিটি বড় করে দেখুন" : "Enlarge stimulus image"}><Image src={googleDriveImageUrlFromShareLink(question.stimulusImageUrl)!} alt={language === "bn" ? "প্রশ্নের চিত্রভিত্তিক উদ্দীপক" : "Question image stimulus"} width={1200} height={800} unoptimized onError={() => setBrokenImages((current) => ({ ...current, [`attempt-${questionIndex}`]: true }))} className="mx-auto max-h-80 w-full object-contain" /></button></DialogTrigger>
+        <DialogContent className="max-h-[95dvh] max-w-[95vw] overflow-auto border-slate-700 bg-slate-950 p-3"><DialogTitle className="sr-only">{language === "bn" ? "উদ্দীপক ছবি" : "Stimulus image"}</DialogTitle><DialogDescription className="sr-only">{language === "bn" ? "বড় করে দেখানো প্রশ্নের ছবি" : "Enlarged question image"}</DialogDescription><Image src={googleDriveImageUrlFromShareLink(question.stimulusImageUrl)!} alt={language === "bn" ? "বড় করে দেখানো উদ্দীপক" : "Enlarged stimulus"} width={1800} height={1200} unoptimized className="mx-auto max-h-[85dvh] w-auto max-w-full object-contain" /></DialogContent>
+      </Dialog> : question.stimulusImageUrl ? <p role="status" className="mt-3 text-sm text-slate-600">{language === "bn" ? "ছবিটি এখন দেখা যাচ্ছে না।" : "This image is unavailable."}</p> : null}
       <div className="mt-4 space-y-2">
         {translatedQuestion(question, language).options.map((option, optionIndex) => <label key={optionIndex} className={`quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${answers[questionIndex] === optionIndex ? "is-selected border-cyan-500 bg-cyan-50" : "border-slate-200 hover:bg-slate-50"}`}>
           <input type="radio" name={`question-${questionIndex}`} value={optionIndex} checked={answers[questionIndex] === optionIndex} onChange={() => chooseAnswer(questionIndex, optionIndex)} className="quiz-radio mt-0.5 accent-cyan-800" aria-label={option} />
