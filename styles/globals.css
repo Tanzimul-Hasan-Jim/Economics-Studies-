@@ -812,19 +812,11 @@ html.dark .site-header .site-brand__tagline { color: #d2d9e2 !important; }
 }
 
 /* Restrained academic surfaces for the public learning catalog */
-.site-catalog > section:first-child {
-  background: #0b1d31 !important;
-  box-shadow: 0 14px 38px rgba(7, 22, 40, .12) !important;
-}
-.site-catalog > section:first-child > .pointer-events-none.absolute,
-.site-catalog > section:first-child > .particle-field { display: none !important; }
-.site-catalog .quick-select-card { border: 1px solid rgba(255,255,255,.2); box-shadow: 0 5px 14px rgba(12, 28, 49, .12) !important; }
+.site-catalog .quick-select-card { box-shadow: none !important; }
 .site-catalog .quick-select-card::before { display: none; }
-.site-catalog .quick-select-card--hsc { background: #214d78 !important; }
-.site-catalog .quick-select-card--ssc { background: #1e5c4d !important; }
-.site-catalog .quick-select-card--honours { background: #51416f !important; }
-.site-catalog .quick-select-card--masters { background: #805820 !important; }
-.site-catalog .quick-select-icon { border: 0; border-radius: .65rem; background: rgba(255,255,255,.12); box-shadow: none; }
+.site-catalog .quick-select-card:hover { filter: none; transform: translateY(-1px); box-shadow: 0 3px 10px rgba(11, 25, 41, .08) !important; }
+.site-catalog .quick-select-icon { border: 0; border-radius: .65rem; background: #f8f7f4; color: #a77b18; box-shadow: none; }
+html.dark .site-catalog .quick-select-icon { background: #1e293b; color: #d4af57; }
 .site-catalog .course-filter-glass {
   border-color: #e8e3d9 !important;
   background: #fffdf8 !important;

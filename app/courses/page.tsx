@@ -17,8 +17,7 @@ import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
-import { defaultLandingPageSettings } from "@/lib/landing-page"
-import { HeroShowcase } from "@/components/hero-showcase"
+import { defaultLandingPageSettings, getVisibleShowcaseItems, type HeroShowcaseItem } from "@/lib/landing-page"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
@@ -27,13 +26,6 @@ type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: bool
 type CatalogBook = { id: string; title: string; author: string; category: string; level: string; edition: string; format: "Printed" | "Digital" | "Both"; price: number; discount: number; image: string; inStock: boolean; rating: number; reviewCount: number }
 type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: CatalogBook[] }
 const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
-const topClassStyles = {
-  HSC: { colors: "from-blue-500 via-blue-600 to-indigo-700", active: "ring-blue-300" },
-  SSC: { colors: "from-emerald-500 via-green-600 to-emerald-700", active: "ring-emerald-300" },
-  Honours: { colors: "from-violet-500 via-purple-600 to-indigo-700", active: "ring-violet-300" },
-  Masters: { colors: "from-amber-500 via-orange-500 to-orange-600", active: "ring-orange-300" },
-} satisfies Record<TopClass, { colors: string; active: string }>
-
 type Translate = ReturnType<typeof useLanguage>["t"]
 type CatalogMessageKey = Parameters<Translate>[0]
 const termKeys: Record<string, CatalogMessageKey> = {
@@ -168,6 +160,15 @@ export default function CoursesPage() {
       return 0
     })
   }, [catalog, category, contentMode, level, query, selectedClass, sort, studentLevel])
+  const importantUpdate = useMemo<HeroShowcaseItem | null>(() => {
+    const items = [
+      ...getVisibleShowcaseItems(heroShowcase.items, "left"),
+      ...getVisibleShowcaseItems(heroShowcase.items, "right"),
+    ]
+    return [...new Map(items.map((item) => [item.id, item])).values()]
+      .filter((item) => item.category === "important-update" && item.type === "text" && !item.id.startsWith("default-"))
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))[0] ?? null
+  }, [heroShowcase])
 
   function selectTopClass(topClass: TopClass) {
     setSelectedClass((current) => current === topClass && contentMode === "all" ? null : topClass)
@@ -206,40 +207,44 @@ export default function CoursesPage() {
   }
 
   return (
-    <div className="site-catalog mx-auto w-full max-w-screen-2xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <RevealSection className="relative isolate overflow-hidden rounded-[2rem] bg-[#07111f] px-5 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_10%,_rgba(34,211,238,0.22),_transparent_36%),radial-gradient(ellipse_at_72%_100%,_rgba(99,102,241,0.16),_transparent_40%)]" />
-        <div aria-hidden="true" className="particle-field" />
-        <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
-        <div className="min-w-0 lg:col-span-5">
-          <div className="hidden lg:block">
-            <Badge className="border border-cyan-200/20 bg-cyan-300/10 text-cyan-100">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
-            <h1 className="mt-4 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
-            <p className="mt-3 max-w-2xl leading-6 text-slate-300">{landingText("hero.description", t("catalog.heroDescription"))}</p>
+      <div className="site-catalog-page min-h-screen bg-[#F8F7F4] dark:bg-slate-950">
+      <div className="site-catalog mx-auto w-full max-w-screen-2xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+      <RevealSection className="rounded-2xl border border-slate-200 bg-white px-4 py-4 text-slate-950 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:px-6 sm:py-5">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(260px,360px)] md:items-center md:gap-8">
+          <div className="min-w-0">
+            <Badge className="border border-[#D4AF57]/50 bg-[#D4AF57]/10 text-[#73530C] dark:text-[#F1D58C]">{landingText("hero.eyebrow", t("catalog.heroBadge"))}</Badge>
+            <h1 className="mt-2 max-w-3xl text-2xl font-black tracking-tight text-[#0B1929] dark:text-white sm:text-3xl">{landingText("hero.headline", t("catalog.heroTitle"))}</h1>
+            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">{landingText("hero.description", t("catalog.heroDescription"))}</p>
           </div>
-          <h1 className="max-w-2xl text-3xl font-black tracking-tight sm:text-4xl lg:hidden">{language === "bn" ? "বইয়ের গণ্ডি পেরিয়ে, সীমাহীন জ্ঞানের পথে।" : "Beyond Books, Beyond Boundaries."}</h1>
-          <div className="relative mt-4 max-w-xl lg:mt-6">
-            <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
+          <div className="relative min-w-0">
+            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-500 dark:text-slate-400" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("catalog.search")}
               aria-label={t("catalog.search")}
-              className="h-12 rounded-2xl border-white/15 bg-white/10 pl-11 text-white placeholder:text-slate-400 focus-visible:ring-cyan-300"
+              className="h-10 rounded-xl border-slate-300 bg-[#F8F7F4] pl-10 pr-24 text-slate-950 placeholder:text-slate-500 focus-visible:ring-[#D4AF57] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
             />
             {query ? (
-              <button type="button" onClick={() => setQuery("")} className="absolute right-3 top-2.5 rounded-lg px-2 py-1 text-xs font-bold text-cyan-100 hover:bg-white/10" aria-label={t("catalog.clearSearch")}>{t("catalog.clearSearch")}</button>
+              <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-2 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700" aria-label={t("catalog.clearSearch")}>{t("catalog.clearSearch")}</button>
             ) : null}
           </div>
-          {query ? (
-            <p role="status" aria-live="polite" className="mt-3 max-w-xl rounded-xl border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-sm text-cyan-100">
-              {t("catalog.searching")}: <strong className="text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.found")}`}
-            </p>
-          ) : null}
         </div>
-        <div className="hidden min-w-0 lg:col-span-7 lg:block"><HeroShowcase showcase={heroShowcase} /></div>
-        </div>
+        {query ? (
+          <p role="status" aria-live="polite" className="mt-3 rounded-lg border border-[#D4AF57]/40 bg-[#D4AF57]/10 px-3 py-2 text-sm text-slate-700 dark:text-slate-200">
+            {t("catalog.searching")}: <strong className="text-slate-950 dark:text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.found")}`}
+          </p>
+        ) : null}
       </RevealSection>
+
+      {importantUpdate ? <aside aria-label={language === "bn" ? "গুরুত্বপূর্ণ আপডেট" : "Important Updates"} className="mt-3 flex min-w-0 items-start gap-2.5 rounded-xl border border-[#D4AF57]/40 bg-[#D4AF57]/10 px-3 py-2.5 text-slate-800 dark:text-slate-100 sm:items-center sm:px-4">
+        <Sparkles aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#A77B18] dark:text-[#D4AF57] sm:mt-0" />
+        <div className="min-w-0 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2">
+          <span className="text-xs font-extrabold uppercase tracking-wide text-[#73530C] dark:text-[#F1D58C]">{language === "bn" ? "গুরুত্বপূর্ণ আপডেট" : "Important Updates"}</span>
+          <strong className="block break-words text-sm sm:inline">{importantUpdate.title[language]}</strong>
+          <span className="block break-words text-xs text-slate-600 dark:text-slate-300 sm:inline sm:text-sm">{importantUpdate.description[language]}</span>
+        </div>
+      </aside> : null}
 
       <section aria-labelledby="quick-select-heading" className="mt-5">
         <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
@@ -247,15 +252,14 @@ export default function CoursesPage() {
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {topStudentClasses.map((name) => {
-            const { colors, active } = topClassStyles[name]
             const ClassIcon = topClassIcons[name]
             const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
             const bookCount = books.filter((book) => matchesTopStudentClass(book.level, name)).length
             const isSelected = selectedClass === name
             return (
-              <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-2xl bg-gradient-to-r ${colors} p-3 text-white shadow-md sm:p-4 ${isSelected ? `ring-4 ${active} ring-offset-2` : ""}`}>
-                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="flex w-full items-center gap-2 text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-6 w-6 sm:h-8 sm:w-8" /></span><span className="text-base font-extrabold sm:text-xl">{localizedTerm(name, language, t)}</span></button>
-                <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className={`rounded-lg px-2 py-2 text-xs font-bold transition sm:text-sm ${isSelected && contentMode === "courses" ? "bg-white text-slate-950" : "bg-white/20 text-white hover:bg-white/30"}`}>{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className={`rounded-lg px-2 py-2 text-xs font-bold transition sm:text-sm ${isSelected && contentMode === "books" ? "bg-white text-slate-950" : "bg-slate-950/90 text-white hover:bg-slate-900"}`}>{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></button></div>
+              <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-xl border bg-white p-3 text-slate-900 transition-colors dark:bg-slate-900 dark:text-slate-100 sm:p-4 ${isSelected ? "border-[#D4AF57] bg-[#FBF8EF] ring-1 ring-[#D4AF57] dark:bg-slate-800" : "border-slate-200 dark:border-slate-700"}`}>
+                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="flex w-full items-center gap-2 text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()} grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#F8F7F4] text-[#A77B18] dark:bg-slate-800 dark:text-[#D4AF57] sm:h-10 sm:w-10`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span><span className="text-sm font-extrabold sm:text-lg">{localizedTerm(name, language, t)}</span></button>
+                <div className="mt-2.5 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className={`rounded-lg border px-2 py-1.5 text-xs font-bold transition sm:py-2 sm:text-sm ${isSelected && contentMode === "courses" ? "border-[#D4AF57] bg-[#F8F7F4] text-[#0B1929] dark:bg-slate-700 dark:text-white" : "border-slate-200 bg-white text-slate-700 hover:border-[#D4AF57] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-70">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className={`rounded-lg border px-2 py-1.5 text-xs font-bold transition sm:py-2 sm:text-sm ${isSelected && contentMode === "books" ? "border-[#D4AF57] bg-[#F8F7F4] text-[#0B1929] dark:bg-slate-700 dark:text-white" : "border-slate-200 bg-white text-slate-700 hover:border-[#D4AF57] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></button></div>
               </div>
             )
           })}
@@ -431,6 +435,7 @@ export default function CoursesPage() {
         </div>
         {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}
+      </div>
     </div>
   )
 }
