@@ -248,3 +248,33 @@ The shared footer now renders the copyright year at runtime and, by default, sho
 Local QA: `npm run build`, `npx tsc --noEmit`, targeted ESLint, `npm test` (50 passing), `git diff --check`, and the actual shared-footer Playwright test passed. Browser checks exercised English/Bengali, light/dark modes, viewport widths 320, 360, 375, 390, 414, 430, 768, 1024, and 1440px; they checked the current year, contact links, clipboard actions, responsive bounds, keyboard focus containment/restoration, Escape, and backdrop dismissal. Actual application screenshots are saved under `docs/screenshots/developer-contact-after/` for desktop and mobile in all four locale/theme combinations. QA used the isolated loopback PostgreSQL cluster only; no production records were changed. Nothing was pushed or deployed.
 
 These checks cover the new footer profile only. They do not replace the broader launch blockers and acceptance items in this audit.
+
+## 20. Book academic-level consistency and counting — local QA
+
+Book academic level remains in the existing `books[].level` field inside the landing-page JSON configuration; no database schema migration is needed. New and changed values are stored as `SSC`, `HSC`, `HONOURS`, or `MASTERS`. The admin form requires an explicit selection from those four values, with English/Bengali labels. The separate category/subject field is unchanged. The shared settings save path validates new or changed values server-side and rejects missing or unsupported values.
+
+Compatibility uses only clear aliases: case/spacing/punctuation variants of SSC/HSC, Bengali `এসএসসি`/`এইচএসসি`, and `Honours`/`Honors`/`অনার্স` or `Masters`/`মাস্টার্স` normalize to the canonical code. These values normalize on settings reads and persist canonically on the next admin save. Unknown or missing values are retained without guessing, flagged for admin classification, and excluded from class counts until classified. Production book records were not inspected or changed; an authorized owner should review the live catalog after release and classify flagged entries. There is no one-time production migration to roll back.
+
+The `/api/catalog-settings` response remains the source for published book counts. The Courses page computes one count map from that response, shared by quick-select cards and class filters; language changes only the labels. Book save paths revalidate the homepage, Courses and Books routes plus the catalog settings endpoint. Course-count logic is unchanged.
+
+Isolated PostgreSQL/browser QA exercised the real shared admin form and APIs with temporary synthetic records, then restored the initially empty QA settings/users/payment rows/orders. Counts below are English internal-code totals; unknown and missing legacy values are not counted until classification.
+
+| Verification point | SSC | HSC | HONOURS | MASTERS | Courses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before synthetic book creation | 0 | 1 | 1 | 0 | 19 |
+| After classification and creating one per level | 2 | 3 | 2 | 2 | 19 |
+| After editing one HSC book to SSC | 3 | 2 | 2 | 2 | 19 |
+| After unpublishing one Masters book | 3 | 2 | 2 | 1 | 19 |
+| After republishing Masters and deleting one SSC book | 2 | 2 | 2 | 2 | 19 |
+
+The initial count of HSC 1 and HONOURS 1 came from Bengali HSC and `Honors` legacy test labels. A `Bachelor` value and a missing value were shown as needing classification; after explicitly assigning SSC and MASTERS, both contributed to their selected counts. The API rejected missing/unsupported values (400), returned 401 for a guest and 403 for a student, and accepted the authorized admin. The student book-order endpoint still accepted a valid synthetic order (201). Filtering `HONOURS` returned the two expected books.
+
+Verification passed: optimized production build, TypeScript, ESLint, `npm test` (58 passing), `git diff --check`, and `scripts/qa-book-academic-levels.mjs`. ESLint now ignores nested Next.js generated `.next` output and `next-env.d.ts` files so build artifacts under `artifacts/` do not produce false lint errors. Actual-app screenshots, including before/after counts and bilingual admin selectors, are under `docs/screenshots/book-levels-after/`. The QA script refuses non-loopback application/database URLs and requires `test` in the database name. No production records were touched and no push/deployment was performed.
+
+## 21. Quick Select animated academic cards — local visual QA
+
+Restored the continuously animated class-card treatment using CSS-only aurora lighting, a flowing palette border, subtle glass shimmer, and restrained hover lift. HSC uses royal/electric blue, cyan and indigo; SSC uses emerald, jade, mint and teal; Honours uses violet, amethyst and indigo; Masters uses academic gold, amber and burnt orange. The compact two-column mobile/four-column desktop grid, course and book actions, and database-derived counts remain unchanged. English/Bengali labels, both color themes, focus states, and reduced-motion fallback are retained.
+
+Actual shared Courses-page browser QA verifies that the card, aurora, and shimmer animations run without hover, the ambient layer changes over time, count/action buttons remain operable, and no horizontal overflow occurs at 320, 360, 390, 430, and 768 CSS pixels. It checks the full English/Bengali × light/dark combination set, reduced-motion static treatment, and records a short mobile browser capture. At 390px, a 1.2s browser animation sample measured about 60 FPS, zero frame gaps over 50ms, and a maximum observed frame gap of 33ms; card bounding boxes remained unchanged across the animation. Screenshots at separate animation times and the recording are saved under `docs/screenshots/quick-select-aurora/`.
+
+The animation uses contained CSS pseudo-elements and transforms/opacity; there are no animation packages, JavaScript frame loops, extra requests, or layout-changing keyframes. Reduced-motion users receive a static layered gradient. Production data and deployment were not involved.

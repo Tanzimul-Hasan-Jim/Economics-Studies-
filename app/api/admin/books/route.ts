@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
+import { isAcademicLevel } from "@/lib/academic-level"
+import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
 
 export const dynamic = "force-dynamic"
 
@@ -15,7 +18,8 @@ async function authorize() {
 export async function GET() {
   const denied = await authorize()
   if (denied) return denied
-  return NextResponse.json({ books: (await getLandingPageSettings()).books })
+  const books = (await getLandingPageSettings()).books.map((book) => ({ ...book, needsAcademicLevelReview: !isAcademicLevel(book.level) }))
+  return NextResponse.json({ books })
 }
 
 export async function PUT(request: Request) {
@@ -25,11 +29,22 @@ export async function PUT(request: Request) {
   const current = await getLandingPageSettings()
   const parsed = landingPageSchema.safeParse({ ...current, books: body?.books })
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid book catalog." }, { status: 400 })
-  const saved = await saveLandingPageSettings(parsed.data)
+  let saved
+  try {
+    saved = await saveLandingPageSettings(parsed.data)
+  } catch (error) {
+    if (error instanceof InvalidBookAcademicLevelError) return NextResponse.json({ error: error.message }, { status: 400 })
+    throw error
+  }
   const savedBooks = saved.books
   if (JSON.stringify(savedBooks) !== JSON.stringify(parsed.data.books)) {
     console.error("Book catalog read-back did not match the submitted catalog.")
     return NextResponse.json({ error: "The book catalog could not be confirmed after saving. Please reload and try again." }, { status: 500 })
   }
-  return NextResponse.json({ books: savedBooks })
+  revalidatePath("/")
+  revalidatePath("/courses")
+  revalidatePath("/books")
+  revalidatePath("/books/[id]", "page")
+  revalidatePath("/api/catalog-settings")
+  return NextResponse.json({ books: savedBooks.map((book) => ({ ...book, needsAcademicLevelReview: !isAcademicLevel(book.level) })) })
 }

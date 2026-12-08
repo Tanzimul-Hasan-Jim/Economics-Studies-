@@ -425,39 +425,129 @@ html.dark .site-header .site-brand__tagline { color: #cbd5e1; }
 }
 @media (prefers-reduced-motion: reduce) { .site-brand { transition: none; } .site-brand:hover { transform: none; } }
 
+@property --quick-select-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 .quick-select-card {
+  --quick-base: #10274a;
+  --quick-a: #2874d6;
+  --quick-b: #06a9c7;
+  --quick-c: #4939b8;
+  --quick-glow: rgba(36, 154, 236, .2);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid rgba(255,255,255,.55);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.68), inset 0 -12px 24px rgba(4,15,45,.13), 0 8px 20px rgba(25,48,104,.12) !important;
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+  color: #fff;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(145deg, var(--quick-base), color-mix(in srgb, var(--quick-base) 82%, #071323)) padding-box,
+    conic-gradient(from var(--quick-select-angle), var(--quick-a), var(--quick-b), var(--quick-c), var(--quick-a)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -12px 24px rgba(3,12,30,.2), 0 7px 18px var(--quick-glow);
+  transition: transform 240ms ease, box-shadow 240ms ease;
+  animation: quick-select-border 8s linear infinite;
 }
-.quick-select-card::before {
+.quick-select-card--hsc { --quick-base:#10274a; --quick-a:#397fe0; --quick-b:#18b6cf; --quick-c:#584bd0; --quick-glow:rgba(22,125,224,.22); }
+.quick-select-card--ssc { --quick-base:#103d38; --quick-a:#28a77b; --quick-b:#39c5a3; --quick-c:#148d91; --quick-glow:rgba(24,169,125,.2); }
+.quick-select-card--honours { --quick-base:#30204d; --quick-a:#8b55cf; --quick-b:#bb63c4; --quick-c:#5143c6; --quick-glow:rgba(127,72,203,.22); }
+.quick-select-card--masters { --quick-base:#493514; --quick-a:#d29b32; --quick-b:#edbd57; --quick-c:#c66e2d; --quick-glow:rgba(190,132,31,.2); }
+.quick-select-card::before,
+.quick-select-card::after {
   content: "";
   position: absolute;
   z-index: 0;
-  inset: 0;
+  inset: 1px;
+  border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(118deg, rgba(255,255,255,.3), transparent 39%, transparent 70%, rgba(255,255,255,.13));
 }
+.quick-select-card::before {
+  background:
+    radial-gradient(ellipse 70% 100% at 5% 0%, color-mix(in srgb, var(--quick-a) 52%, transparent), transparent 72%),
+    radial-gradient(ellipse 65% 85% at 100% 95%, color-mix(in srgb, var(--quick-b) 38%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 75% at 70% -20%, color-mix(in srgb, var(--quick-c) 34%, transparent), transparent 74%);
+  opacity: .78;
+  transform: translate3d(-2%, 1%, 0) scale(1.08);
+  animation: quick-select-aurora 12s ease-in-out infinite alternate;
+}
+.quick-select-card::after {
+  inset: -40% auto -40% -65%;
+  width: 42%;
+  border-radius: 0;
+  background: linear-gradient(105deg, transparent 10%, rgba(255,255,255,.04) 38%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.04) 62%, transparent 90%);
+  transform: translate3d(-160%, 0, 0) skewX(-14deg);
+  animation: quick-select-shimmer 16s ease-in-out infinite;
+}
+.quick-select-card--hsc::before { animation-duration: 10.8s; }
+.quick-select-card--ssc::before { animation-duration: 13.4s; animation-delay: -4s; }
+.quick-select-card--honours::before { animation-duration: 11.7s; animation-delay: -7s; }
+.quick-select-card--masters::before { animation-duration: 15s; animation-delay: -2s; }
+.quick-select-card--hsc::after { animation-duration: 14s; animation-delay: -5s; }
+.quick-select-card--ssc::after { animation-duration: 17s; animation-delay: -9s; }
+.quick-select-card--honours::after { animation-duration: 15.5s; animation-delay: -2s; }
+.quick-select-card--masters::after { animation-duration: 18s; animation-delay: -12s; }
 .quick-select-card > * { position: relative; z-index: 1; }
-.quick-select-card:hover { filter: saturate(1.12) brightness(1.04); transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.78), 0 13px 26px rgba(25,48,104,.2) !important; }
+.quick-select-card .quick-select-heading {
+  min-height: 44px;
+  color: #fff;
+  transition: color 200ms ease;
+}
+.quick-select-card .quick-select-heading:focus-visible,
+.quick-select-card .quick-select-action:focus-visible {
+  outline: 2px solid #f5d987;
+  outline-offset: 3px;
+}
 .quick-select-icon {
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid rgba(255,255,255,.58);
-  border-radius: .9rem;
-  background: linear-gradient(145deg, rgba(255,255,255,.32), rgba(255,255,255,.08));
-  box-shadow: inset 0 1px 3px rgba(255,255,255,.48), 0 5px 14px rgba(5,15,45,.16);
+  border: 1px solid rgba(255,255,255,.32);
+  border-radius: .8rem;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(255,255,255,.23), rgba(255,255,255,.08));
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.24), 0 4px 11px rgba(3,12,30,.18);
+  backdrop-filter: blur(8px) saturate(1.12);
 }
-.quick-select-icon--hsc { color: #e6f3ff; }
-.quick-select-icon--ssc { color: #e7fff5; }
-.quick-select-icon--honours { color: #fff0ff; }
-.quick-select-icon--masters { color: #fff7df; }
+.quick-select-action {
+  min-height: 44px;
+  border: 1px solid rgba(255,255,255,.4);
+  color: #fff;
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+.quick-select-action--courses { background: rgba(255,255,255,.15); box-shadow: inset 0 1px rgba(255,255,255,.12); }
+.quick-select-action--courses:hover { background: rgba(255,255,255,.23); border-color: rgba(255,255,255,.7); }
+.quick-select-action--books { background: rgba(3,13,34,.43); border-color: rgba(255,255,255,.24); }
+.quick-select-action--books:hover { background: rgba(3,13,34,.6); border-color: rgba(255,255,255,.46); }
+.quick-select-action[aria-pressed="true"] {
+  color: #111b2a;
+  border-color: #f4d77f;
+  background: #f2d17b;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 3px 12px rgba(5,12,28,.2);
+}
+.quick-select-card.is-selected { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1px rgba(244,215,127,.55), 0 8px 22px var(--quick-glow); }
+@media (hover: hover) and (pointer: fine) {
+  .quick-select-card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1px rgba(255,255,255,.28), 0 12px 26px var(--quick-glow); }
+}
+@keyframes quick-select-border { to { --quick-select-angle: 360deg; } }
+@keyframes quick-select-aurora {
+  0% { transform: translate3d(-3%, -1%, 0) scale(1.05); opacity: .65; }
+  50% { opacity: .88; }
+  100% { transform: translate3d(4%, 3%, 0) scale(1.16); opacity: .72; }
+}
+@keyframes quick-select-shimmer {
+  0%, 65%, 100% { transform: translate3d(-160%, 0, 0) skewX(-14deg); }
+  82% { transform: translate3d(440%, 0, 0) skewX(-14deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-select-card,
+  .quick-select-card::before,
+  .quick-select-card::after { animation: none !important; transition: none !important; }
+  .quick-select-card::before { transform: none; opacity: .75; }
+  .quick-select-card::after { display: none; }
+  .quick-select-card:hover { transform: none; }
+}
 
 .course-filter-glass {
   border-color: color-mix(in srgb, var(--site-primary) 24%, white) !important;
@@ -811,12 +901,7 @@ html.dark .site-header .site-brand__tagline { color: #d2d9e2 !important; }
   .site-header .site-header__nav-link, .site-header__drawer-link { transition: none; }
 }
 
-/* Restrained academic surfaces for the public learning catalog */
-.site-catalog .quick-select-card { box-shadow: none !important; }
-.site-catalog .quick-select-card::before { display: none; }
-.site-catalog .quick-select-card:hover { filter: none; transform: translateY(-1px); box-shadow: 0 3px 10px rgba(11, 25, 41, .08) !important; }
-.site-catalog .quick-select-icon { border: 0; border-radius: .65rem; background: #f8f7f4; color: #a77b18; box-shadow: none; }
-html.dark .site-catalog .quick-select-icon { background: #1e293b; color: #d4af57; }
+/* Keep the compact Quick Select cards vivid in both themes; the rest of the catalog stays restrained. */
 .site-catalog .course-filter-glass {
   border-color: #e8e3d9 !important;
   background: #fffdf8 !important;

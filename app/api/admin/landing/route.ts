@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/auth"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
+import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
 
 export const dynamic = "force-dynamic"
 
@@ -29,6 +31,16 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid landing page settings." }, { status: 400 })
   }
 
-  await saveLandingPageSettings(parsed.data)
+  try {
+    await saveLandingPageSettings(parsed.data)
+  } catch (error) {
+    if (error instanceof InvalidBookAcademicLevelError) return NextResponse.json({ error: error.message }, { status: 400 })
+    throw error
+  }
+  revalidatePath("/")
+  revalidatePath("/courses")
+  revalidatePath("/books")
+  revalidatePath("/books/[id]", "page")
+  revalidatePath("/api/catalog-settings")
   return NextResponse.json(parsed.data)
 }

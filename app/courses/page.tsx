@@ -12,7 +12,8 @@ import { BookCover } from "@/components/book-cover"
 import { BookTitleBox } from "@/components/book-title-box"
 import { Input } from "@/components/ui/input"
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
-import { matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
+import { academicLevelLabel, countAcademicLevels, normalizeAcademicLevel } from "@/lib/academic-level"
+import { academicLevelForTopStudentClass, matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
@@ -80,6 +81,7 @@ export default function CoursesPage() {
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
   const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
   const [books, setBooks] = useState<CatalogBook[]>([])
+  const bookCounts = useMemo(() => countAcademicLevels(books), [books])
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function CoursesPage() {
     }
     const requestedCategory = new URLSearchParams(window.location.search).get("category")
     const requestedStudentLevel = new URLSearchParams(window.location.search).get("studentLevel")
-    const settingsRequest = fetch("/api/catalog-settings")
+    const settingsRequest = fetch("/api/catalog-settings", { cache: "no-store" })
       .then(async (response) => response.ok ? await response.json() as CatalogSettings : null)
       .catch(() => null)
     Promise.all([
@@ -254,19 +256,19 @@ export default function CoursesPage() {
           {topStudentClasses.map((name) => {
             const ClassIcon = topClassIcons[name]
             const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
-            const bookCount = books.filter((book) => matchesTopStudentClass(book.level, name)).length
+            const bookCount = bookCounts[academicLevelForTopStudentClass(name)]
             const isSelected = selectedClass === name
             return (
-              <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-xl border bg-white p-3 text-slate-900 transition-colors dark:bg-slate-900 dark:text-slate-100 sm:p-4 ${isSelected ? "border-[#D4AF57] bg-[#FBF8EF] ring-1 ring-[#D4AF57] dark:bg-slate-800" : "border-slate-200 dark:border-slate-700"}`}>
-                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="flex w-full items-center gap-2 text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()} grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#F8F7F4] text-[#A77B18] dark:bg-slate-800 dark:text-[#D4AF57] sm:h-10 sm:w-10`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span><span className="text-sm font-extrabold sm:text-lg">{localizedTerm(name, language, t)}</span></button>
-                <div className="mt-2.5 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className={`rounded-lg border px-2 py-1.5 text-xs font-bold transition sm:py-2 sm:text-sm ${isSelected && contentMode === "courses" ? "border-[#D4AF57] bg-[#F8F7F4] text-[#0B1929] dark:bg-slate-700 dark:text-white" : "border-slate-200 bg-white text-slate-700 hover:border-[#D4AF57] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-70">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className={`rounded-lg border px-2 py-1.5 text-xs font-bold transition sm:py-2 sm:text-sm ${isSelected && contentMode === "books" ? "border-[#D4AF57] bg-[#F8F7F4] text-[#0B1929] dark:bg-slate-700 dark:text-white" : "border-slate-200 bg-white text-slate-700 hover:border-[#D4AF57] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-70">{bookCount}</span></button></div>
+              <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-xl p-3 text-white sm:p-4 ${isSelected ? "is-selected" : ""}`}>
+                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="quick-select-heading flex min-h-10 w-full items-center gap-2 rounded-lg text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span><span className="text-sm font-extrabold sm:text-lg">{localizedTerm(name, language, t)}</span></button>
+                <div className="mt-2.5 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className="quick-select-action quick-select-action--courses rounded-lg px-2 py-1.5 text-xs font-bold sm:min-h-10 sm:py-2 sm:text-sm">{language === "bn" ? "কোর্স" : "Courses"}<span className="ml-1 text-[10px] opacity-80">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className="quick-select-action quick-select-action--books rounded-lg px-2 py-1.5 text-xs font-bold sm:min-h-10 sm:py-2 sm:text-sm">{language === "bn" ? "বই" : "Books"}<span className="ml-1 text-[10px] opacity-80">{bookCount}</span></button></div>
               </div>
             )
           })}
         </div>
         {selectedClass ? (
           <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-medium text-cyan-950">
-            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {contentMode === "books" ? language === "bn" ? `${formatNumber(books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length, language)}টি বই` : `${books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length} books` : contentMode === "courses" ? catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}` : catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} · ${books.filter((book) => matchesTopStudentClass(book.level, selectedClass)).length} ${language === "bn" ? "টি বই" : "books"}`}
+            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {contentMode === "books" ? language === "bn" ? `${formatNumber(bookCounts[academicLevelForTopStudentClass(selectedClass)], language)}টি বই` : `${bookCounts[academicLevelForTopStudentClass(selectedClass)]} books` : contentMode === "courses" ? catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}` : catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} · ${bookCounts[academicLevelForTopStudentClass(selectedClass)]} ${language === "bn" ? "টি বই" : "books"}`}
           </p>
         ) : null}
       </section>
@@ -423,7 +425,7 @@ export default function CoursesPage() {
                 <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-800 shadow dark:bg-slate-950/90 dark:text-slate-100">{book.format}</span>
               </div>
               <div className="flex flex-1 flex-col p-3 sm:p-4">
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${localizedTerm(book.level, language, t)}` : ""}</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${normalizeAcademicLevel(book.level) ? academicLevelLabel(normalizeAcademicLevel(book.level)!, language) : book.level}` : ""}</span>
                 <BookTitleBox title={book.title} className="mt-2" />
                 <p className="mt-1 min-h-4 truncate text-xs text-slate-500 dark:text-slate-400">{book.author || " "}</p>
                 <div className="mt-auto flex items-baseline gap-2 pt-3"><p className="text-base font-black text-slate-900 dark:text-slate-100">৳{formatNumber(Math.round(book.price * (100 - book.discount) / 100), language)}</p>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{formatNumber(book.price, language)}</del> : null}</div>
