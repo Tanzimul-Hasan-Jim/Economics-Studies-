@@ -10,7 +10,7 @@ const publicPages = [
   { path: "/signup", name: "signup" },
   { path: "/assistant", name: "assistant" },
 ]
-const viewportWidths = [320, 360, 390, 768, 1024, 1440, 1920]
+const viewportWidths = [320, 360, 390, 768, 1024, 1200, 1280, 1366, 1440, 1536, 1920]
 
 test.beforeEach(async ({ page }) => {
   if (process.env.PLAYWRIGHT_READ_ONLY_REMOTE !== "1") return
@@ -47,12 +47,14 @@ test("public pages render without horizontal overflow at target widths and captu
       expect(dimensions.content, `${route.path} overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1)
       const nav = await page.evaluate(() => ({
         full: getComputedStyle(document.querySelector(".site-nav--full")!).display !== "none",
-        compact: getComputedStyle(document.querySelector(".site-nav--compact")!).display !== "none",
         menu: getComputedStyle(document.querySelector(".site-header__menu-button")!).display !== "none",
       }))
-      if (width < 1280) expect(nav.menu, `tablet/mobile menu at ${width}px`).toBe(true)
-      if (width >= 1280 && width < 1440) expect(nav.compact, `compact one-row navigation at ${width}px`).toBe(true)
-      if (width >= 1440) expect(nav.full, `full one-row navigation at ${width}px`).toBe(true)
+      const horizontalPadding = width >= 1024 ? 64 : width >= 640 ? 48 : 32
+      const fullNavigationFits = width - horizontalPadding >= 912
+      expect(nav.full, `inline navigation at ${width}px`).toBe(fullNavigationFits)
+      expect(nav.menu, `hamburger drawer at ${width}px`).toBe(!fullNavigationFits)
+      await expect(page.locator(".site-nav--full a")).toHaveCount(4)
+      await expect(page.locator(".site-nav--full a[aria-current='page']")).not.toHaveCSS("background-image", /linear-gradient/)
     }
   }
 })

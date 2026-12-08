@@ -5,7 +5,6 @@ const en = {
   "nav.aboutUs": "About Us",
   "nav.admin": "Admin Panel",
   "nav.adminPanel": "Admin Panel",
-  "nav.more": "More",
   "nav.learning": "My Learning",
   "nav.profile": "Profile",
   "nav.dashboard": "Dashboard",
