@@ -327,9 +327,9 @@ try {
   const mobileTitleAndPrice = await mobileCardInfo.evaluate((row) => {
     const title = row.querySelector("h3").getBoundingClientRect()
     const price = row.querySelector("p").getBoundingClientRect()
-    return { titleRight: title.right, priceLeft: price.left, titleHeight: title.height, priceHeight: price.height }
+    return { titleBottom: title.bottom, priceTop: price.top, titleHeight: title.height, priceHeight: price.height }
   })
-  assert.ok(mobileTitleAndPrice.titleRight <= mobileTitleAndPrice.priceLeft, "long Bengali title wraps without overlapping the price")
+  assert.ok(mobileTitleAndPrice.titleBottom <= mobileTitleAndPrice.priceTop, "long Bengali title appears above the price without overlap")
   const coverHeightMobile = await page.locator('[data-testid="book-product-card"]').first().locator("div.relative.mx-auto.h-\\[190px\\]").evaluate((cover) => cover.getBoundingClientRect().height)
   assert.equal(coverHeightMobile, 190, "mobile thumbnail height remains unchanged")
   await page.screenshot({ path: `${minimalCardsDir}/books-bn-light-mobile.png`, fullPage: true })
