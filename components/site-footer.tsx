@@ -66,16 +66,16 @@ export function SiteFooter({ logoUrl = "", showDeveloperCredit = true }: { logoU
           <ul className="space-y-2 text-xs text-slate-300">
             <li><Link href="/dashboard/my-courses" className="transition hover:text-white">{t("footer.profileCourses")}</Link></li>
             <li><Link href="/dashboard/assignments" className="transition hover:text-white">{t("footer.assignments")}</Link></li>
-            <li><Link href="/dashboard" className="transition hover:text-white">Student dashboard</Link></li>
+            <li><Link href="/dashboard" className="transition hover:text-white">{t("footer.studentDashboard")}</Link></li>
           </ul>
         </div>
 
         <div>
           <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{t("footer.account")}</h3>
           <ul className="space-y-2 text-xs text-slate-300">
-            <li><Link href="/login" className="transition hover:text-white">Student sign in</Link></li>
+            <li><Link href="/login" className="transition hover:text-white">{t("footer.studentSignIn")}</Link></li>
             <li><Link href="/signup" className="transition hover:text-white">{t("footer.createAccount")}</Link></li>
-            <li><Link href="/login?role=ADMIN" className="transition hover:text-white">Admin sign in</Link></li>
+            <li><Link href="/login?role=ADMIN" className="transition hover:text-white">{t("footer.adminSignIn")}</Link></li>
           </ul>
         </div>
       </div>

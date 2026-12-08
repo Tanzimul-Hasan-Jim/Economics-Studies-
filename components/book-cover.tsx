@@ -15,6 +15,8 @@ type BookCoverProps = {
   image: string
   isDemo?: boolean
   size?: "card" | "detail" | "preview"
+  displaySize?: { width: number; height: number }
+  onIntrinsicSizeChange?: (width: number, height: number) => void
 }
 
 function coverPalette(level: string) {
@@ -24,25 +26,31 @@ function coverPalette(level: string) {
   return "from-slate-800 via-cyan-950 to-slate-950"
 }
 
-export function BookCover({ title, author, category, level, edition, image, isDemo = false, size = "card" }: BookCoverProps) {
+export function BookCover({ title, author, category, level, edition, image, isDemo = false, size = "card", displaySize, onIntrinsicSizeChange }: BookCoverProps) {
   const [failed, setFailed] = useState(false)
   const imageUrl = googleDriveImageUrlFromShareLink(image) ?? image
   const showImage = Boolean(imageUrl && !failed)
 
-  useEffect(() => setFailed(false), [image])
+  useEffect(() => {
+    setFailed(false)
+    onIntrinsicSizeChange?.(0, 0)
+  }, [image, onIntrinsicSizeChange])
 
   const sizeClass = size === "detail"
     ? "aspect-[2/3] max-w-[300px]"
     : size === "preview"
       ? "aspect-[2/3] max-w-[140px]"
       : "h-[190px] max-w-none sm:h-[190px] lg:h-[200px]"
+  const wrapperClass = displaySize
+    ? "relative mx-auto max-w-full overflow-hidden"
+    : `relative mx-auto w-full ${sizeClass} overflow-hidden rounded-xl border border-slate-200 bg-[#f3efe5] shadow-sm dark:border-slate-700 dark:bg-slate-800`
 
   return (
-    <div className={`relative mx-auto w-full ${sizeClass} overflow-hidden rounded-xl border border-slate-200 bg-[#f3efe5] shadow-sm dark:border-slate-700 dark:bg-slate-800`}>
+    <div className={wrapperClass} data-testid={displaySize ? "book-cover" : undefined} style={displaySize}>
       {showImage ? (
-        <Image src={imageUrl} alt={`${title} cover`} fill sizes={size === "detail" ? "(max-width: 1024px) 80vw, 300px" : size === "preview" ? "140px" : "(max-width: 640px) 45vw, 220px"} unoptimized className="object-contain object-center" onError={() => setFailed(true)} />
+        <Image src={imageUrl} alt={`${title} cover`} fill sizes={size === "detail" ? "(max-width: 1024px) 80vw, 300px" : size === "preview" ? "140px" : "(max-width: 640px) 45vw, 220px"} unoptimized className={displaySize ? "rounded-sm object-contain object-center" : "object-contain object-center"} onLoad={(event) => onIntrinsicSizeChange?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} onError={() => { setFailed(true); onIntrinsicSizeChange?.(0, 0) }} />
       ) : (
-        <div aria-hidden="true" className={`relative mx-auto flex h-full aspect-[2/3] w-auto max-w-full flex-col justify-between overflow-hidden bg-gradient-to-br p-2.5 text-white sm:p-3 ${coverPalette(level)}`}>
+        <div aria-hidden="true" className={`relative mx-auto flex h-full aspect-[2/3] w-auto max-w-full flex-col justify-between overflow-hidden rounded-sm bg-gradient-to-br p-2.5 text-white sm:p-3 ${coverPalette(level)}`}>
           <div className="absolute -right-12 top-10 h-40 w-40 rounded-full border border-white/15" />
           <div className="absolute -right-5 top-16 h-28 w-28 rounded-full border border-white/15" />
           <div className="relative flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.12em] text-white/75">

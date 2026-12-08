@@ -74,6 +74,7 @@ const en = {
   "footer.assignments": "Assignments & grades",
   "footer.createAccount": "Create account",
   "footer.studentSignIn": "Student sign in",
+  "footer.studentDashboard": "Student dashboard",
   "footer.adminSignIn": "Admin sign in",
   "footer.copyright": "© {{year}} Economics Studies. All rights reserved.",
   "footer.developerCredit": "Designed & Developed by",
@@ -528,6 +529,18 @@ const en = {
   "admin.enLabel": "English (EN)",
   "admin.bnLabel": "বাংলা (BN)",
   "admin.createFailed": "Unable to complete the requested action.",
+  "books.backToCourses": "Back to courses",
+  "books.shelfLabel": "Economics Studies · Book shelf",
+  "books.title": "Books to help you move forward.",
+  "books.description": "Study guides and thoughtful reads for SSC, HSC, Honours and Masters.",
+  "books.sampleShelf": "Sample shelf.",
+  "books.sampleShelfInfo": "These demo listings show how books will appear.",
+  "books.sampleShelfAdmin": "Add and publish your own books from the admin dashboard.",
+  "books.savedUnpublished": "Books have been saved, but none are published yet.",
+  "books.catalogWhenPublished": "The published catalog will appear here when available.",
+  "books.emptyLevel": "No {{level}} books are available yet",
+  "books.emptyUnpublished": "No books are published yet",
+  "books.preparing": "Books are being prepared",
 } as const
 
 export default en

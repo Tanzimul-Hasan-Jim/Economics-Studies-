@@ -8,8 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CourseArtwork } from "@/components/course-artwork"
-import { BookCover } from "@/components/book-cover"
-import { BookListingInfo } from "@/components/book-listing-info"
+import { BookProductCard } from "@/components/book-product-card"
 import { Input } from "@/components/ui/input"
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
 import { countAcademicLevels } from "@/lib/academic-level"
@@ -417,13 +416,8 @@ export default function CoursesPage() {
             <Link href="/books">{language === "bn" ? "সব বই দেখুন" : "View all books"}<ArrowRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Link key={book.id} data-testid="book-product-card" href={"/books/" + encodeURIComponent(book.id)} className="group mx-auto flex h-full w-full max-w-[220px] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 dark:border-slate-700 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950">
-            <div className="relative bg-[#f8f7f4] px-2 py-3 dark:bg-slate-800/70">
-              <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} />
-            </div>
-            <BookListingInfo title={book.title} price={Math.round(book.price * (100 - book.discount) / 100)} language={language} />
-          </Link>)}
+        <div className="grid justify-items-center grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <BookProductCard key={book.id} id={book.id} title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} price={Math.round(book.price * (100 - book.discount) / 100)} language={language} />)}
         </div>
         {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}

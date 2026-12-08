@@ -181,9 +181,9 @@ export function PersonalAssistant() {
             <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-[#edf9f8] to-[#f1f5ff] p-4 dark:border-[#365b65] dark:from-[#173039] dark:to-[#20243d]">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200"><ShieldCheck className="h-4 w-4" /></span>
-                <h2 className="text-sm font-bold text-[#18243a] dark:text-[#f1f5ff]">Privacy note</h2>
+                <h2 className="text-sm font-bold text-[#18243a] dark:text-[#f1f5ff]">{language === "bn" ? "গোপনীয়তার নোট" : "Privacy note"}</h2>
               </div>
-              <p className="mt-2.5 text-[11px] leading-[17px] text-slate-600 dark:text-[#bdc8db]">Your messages and relevant published course details are sent to Google Gemini. For students, enrolled-course lesson titles and completion progress may also be included. Google may use free-tier data to improve its products under its terms. Avoid sharing passwords, payment details, or other sensitive information. This app does not save the chat.</p>
+              <p className="mt-2.5 text-[11px] leading-[17px] text-slate-600 dark:text-[#bdc8db]">{language === "bn" ? "আপনার বার্তা এবং প্রকাশিত কোর্সের প্রাসঙ্গিক তথ্য Google Gemini-তে পাঠানো হয়। শিক্ষার্থীদের ক্ষেত্রে, ভর্তি হওয়া কোর্সের পাঠের শিরোনাম এবং অগ্রগতির তথ্যও অন্তর্ভুক্ত হতে পারে। Google-এর শর্তাবলী অনুযায়ী, বিনামূল্যের স্তরের তথ্য তাদের পণ্য উন্নত করতে ব্যবহার হতে পারে। পাসওয়ার্ড, পেমেন্টের তথ্য বা অন্য সংবেদনশীল তথ্য দেবেন না। এই অ্যাপ চ্যাট সংরক্ষণ করে না।" : "Your messages and relevant published course details are sent to Google Gemini. For students, enrolled-course lesson titles and completion progress may also be included. Google may use free-tier data to improve its products under its terms. Avoid sharing passwords, payment details, or other sensitive information. This app does not save the chat."}</p>
             </div>
           </aside>
         </div>
