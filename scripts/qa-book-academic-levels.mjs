@@ -107,6 +107,35 @@ try {
   assert.equal(animationState.aurora, "quick-select-aurora")
   assert.equal(animationState.shimmer, "quick-select-shimmer")
   assert.equal(animationState.textColor, "rgb(255, 255, 255)")
+  const renderedPalettes = await page.locator(".quick-select-card").evaluateAll((cards) => cards.map((card) => {
+    const style = getComputedStyle(card)
+    const start = style.getPropertyValue("--quick-start").trim()
+    const base = style.getPropertyValue("--quick-base").trim()
+    const deep = style.getPropertyValue("--quick-deep").trim()
+    const highlight = style.getPropertyValue("--quick-highlight").trim()
+    const rgb = start.match(/^#([\da-f]{6})$/i)?.[1]
+    const averageChannel = rgb ? [0, 2, 4].reduce((sum, index) => sum + parseInt(rgb.slice(index, index + 2), 16), 0) / 3 / 255 : 0
+    return { level: [...card.classList].find((name) => name.startsWith("quick-select-card--"))?.replace("quick-select-card--", ""), start, base, deep, highlight, averageChannel, auroraOpacity: Number(getComputedStyle(card, "::before").opacity) }
+  }))
+  assert.deepEqual(renderedPalettes.map(({ level, start, base, deep, highlight }) => ({ level, start, base, deep, highlight })), [
+    { level: "hsc", start: "#60a5fa", base: "#2563eb", deep: "#4f46e5", highlight: "#22d3ee" },
+    { level: "ssc", start: "#6ee7b7", base: "#16a34a", deep: "#047857", highlight: "#0d9488" },
+    { level: "honours", start: "#c084fc", base: "#9333ea", deep: "#4338ca", highlight: "#7c3aed" },
+    { level: "masters", start: "#fcd34d", base: "#f59e0b", deep: "#c2410c", highlight: "#f97316" },
+  ])
+  assert.ok(renderedPalettes.every(({ averageChannel, auroraOpacity }) => averageChannel > 0.55 && auroraOpacity >= 0.8), "every palette remains visibly bright through its animation")
+  const relativeLuminance = (hex) => {
+    const rgb = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
+    const linear = rgb.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  }
+  const localizedTextContrast = renderedPalettes.map(({ level, start, deep }) => {
+    const deepHex = deep.slice(1)
+    const startHex = start.slice(1)
+    const composite = [0, 2, 4].map((index) => Math.round(parseInt(deepHex.slice(index, index + 2), 16) * 0.9 + parseInt(startHex.slice(index, index + 2), 16) * 0.1).toString(16).padStart(2, "0")).join("")
+    return { level, ratio: Number((1.05 / (relativeLuminance(composite) + 0.05)).toFixed(2)) }
+  })
+  assert.ok(localizedTextContrast.every(({ ratio }) => ratio >= 4.5), "localized white text surfaces meet 4.5:1 against each palette's brightest start color")
   await page.screenshot({ path: `${auroraDir}/desktop-en-dark-00s.png` })
   const auroraTransformAtStart = await hscCard.evaluate((element) => getComputedStyle(element, "::before").transform)
   await page.waitForTimeout(2500)
@@ -135,6 +164,8 @@ try {
     const bounds = await mobilePage.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }))
     assert.ok(bounds.document <= bounds.viewport, `no horizontal overflow at ${width}px`)
   }
+  const touchTargetHeights = await mobilePage.locator(".quick-select-action").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height))
+  assert.ok(touchTargetHeights.every((height) => height >= 44), `course and book actions keep 44px mobile touch targets: ${touchTargetHeights.join(",")}`)
   await mobilePage.setViewportSize({ width: 390, height: 844 })
   const cardRectsBeforeAnimation = await mobilePage.locator(".quick-select-card").evaluateAll((cards) => cards.map((card) => {
     const { x, y, width, height } = card.getBoundingClientRect()
@@ -164,6 +195,10 @@ try {
   }))
   assert.deepEqual(cardRectsAfterAnimation, cardRectsBeforeAnimation, "animation leaves card layout stable")
   await mobilePage.screenshot({ path: `${auroraDir}/mobile-bn-light-2.5s.png` })
+  await mobilePage.emulateMedia({ reducedMotion: "reduce" })
+  assert.equal(await mobilePage.locator(".quick-select-card--hsc").evaluate((el) => getComputedStyle(el).animationName), "none")
+  await mobilePage.screenshot({ path: `${auroraDir}/mobile-bn-light-reduced-motion.png` })
+  await mobilePage.emulateMedia({ reducedMotion: "no-preference" })
   await mobileContext.addCookies([{ name: "economics-language", value: "en", url: baseUrl }])
   await mobilePage.reload()
   await mobilePage.locator(".quick-select-card--hsc").waitFor()
@@ -289,7 +324,7 @@ try {
   assert.equal(order.status, 201, "existing student book-order flow still succeeds")
   const coursesFinal = (await readJson(await request("/api/courses"))).length
   assert.equal(coursesFinal, courseCountBefore)
-  console.log(JSON.stringify({ beforeCounts, afterCreate, visibleBefore, visibleAfter, afterEditPublishDelete, courseCountBefore, courseCountAfter: coursesFinal, orderStatus: order.status, authorization: "guest 401, student 403, admin 200", mobileRendering, animationScreenshots: "docs/screenshots/quick-select-aurora", mobileRecording: "docs/screenshots/quick-select-aurora/mobile-bn-light-aurora.webm" }, null, 2))
+  console.log(JSON.stringify({ beforeCounts, afterCreate, visibleBefore, visibleAfter, afterEditPublishDelete, courseCountBefore, courseCountAfter: coursesFinal, orderStatus: order.status, authorization: "guest 401, student 403, admin 200", renderedPalettes, localizedTextContrast, touchTargetHeights: { minimum: Math.min(...touchTargetHeights), maximum: Math.max(...touchTargetHeights) }, mobileRendering, animationScreenshots: "docs/screenshots/quick-select-aurora", mobileRecording: "docs/screenshots/quick-select-aurora/mobile-bn-light-aurora.webm" }, null, 2))
 } finally {
   if (browser) await browser.close()
   await client.query("DELETE FROM book_orders WHERE transaction_id='QA-TXN-ACADEMIC-LEVELS'")
