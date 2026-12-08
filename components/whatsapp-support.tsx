@@ -1,12 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { PhoneCall } from "lucide-react"
+import { Headset, PhoneCall } from "lucide-react"
 import { usePathname } from "next/navigation"
+import { useLanguage } from "@/components/language-provider"
 
-export function WhatsAppSupport() {
+export function WhatsAppSupport({ variant = "icon" }: { variant?: "icon" | "card" }) {
   const [whatsappUrl, setWhatsappUrl] = useState("")
   const pathname = usePathname()
+  const { t } = useLanguage()
 
   useEffect(() => {
     let active = true
@@ -31,6 +33,14 @@ export function WhatsAppSupport() {
       window.removeEventListener("whatsapp-support-settings-updated", refresh)
     }
   }, [pathname])
+
+  if (variant === "card") {
+    const label = `${t("drawer.needHelp")} ${t("drawer.contactSupportTeam")}`
+    const content = <><Headset aria-hidden="true" className="h-5 w-5" /><span aria-hidden="true"><span className="site-header__drawer-support-title">{t("drawer.needHelp")}</span><span className="site-header__drawer-support-subtitle">{t("drawer.contactSupportTeam")}</span></span><PhoneCall aria-hidden="true" className="site-header__drawer-support-arrow h-4 w-4" /></>
+    return whatsappUrl
+      ? <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={label} className="site-header__drawer-support-action">{content}</a>
+      : <div role="group" aria-label={label} className="site-header__drawer-support-action site-header__drawer-support-action--disabled">{content}</div>
+  }
 
   if (!whatsappUrl) return null
 

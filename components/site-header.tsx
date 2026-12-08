@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound } from 'lucide-react';
+import { ArrowRight, BookOpen, GraduationCap, House, Languages, LayoutDashboard, LogOut, Menu, Moon, ShieldCheck, Sparkles, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 
 const publicNavItems = [
   { href: '/about', key: 'nav.home' as const },
@@ -29,6 +29,15 @@ const publicNavItems = [
   { href: '/books', key: 'nav.books' as const },
   { href: '/assistant', key: 'nav.assistant' as const },
 ];
+
+const drawerNavigationIcons = {
+  "/about": House,
+  "/courses": GraduationCap,
+  "/books": BookOpen,
+  "/assistant": Sparkles,
+  "/dashboard": LayoutDashboard,
+  "/admin": ShieldCheck,
+} as const;
 
 export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -197,31 +206,80 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                   <Menu aria-hidden="true" className="h-5 w-5" />
                 </button>
               </SheetTrigger>
-              <SheetContent side="right" className="site-header__drawer w-[min(88vw,390px)] overflow-y-auto border-l border-amber-500/20 bg-[#09192a] p-0 text-white sm:max-w-sm">
-                <SheetHeader className="border-b border-white/10 px-6 py-6 pr-14 text-left">
-                  <SheetTitle className="text-white">Economics Studies</SheetTitle>
-                  <SheetDescription className="text-slate-300">{language === "bn" ? "\u0985\u09b0\u09cd\u09a5\u09a8\u09c0\u09a4\u09bf \u09b6\u09bf\u0996\u09c1\u09a8 \u2022 \u099a\u09bf\u09a8\u09cd\u09a4\u09be\u09b0 \u09a6\u09bf\u0997\u09a8\u09cd\u09a4 \u099b\u09be\u09dc\u09bf\u09df\u09c7 \u09ad\u09be\u09ac\u09c1\u09a8" : "Learn Economics \u2022 Think Beyond"}</SheetDescription>
-                </SheetHeader>
-                <div className="space-y-1 px-4 py-5">
-                  {navItems.map((item) => {
-                    const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
-                    return <Link key={item.href} href={item.href} prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined} onClick={() => setIsOpen(false)} aria-current={active ? "page" : undefined} className={`site-header__drawer-link ${active ? "is-active" : ""}`}><span>{t(item.key)}</span><ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>;
-                  })}
-                  {currentUser ? <>
-                    <div className="flex justify-end px-3 py-2"><NotificationBell /></div>
-                    <Link href="/profile" onClick={() => setIsOpen(false)} className="site-header__drawer-link"><span>{t("nav.profile")}</span><UserRound aria-hidden="true" className="h-4 w-4" /></Link>
-                    <button type="button" disabled={loggingOut} onClick={() => void handleLogout()} className="site-header__drawer-link w-full text-left text-rose-200"><span>{loggingOut ? t("nav.signingOut") : t("nav.signOut")}</span><ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
-                  </> : <div className="grid grid-cols-2 gap-2 pt-4">
-                    <Link href="/login" onClick={() => setIsOpen(false)} className="site-header__drawer-auth">{t("nav.signIn")}</Link>
-                    <Link href="/signup" onClick={() => setIsOpen(false)} className="site-header__drawer-auth site-header__drawer-auth--gold">{t("nav.signUp")}</Link>
-                  </div>}
-                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-5">
-                    <LanguageSwitcher />
-                    <button type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} aria-label={resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")} className="site-header__drawer-theme">{resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}<span>{resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}</span></button>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-white/10 px-3 pt-4 text-sm text-slate-300">
-                    <span>{language === "bn" ? "\u09b8\u09b9\u09be\u09af\u09bc\u09a4\u09be" : "Support"}</span>
-                    <WhatsAppSupport />
+              <SheetContent side="right" aria-describedby="site-drawer-description" overlayClassName="site-header__drawer-overlay" className="site-header__drawer w-[min(92vw,360px)] max-w-[360px] overflow-y-auto border-l p-0">
+                <div className="site-header__drawer-layout">
+                  <SheetHeader className="site-header__drawer-brand">
+                    <div className="site-header__drawer-brand-row">
+                      <SiteBrand logoUrl={logoUrl} variant="header" />
+                      <SheetClose type="button" aria-label={t("nav.closeMenu")} className="site-header__drawer-close"><X aria-hidden="true" className="h-4 w-4" /></SheetClose>
+                    </div>
+                    <SheetTitle className="sr-only">{t("nav.main")}</SheetTitle>
+                    <SheetDescription id="site-drawer-description" className="sr-only">{language === "bn" ? "\u0985\u09b0\u09cd\u09a5\u09a8\u09c0\u09a4\u09bf \u09b6\u09bf\u0996\u09c1\u09a8 \u2022 \u099a\u09bf\u09a8\u09cd\u09a4\u09be\u09b0 \u09a6\u09bf\u0997\u09a8\u09cd\u09a4 \u099b\u09be\u09dc\u09bf\u09df\u09c7 \u09ad\u09be\u09ac\u09c1\u09a8" : "Learn Economics \u2022 Think Beyond"}</SheetDescription>
+                  </SheetHeader>
+
+                  <div className="site-header__drawer-scroll">
+                    {currentUser ? (
+                      <section className="site-header__drawer-account" aria-label={t("drawer.account") }>
+                        <Avatar className="h-11 w-11 shrink-0 ring-2 ring-[#d4af57]/35">
+                          {currentUser.profileImage ? <AvatarImage src={currentUser.profileImage} alt={`${currentUser.name} profile picture`} /> : null}
+                          <AvatarFallback className="site-header__drawer-avatar">{getInitials(currentUser.name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="site-header__drawer-account-title">{t("drawer.welcomeBack")}</p>
+                          <p className="site-header__drawer-account-name" title={currentUser.name}>{currentUser.name}</p>
+                          <p className="site-header__drawer-account-role">{currentUser.role === "ADMIN" ? t("drawer.adminAccount") : t("drawer.studentAccount")}</p>
+                        </div>
+                        <NotificationBell />
+                      </section>
+                    ) : null}
+
+                    <section className="site-header__drawer-section" aria-labelledby="site-drawer-navigation-heading">
+                      <h2 id="site-drawer-navigation-heading" className="site-header__drawer-eyebrow">{t("drawer.explore")}</h2>
+                      <nav aria-label={t("nav.main")} className="site-header__drawer-nav">
+                        {navItems.map((item) => {
+                          const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+                          const Icon = drawerNavigationIcons[item.href as keyof typeof drawerNavigationIcons] ?? House;
+                          return <Link key={item.href} href={item.href} prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined} onClick={() => setIsOpen(false)} aria-current={active ? "page" : undefined} className={`site-header__drawer-link ${active ? "is-active" : ""}`}><Icon aria-hidden="true" className="site-header__drawer-nav-icon" /><span>{t(item.key)}</span></Link>;
+                        })}
+                      </nav>
+                    </section>
+
+                    {!currentUser ? (
+                      <section className="site-header__drawer-auth-card" aria-labelledby="site-drawer-auth-heading">
+                        <div>
+                          <h2 id="site-drawer-auth-heading">{t("drawer.startLearning")}</h2>
+                          <p>{t("drawer.learningDescription")}</p>
+                        </div>
+                        <div className="site-header__drawer-auth-actions">
+                          <Link href="/login" onClick={() => setIsOpen(false)} className="site-header__drawer-auth">{t("nav.signIn")}</Link>
+                          <Link href="/signup" onClick={() => setIsOpen(false)} className="site-header__drawer-auth site-header__drawer-auth--gold">{t("nav.signUp")}</Link>
+                        </div>
+                      </section>
+                    ) : null}
+
+                    <section className="site-header__drawer-section site-header__drawer-preferences" aria-labelledby="site-drawer-preferences-heading">
+                      <h2 id="site-drawer-preferences-heading" className="site-header__drawer-eyebrow">{t("drawer.preferences")}</h2>
+                      <div className="site-header__drawer-preference-row">
+                        <span className="site-header__drawer-preference-label"><Languages aria-hidden="true" className="h-4 w-4" />{t("language.label")}</span>
+                        <span className="site-header__drawer-language"><LanguageSwitcher /></span>
+                      </div>
+                      <div className="site-header__drawer-preference-row">
+                        <span className="site-header__drawer-preference-label"><Sun aria-hidden="true" className="h-4 w-4" />{t("drawer.appearance")}</span>
+                        <div className="site-header__drawer-theme-control" role="group" aria-label={t("drawer.appearance")}>
+                          <button type="button" aria-label={t("drawer.lightTheme")} aria-pressed={resolvedTheme === "light"} onClick={() => setTheme("light")} className="site-header__drawer-theme-button"><Sun aria-hidden="true" /><span>{t("drawer.lightTheme")}</span></button>
+                          <button type="button" aria-label={t("drawer.darkTheme")} aria-pressed={resolvedTheme === "dark"} onClick={() => setTheme("dark")} className="site-header__drawer-theme-button"><Moon aria-hidden="true" /><span>{t("drawer.darkTheme")}</span></button>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="site-header__drawer-support" aria-labelledby="site-drawer-support-heading">
+                      <h2 id="site-drawer-support-heading" className="sr-only">{t("drawer.needHelp")}</h2>
+                      <WhatsAppSupport variant="card" />
+                    </section>
+
+                    {currentUser ? (
+                      <button type="button" disabled={loggingOut} onClick={() => void handleLogout()} className="site-header__drawer-logout"><LogOut aria-hidden="true" className="h-4 w-4" /><span>{loggingOut ? t("nav.signingOut") : t("nav.signOut")}</span></button>
+                    ) : null}
                   </div>
                 </div>
               </SheetContent>
