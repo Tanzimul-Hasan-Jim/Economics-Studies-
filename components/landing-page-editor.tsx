@@ -387,6 +387,14 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
         </div>
       </Card>
 
+      <Card className="space-y-3 p-5 sm:p-6">
+        <div><h3 className="font-bold text-slate-950">Footer developer credit</h3><p className="mt-1 text-sm text-slate-500">Show or hide the developer attribution and contact profile in the public footer. This is separate from configured customer support details.</p></div>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+          <input type="checkbox" checked={settings.footer.showDeveloperCredit} onChange={(event) => updateSettings((current) => ({ ...current, footer: { ...current.footer, showDeveloperCredit: event.target.checked } }))} className="h-4 w-4 accent-cyan-700" />
+          Show developer credit and contact profile
+        </label>
+      </Card>
+
       <Card className="p-5 sm:p-6">
         <h3 className="font-bold text-slate-950">Sections</h3>
         <p className="mt-1 text-sm text-slate-500">Move sections up or down, or hide a section without deleting its content.</p>

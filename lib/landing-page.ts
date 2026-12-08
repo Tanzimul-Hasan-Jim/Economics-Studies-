@@ -159,6 +159,9 @@ export const landingPageSchema = z.object({
   support: z.object({
     whatsappUrl: whatsappUrlSchema,
   }).default({ whatsappUrl: "" }),
+  footer: z.object({
+    showDeveloperCredit: z.boolean().default(true),
+  }).default({ showDeveloperCredit: true }),
   sectionOrder: z.array(z.enum(landingSectionIds)).length(landingSectionIds.length)
     .refine((order) => new Set(order).size === landingSectionIds.length, "Every landing page section must appear once."),
   sectionVisibility: z.object({
@@ -257,6 +260,9 @@ export const defaultLandingPageSettings: LandingPageSettings = {
   featuredCourseIds: [],
   support: {
     whatsappUrl: "",
+  },
+  footer: {
+    showDeveloperCredit: true,
   },
   sectionOrder: ["hero", "highlights", "categories", "courses", "benefits", "closing"],
   sectionVisibility: {

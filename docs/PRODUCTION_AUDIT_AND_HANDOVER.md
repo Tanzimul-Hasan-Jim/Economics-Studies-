@@ -240,3 +240,11 @@ AI, পেমেন্ট sandbox, email/SMS, admin/student role tests, producti
 Current blockers: deployed public header differs from this checkout and the deployed commit is unknown; synthetic student/admin end-to-end tests; access-control/concurrency review; AI provider test; payment sandbox; provider/DNS/account evidence; cron frequency and shared rate limiting; CSP plan; backup/restore rehearsal; performance/observability; full accessibility; all-theme/language screenshots and customer acceptance.
 
 **Final recommendation remains NO-GO until the owner signs every relevant P0/P1 gate.** Existing live data and administrator settings were preserved. This report does not authorize deployment, migration, payment operations or production edits.
+
+## 19. Footer developer contact profile — local QA
+
+The shared footer now renders the copyright year at runtime and, by default, shows a subtle `Designed & Developed by Md Tanzimul Hasan` credit. The developer name opens a responsive contact dialog with the supplied name, title, email, and phone, plus copy, `mailto:`, and `tel:` actions. The interface labels are localized in English and Bengali. This profile is separate from customer support. An authorized administrator can hide or show the credit in the existing Landing/About editor; the setting is stored in the existing landing-page configuration JSON, with a default of visible, and needs no schema migration.
+
+Local QA: `npm run build`, `npx tsc --noEmit`, targeted ESLint, `npm test` (50 passing), `git diff --check`, and the actual shared-footer Playwright test passed. Browser checks exercised English/Bengali, light/dark modes, viewport widths 320, 360, 375, 390, 414, 430, 768, 1024, and 1440px; they checked the current year, contact links, clipboard actions, responsive bounds, keyboard focus containment/restoration, Escape, and backdrop dismissal. Actual application screenshots are saved under `docs/screenshots/developer-contact-after/` for desktop and mobile in all four locale/theme combinations. QA used the isolated loopback PostgreSQL cluster only; no production records were changed. Nothing was pushed or deployed.
+
+These checks cover the new footer profile only. They do not replace the broader launch blockers and acceptance items in this audit.

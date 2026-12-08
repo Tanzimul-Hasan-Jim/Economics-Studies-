@@ -41,7 +41,7 @@ export const dynamic = 'force-dynamic';
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = (await cookies()).get('economics-language')?.value;
   const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
-  const { colors, logoUrl } = await getLandingPageSettings();
+  const { colors, logoUrl, footer } = await getLandingPageSettings();
   const themeStyle = {
     '--site-primary': colors.primary,
     '--site-primary-soft': `color-mix(in srgb, ${colors.primary} 10%, white)`,
@@ -74,7 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
             <main>{children}</main>
-            <SiteFooter logoUrl={logoUrl} />
+            <SiteFooter logoUrl={logoUrl} showDeveloperCredit={footer.showDeveloperCredit} />
             <AmbientEffects />
           </div>
           <Toaster position="top-center" richColors closeButton />
