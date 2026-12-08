@@ -418,7 +418,7 @@ export default function CoursesPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Link key={book.id} data-testid="book-product-card" href={"/books/" + encodeURIComponent(book.id)} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 dark:border-slate-700 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950">
+          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Link key={book.id} data-testid="book-product-card" href={"/books/" + encodeURIComponent(book.id)} className="group mx-auto flex h-full w-full max-w-[220px] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 dark:border-slate-700 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950">
             <div className="relative bg-[#f8f7f4] px-2 py-3 dark:bg-slate-800/70">
               <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} />
             </div>

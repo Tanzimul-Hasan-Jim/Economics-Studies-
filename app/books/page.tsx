@@ -48,8 +48,8 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
             <BookListingInfo title={book.title} price={finalPrice} language={language} />
           </>
           return isDemo
-            ? <article key={book.id} className="flex h-full min-w-0 flex-col">{cardContent}</article>
-            : <Link key={book.id} data-testid="book-product-card" href={detail} className="group flex h-full min-w-0 flex-col rounded-xl outline-none transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 focus-visible:ring-offset-[#f7f6f2] dark:focus-visible:ring-offset-slate-950">{cardContent}</Link>
+            ? <article key={book.id} className="mx-auto flex h-full w-full max-w-[220px] min-w-0 flex-col">{cardContent}</article>
+            : <Link key={book.id} data-testid="book-product-card" href={detail} className="group mx-auto flex h-full w-full max-w-[220px] min-w-0 flex-col rounded-xl outline-none transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 focus-visible:ring-offset-[#f7f6f2] dark:focus-visible:ring-offset-slate-950">{cardContent}</Link>
         })}
       </div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center dark:border-slate-700 dark:bg-slate-900"><BookOpen className="mx-auto h-10 w-10 text-indigo-700 dark:text-indigo-300"/><h2 className="mt-4 font-serif text-2xl font-bold">{selectedLevel ? `No ${selectedLevel} books are available yet` : hasUnpublishedBooks ? "No books are published yet" : "Books are being prepared"}</h2></div>}
     </div>

@@ -306,6 +306,7 @@ try {
   assert.equal(await cardInfo.locator("h3").textContent(), created[2].title)
   assert.equal(await cardInfo.locator("h3").count(), 1)
   assert.equal(await cardInfo.locator("p").count(), 1, "listing info contains only the current price beside the title")
+  assert.ok((await publicBookCards.first().evaluate((card) => card.getBoundingClientRect().width)) <= 220, "desktop listing cards stay compact in width")
   assert.equal(await publicBookCards.first().locator("button").count(), 0, "listing card has no separate purchase button")
   const coverHeightDesktop = await publicBookCards.first().locator("div.relative.mx-auto.h-\\[190px\\]").evaluate((cover) => cover.getBoundingClientRect().height)
   assert.equal(coverHeightDesktop, 200, "desktop thumbnail height remains unchanged")
@@ -327,9 +328,9 @@ try {
   const mobileTitleAndPrice = await mobileCardInfo.evaluate((row) => {
     const title = row.querySelector("h3").getBoundingClientRect()
     const price = row.querySelector("p").getBoundingClientRect()
-    return { titleBottom: title.bottom, priceTop: price.top, titleHeight: title.height, priceHeight: price.height }
+    return { titleRight: title.right, priceLeft: price.left, titleHeight: title.height, priceHeight: price.height }
   })
-  assert.ok(mobileTitleAndPrice.titleBottom <= mobileTitleAndPrice.priceTop, "long Bengali title appears above the price without overlap")
+  assert.ok(mobileTitleAndPrice.titleRight <= mobileTitleAndPrice.priceLeft, "long Bengali title wraps without overlapping the side-aligned price")
   const coverHeightMobile = await page.locator('[data-testid="book-product-card"]').first().locator("div.relative.mx-auto.h-\\[190px\\]").evaluate((cover) => cover.getBoundingClientRect().height)
   assert.equal(coverHeightMobile, 190, "mobile thumbnail height remains unchanged")
   await page.screenshot({ path: `${minimalCardsDir}/books-bn-light-mobile.png`, fullPage: true })
@@ -346,6 +347,7 @@ try {
   const courseBookCards = page.getByTestId("book-product-card")
   await courseBookCards.first().waitFor()
   assert.equal(await courseBookCards.count(), 4, "Courses bookshelf uses the same compact product cards")
+  assert.ok((await courseBookCards.first().evaluate((card) => card.getBoundingClientRect().width)) <= 220, "Courses bookshelf cards stay compact in width")
   await page.screenshot({ path: `${minimalCardsDir}/courses-bookshelf-en-desktop.png`, fullPage: true })
 
   const filterPage = await context.newPage()
