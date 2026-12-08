@@ -22,7 +22,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  ...(isLocal ? {
+  ...(isLocal && process.env.PLAYWRIGHT_EXTERNAL_SERVER !== "1" ? {
     webServer: {
       command: "npm run dev:safe",
       url: baseURL,

@@ -23,23 +23,29 @@ test.beforeEach(async ({ page }) => {
 
 test("public pages render without horizontal overflow at target widths and capture baseline", async ({ page }) => {
   test.setTimeout(120_000)
-  await mkdir(path.resolve("artifacts/ui/baseline"), { recursive: true })
+  const screenshotDir = process.env.PLAYWRIGHT_SCREENSHOT_DIR || "artifacts/ui/baseline"
+  await mkdir(path.resolve(screenshotDir), { recursive: true })
 
   for (const route of publicPages) {
+    const catalogReady = route.path === "/courses"
+      ? page.waitForResponse((response) => response.url().endsWith("/api/courses") && response.ok())
+      : undefined
     const response = await page.goto(route.path, { waitUntil: "domcontentloaded" })
     expect(response?.status(), `${route.path} response`).toBeLessThan(400)
+    await catalogReady
     await expect(page.locator("body")).toBeVisible()
     await expect(page.locator("main").first()).toBeVisible()
     await expect(page.locator("header .site-brand")).toHaveAttribute("href", "/about")
     await expect(page.locator("header .site-brand")).toHaveAttribute("aria-label", "Home")
     await page.waitForLoadState("networkidle", { timeout: 2_000 }).catch(() => undefined)
+    if (route.path === "/courses") await expect(page.getByText(/Finding courses|\u0995\u09cb\u09b0\u09cd\u09b8 \u0996\u09cb\u0981\u099c\u09be/i)).toBeHidden({ timeout: 20_000 })
     await Promise.race([page.evaluate(() => document.fonts.ready), page.waitForTimeout(2_000)])
     await page.waitForTimeout(250)
 
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.screenshot({ path: path.resolve(`artifacts/ui/baseline/${route.name}-desktop.png`), fullPage: true })
+    await page.screenshot({ path: path.resolve(`${screenshotDir}/${route.name}-desktop.png`), fullPage: true })
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.screenshot({ path: path.resolve(`artifacts/ui/baseline/${route.name}-mobile.png`), fullPage: true })
+    await page.screenshot({ path: path.resolve(`${screenshotDir}/${route.name}-mobile.png`), fullPage: true })
 
     for (const width of viewportWidths) {
       await page.setViewportSize({ width, height: 900 })
@@ -54,7 +60,10 @@ test("public pages render without horizontal overflow at target widths and captu
       expect(nav.full, `inline navigation at ${width}px`).toBe(fullNavigationFits)
       expect(nav.menu, `hamburger drawer at ${width}px`).toBe(!fullNavigationFits)
       await expect(page.locator(".site-nav--full a")).toHaveCount(4)
-      await expect(page.locator(".site-nav--full a[aria-current='page']")).not.toHaveCSS("background-image", /linear-gradient/)
+      const activeLink = page.locator(".site-nav--full .site-header__nav-link.is-active")
+      const routeHasNavItem = ["/about", "/courses", "/books", "/assistant"].includes(route.path)
+      await expect(activeLink).toHaveCount(routeHasNavItem ? 1 : 0)
+      if (routeHasNavItem) await expect(activeLink).not.toHaveCSS("background-image", /linear-gradient/)
     }
   }
 })
@@ -63,10 +72,13 @@ test("language, theme, mobile navigation and keyboard focus work without submitt
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/login", { waitUntil: "domcontentloaded" })
   await expect(page.locator("main").first()).toBeVisible()
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined)
+  await expect(page.locator("button.site-header__menu-button")).toHaveAttribute("data-interactive", "true")
 
-  const menuButton = page.locator('button[aria-expanded]').last()
+  const menuButton = page.locator("button.site-header__menu-button")
   await menuButton.click()
-  const drawer = page.getByRole("dialog")
+  await expect(menuButton).toHaveAttribute("aria-expanded", "true")
+  const drawer = page.locator(".site-header__drawer")
   await expect(drawer).toBeVisible()
   const languageGroup = drawer.locator("[role='group']").first()
   await languageGroup.getByRole("button").nth(1).click()
@@ -74,8 +86,8 @@ test("language, theme, mobile navigation and keyboard focus work without submitt
   await languageGroup.getByRole("button").first().click()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
 
-  const themeButton = drawer.getByRole("button", { name: /switch to (light|dark) mode/i })
   const beforeTheme = await page.locator("html").getAttribute("class")
+  const themeButton = drawer.locator(".site-header__drawer-theme-button").nth(beforeTheme?.includes("dark") ? 0 : 1)
   await themeButton.click()
   await expect.poll(async () => page.locator("html").getAttribute("class")).not.toBe(beforeTheme)
 

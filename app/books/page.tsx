@@ -31,7 +31,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
         {selectedLevel ? <span className="rounded-full bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{selectedLevel}</span> : null}
       </header>
       {isDemo ? <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-sm text-indigo-950 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-100"><strong>Sample shelf.</strong> These demo listings show how books will appear. Add and publish your own books from the admin dashboard.</div> : hasUnpublishedBooks && !books.length ? <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Books have been saved, but none are published yet. The published catalog will appear here when available.</div> : null}
-      {visibleBooks.length ? <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+      {visibleBooks.length ? <div className="grid grid-cols-1 gap-x-3 gap-y-5 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-4 xl:grid-cols-5">
         {visibleBooks.map((book) => {
           const finalPrice = Math.round(book.price * (100 - book.discount) / 100)
           const detail = `/books/${encodeURIComponent(book.id)}`
@@ -41,14 +41,14 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
               {!isDemo && book.discount > 0 ? <span className="absolute -left-1 top-3 rounded-r-full bg-rose-600 px-3 py-1.5 text-xs font-black text-white shadow-md"><span className="block text-base leading-none">{book.discount}%</span><span className="text-[9px] uppercase">off</span></span> : null}
               {!isDemo && book.discount === 0 ? <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow">{book.format}</span> : null}
             </div>
-            <div className="mx-auto mt-3 flex w-full max-w-[290px] flex-1 flex-col px-0.5">
+            <div className="mx-auto mt-2.5 flex w-full max-w-[290px] flex-1 flex-col px-0.5">
               <p className="truncate text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-700 dark:text-indigo-300">{book.category}{book.level ? ` · ${book.level}` : ""}</p>
-              <BookTitleBox title={book.title} className="mt-2" />
-              <p className="mt-2 min-h-4 break-words text-xs text-slate-500 dark:text-slate-400">{book.author}{book.edition ? ` · ${book.edition}` : ""}</p>
-              {(book.rating > 0 || book.reviewCount > 0) ? <div className="mt-2 flex items-center gap-1 text-amber-500" aria-label={`Rated ${book.rating} out of 5`}><span className="flex">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(book.rating) ? "fill-current" : "text-slate-300"}`}/>)}</span><span className="ml-1 text-xs text-slate-600">{book.rating > 0 ? book.rating.toFixed(1) : ""}{book.reviewCount > 0 ? ` (${book.reviewCount})` : ""}</span></div> : <div className="mt-2 h-[18px]"/>}
+              <BookTitleBox title={book.title} className="mt-1.5" />
+              <p className="mt-1.5 min-h-4 break-words text-xs text-slate-500 dark:text-slate-400">{book.author}{book.edition ? ` · ${book.edition}` : ""}</p>
+              {(book.rating > 0 || book.reviewCount > 0) ? <div className="mt-1.5 flex items-center gap-1 text-amber-500" aria-label={`Rated ${book.rating} out of 5`}><span className="flex">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(book.rating) ? "fill-current" : "text-slate-300"}`}/>)}</span><span className="ml-1 text-xs text-slate-600">{book.rating > 0 ? book.rating.toFixed(1) : ""}{book.reviewCount > 0 ? ` (${book.reviewCount})` : ""}</span></div> : null}
               <p className={`mt-1 flex min-h-5 items-center gap-1.5 text-xs font-semibold ${book.inStock ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}><Truck className="h-4 w-4 shrink-0"/>{book.inStock ? "Available to order" : "Currently unavailable"}</p>
-              <div className="mt-auto flex items-baseline gap-2 pt-2"><span className="text-lg font-black">৳{finalPrice.toLocaleString("en-BD")}</span>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{book.price.toLocaleString("en-BD")}</del> : null}</div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-800 dark:text-indigo-300">View book <ArrowRight className="h-3.5 w-3.5"/></span>
+              <div className="mt-auto flex items-baseline gap-2 pt-1.5"><span className="text-lg font-black">৳{finalPrice.toLocaleString("en-BD")}</span>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{book.price.toLocaleString("en-BD")}</del> : null}</div>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-indigo-800 dark:text-indigo-300">View book <ArrowRight className="h-3.5 w-3.5"/></span>
             </div>
           </>
           return isDemo

@@ -202,7 +202,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
             {!currentUser ? <Link href="/signup" className="site-header__signup shrink-0 rounded-full px-3 py-2 text-sm font-bold transition">{t("nav.signUp")}</Link> : null}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
-                <button type="button" aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")} className="site-header__menu-button inline-flex h-10 w-10 items-center justify-center rounded-xl border text-current transition hover:bg-white/10">
+                <button type="button" data-interactive={themeReady ? "true" : undefined} aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")} className="site-header__menu-button inline-flex h-10 w-10 items-center justify-center rounded-xl border text-current transition hover:bg-white/10">
                   <Menu aria-hidden="true" className="h-5 w-5" />
                 </button>
               </SheetTrigger>

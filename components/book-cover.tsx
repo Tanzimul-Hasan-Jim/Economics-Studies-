@@ -31,25 +31,29 @@ export function BookCover({ title, author, category, level, edition, image, isDe
 
   useEffect(() => setFailed(false), [image])
 
-  const sizeClass = size === "detail" ? "max-w-[300px]" : size === "preview" ? "max-w-[140px]" : "max-w-[220px]"
+  const sizeClass = size === "detail"
+    ? "aspect-[2/3] max-w-[300px]"
+    : size === "preview"
+      ? "aspect-[2/3] max-w-[140px]"
+      : "h-[190px] max-w-none sm:h-[190px] lg:h-[200px]"
 
   return (
-    <div className={`relative mx-auto aspect-[2/3] w-full ${sizeClass} overflow-hidden rounded-xl border border-slate-200 bg-[#f3efe5] shadow-sm dark:border-slate-700 dark:bg-slate-800`}>
+    <div className={`relative mx-auto w-full ${sizeClass} overflow-hidden rounded-xl border border-slate-200 bg-[#f3efe5] shadow-sm dark:border-slate-700 dark:bg-slate-800`}>
       {showImage ? (
         <Image src={imageUrl} alt={`${title} cover`} fill sizes={size === "detail" ? "(max-width: 1024px) 80vw, 300px" : size === "preview" ? "140px" : "(max-width: 640px) 45vw, 220px"} unoptimized className="object-contain object-center" onError={() => setFailed(true)} />
       ) : (
-        <div aria-hidden="true" className={`relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-br p-4 text-white ${coverPalette(level)}`}>
+        <div aria-hidden="true" className={`relative mx-auto flex h-full aspect-[2/3] w-auto max-w-full flex-col justify-between overflow-hidden bg-gradient-to-br p-2.5 text-white sm:p-3 ${coverPalette(level)}`}>
           <div className="absolute -right-12 top-10 h-40 w-40 rounded-full border border-white/15" />
           <div className="absolute -right-5 top-16 h-28 w-28 rounded-full border border-white/15" />
-          <div className="relative flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-white/75">
+          <div className="relative flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.12em] text-white/75">
             <BookOpen aria-hidden="true" className="h-4 w-4" /> Economics Studies
           </div>
           <div className="relative">
-            <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-200">{category}</span>
-            <h3 className="mt-2 line-clamp-4 font-serif text-xl font-black leading-tight sm:text-2xl">{title}</h3>
-            <p className="mt-2 line-clamp-2 text-[11px] text-slate-200">{author}</p>
+            <span className="line-clamp-1 text-[8px] font-bold uppercase tracking-[0.12em] text-cyan-200">{category}</span>
+            <h3 className="mt-1 line-clamp-3 font-serif text-lg font-black leading-[1.1]">{title}</h3>
+            <p className="mt-1 line-clamp-1 text-[9px] text-slate-200">{author}</p>
           </div>
-          <span className="relative border-t border-white/20 pt-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/70">
+          <span className="relative border-t border-white/20 pt-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-white/70">
             {level}{edition ? ` · ${edition}` : " · Study guide"}
           </span>
         </div>

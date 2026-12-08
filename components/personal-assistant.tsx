@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react"
 import { Bot, BookOpen, CalendarDays, GraduationCap, LoaderCircle, MessageCircle, RotateCcw, Send, ShieldCheck, Sparkles, UserRound } from "lucide-react"
+import { useLanguage } from "@/components/language-provider"
 
 type ChatMessage = { role: "user" | "assistant"; content: string }
 
@@ -12,6 +13,7 @@ const suggestedPrompts = [
 ]
 
 export function PersonalAssistant() {
+  const { language } = useLanguage()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const [busy, setBusy] = useState(false)
@@ -51,7 +53,7 @@ export function PersonalAssistant() {
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages.slice(-12) }),
+        body: JSON.stringify({ messages: nextMessages.slice(-12), language }),
       })
       const result: unknown = await response.json()
       if (!response.ok) {
