@@ -17,6 +17,7 @@ The local optimized build, unit/type/lint/schema/isolated-database checks, and l
 - Existing unrelated uncommitted lib/landing-page.test.mjs change preserved. No production data, administrator branding, or provider operation changed.
 - Compact book-card browser check: passed on the actual shared Books page at 12 viewport widths (320–1920px), five responsive grid breakpoints, English/Bengali and light/dark themes; 180–200px cover frames and no horizontal overflow. Before/after screenshots are linked in the complete audit.
 - Courses discovery redesign: the two image showcase panels are omitted from page rendering while administrator showcase content and uploaded assets remain stored. Two browser tests passed on the actual built page: responsive EN/BN and light/dark checks at 13 widths, search/class-selection interaction, no showcase panels or overflow, and active-announcement-only strip behavior. Screenshots are linked in the complete audit.
+- Post-push public verification: commit `f87f7c0` is on `origin/main`, but the known public Courses URL still rendered the old two-panel showcase after waiting and retrying. Deployment status and deployed SHA could not be queried in this environment. See the GET-only capture and deployment limitation in the complete audit.
 
 ### Open release gates
 
