@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#F8F7F4"/>
+  <path d="M1030 0h170v630h-170z" fill="#0B1625"/>
+  <path d="M0 0h1200v12H0z" fill="#B88628"/>
+  <g transform="translate(86 210) scale(2.15)">
+    <path d="M9 62c18-5 34-2 51 10v23C43 84 27 81 9 85V62Zm102 0c-18-5-34-2-51 10v23c17-11 33-14 51-10V62Z" fill="#fff" stroke="#0B1625" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M60 72v23" stroke="#0B1625" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M28 61V48h10v13M45 61V38h10v23M62 61V28h10v33M79 61V18h10v43" fill="#B88628" stroke="#B88628" stroke-width="2" stroke-linejoin="round"/>
+    <path d="m29 40 56-26m0 0-2 12m2-12-12 2" stroke="#B88628" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M400 160v310" stroke="#B88628" stroke-width="2"/>
+  <text x="450" y="280" fill="#0B1625" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="700" letter-spacing="-1.5">Economics Studies</text>
+  <text x="454" y="342" fill="#475569" font-family="Arial, sans-serif" font-size="25" font-weight="500" letter-spacing=".5">Learn Economics • Think Beyond</text>
+  <path d="M454 390h430" stroke="#D9C08B" stroke-width="2"/>
+  <text x="458" y="435" fill="#805B17" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">LEARN · REASON · GROW</text>
+  <circle cx="1115" cy="312" r="104" stroke="#D7A844" stroke-width="2" opacity=".45"/>
+  <circle cx="1115" cy="312" r="74" stroke="#D7A844" stroke-width="1.5" opacity=".32"/>
+  <path d="M1052 354 1088 323l27 13 53-78" stroke="#D7A844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m1157 258 11-4-2 12" stroke="#D7A844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

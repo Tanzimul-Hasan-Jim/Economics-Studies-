@@ -1,15 +1,15 @@
 "use client";
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, BookOpen, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Settings, Sun, UserRound, X } from 'lucide-react';
+import { ArrowRight, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Settings, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useLanguage } from '@/components/language-provider';
 import { WhatsAppSupport } from '@/components/whatsapp-support';
+import { SiteBrand } from '@/components/site-brand';
 
 import { NotificationBell } from '@/components/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -108,17 +108,9 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
     <header className="site-header sticky top-0 z-50 border-b border-white/70 shadow-[0_1px_0_rgba(15,23,42,0.03)] backdrop-blur-2xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex min-h-[72px] items-center justify-between gap-4 max-[430px]:gap-2">
-          <Link href="/" aria-label={t("nav.home")} className="flex min-w-0 shrink items-center gap-3 max-[430px]:gap-2">
-            {logoUrl ? <Image src={logoUrl} alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-contain max-[430px]:h-9 max-[430px]:w-9" /> : <span className="site-brand-gradient relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white shadow-lg shadow-cyan-950/15 ring-1 ring-cyan-300/20">
-              <BookOpen className="relative h-5 w-5" />
-            </span>}
-            <span className="min-w-0 max-[380px]:hidden">
-              <span className="block truncate text-[15px] font-black leading-tight tracking-tight text-slate-950 max-[430px]:text-xs">Economics Studies</span>
-              <span className="mt-0.5 block text-[10px] font-bold tracking-[0.12em] text-slate-500 max-[430px]:text-[9px]">Online</span>
-            </span>
-          </Link>
+          <SiteBrand logoUrl={logoUrl} variant="header" />
 
-          <nav aria-label={t("nav.main")} className="site-nav hidden items-center gap-0.5 rounded-full border border-slate-200/80 bg-slate-50/80 p-1 md:flex lg:gap-1">
+          <nav aria-label={t("nav.main")} className="site-nav hidden items-center gap-0.5 rounded-full border border-slate-200/80 bg-slate-50/80 p-1 xl:flex lg:gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -133,7 +125,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3 max-[430px]:gap-1">
-            <LanguageSwitcher />
+            <span className="hidden sm:inline-flex"><LanguageSwitcher /></span>
             <WhatsAppSupport />
             <button
               type="button"
@@ -200,7 +192,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               <Link
                 href="/login"
                 data-ripple
-                className="site-brand-gradient relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:shadow-lg max-[430px]:hidden"
+                className="site-brand-gradient relative hidden shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-950/20 transition hover:-translate-y-0.5 hover:shadow-lg xl:inline-flex"
               >
                 <span>{t("nav.signIn")}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -211,26 +203,29 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               aria-expanded={isOpen}
               aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")}
               onClick={() => setIsOpen((open) => !open)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 max-[430px]:h-9 max-[430px]:w-9 md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 max-[430px]:h-9 max-[430px]:w-9 xl:hidden"
             >
               {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        <div className="border-t border-slate-200/80 py-2 md:hidden">
-          <Link
+        <div className="border-t border-slate-200/80 py-2 xl:hidden">
+          <div className="flex items-center gap-2">
+            <span className="sm:hidden"><LanguageSwitcher /></span>
+            <Link
             href="/assistant"
             aria-current={pathname === "/assistant" || pathname.startsWith("/assistant/") ? "page" : undefined}
-            className="flex items-center justify-center gap-2 rounded-xl bg-cyan-50 px-3 py-2.5 text-sm font-bold text-cyan-900 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700 focus-visible:ring-offset-2"
+            className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-50 px-3 py-2.5 text-sm font-bold text-cyan-900 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700 focus-visible:ring-offset-2"
           >
             <MessageCircle aria-hidden="true" className="h-4 w-4" />
             {t("nav.assistant")}
-          </Link>
+            </Link>
+          </div>
         </div>
 
         {isOpen ? (
-          <nav aria-label={t("nav.main")} className="max-h-[calc(100dvh-5rem)] space-y-1 overflow-y-auto overscroll-contain border-t border-slate-200 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+          <nav aria-label={t("nav.main")} className="max-h-[calc(100dvh-5rem)] space-y-1 overflow-y-auto overscroll-contain border-t border-slate-200 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] xl:hidden">
             {navItems.filter((item) => item.href !== "/assistant").map((item) => (
               <Link
                 key={item.href}

@@ -1,6 +1,7 @@
 "use client"
 
-import { Printer, Sparkles } from "lucide-react"
+import { Printer } from "lucide-react"
+import Image from "next/image"
 
 export function PrintCertificate({
   studentName,
@@ -30,7 +31,7 @@ export function PrintCertificate({
         <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-cyan-100 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-violet-100 blur-3xl" />
         <div className="relative border border-cyan-700/30 p-7 text-center sm:p-12">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-950 text-cyan-300"><Sparkles className="h-7 w-7" /></div>
+          <div className="mx-auto flex h-16 w-16 items-center justify-center"><Image src="/economics-studies-mark-light.svg" alt="Economics Studies" width={64} height={54} unoptimized className="h-14 w-16 object-contain" /></div>
           <p className="mt-7 text-xs font-bold uppercase tracking-[0.38em] text-cyan-800">Economics Studies</p>
           <h2 className="mt-5 font-serif text-4xl font-black tracking-wide text-slate-950 sm:text-6xl">Certificate</h2>
           <p className="mt-2 text-sm font-semibold uppercase tracking-[0.25em] text-slate-500">of completion</p>

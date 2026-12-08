@@ -20,11 +20,19 @@ export const metadata: Metadata = {
   description: 'Build practical skills in economics, policy, research, and analytics with expert-led learning.',
   metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
   icons: {
-    icon: [
-      { url: '/icon-light-32x32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
-    ],
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
     apple: '/apple-icon.png',
+  },
+  openGraph: {
+    type: 'website',
+    siteName: 'Economics Studies',
+    title: 'Economics Studies — Learn Economics • Think Beyond',
+    description: 'Learn economics with clear, structured courses and academic resources.',
+    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'Economics Studies — Learn Economics • Think Beyond' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: ['/social-share.png'],
   },
 }
 

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from 'next/link';
-import Image from 'next/image';
-import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '@/components/language-provider';
+import { SiteBrand } from '@/components/site-brand';
 
 const footerLinks = [
   ['footer.courses', '/courses'],
@@ -18,12 +18,7 @@ export function SiteFooter({ logoUrl = "" }: { logoUrl?: string }) {
     <footer className="site-footer relative mt-8 overflow-hidden border-t border-slate-800 bg-[#101a2e] text-slate-200 dark:bg-[#0b1020]">
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-7 sm:px-6 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.8fr] lg:px-8">
         <div className="max-w-sm">
-          <div className="mb-2 flex items-center gap-2.5">
-            {logoUrl ? <Image src={logoUrl} alt="Economics Studies" width={44} height={44} className="h-10 w-10 shrink-0 object-contain" /> : <>
-              <span className="site-brand-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"><BookOpen className="h-5 w-5" /></span>
-              <span className="text-lg font-black tracking-tight text-white">Economics Studies</span>
-            </>}
-          </div>
+          <div className="mb-2"><SiteBrand logoUrl={logoUrl} variant="footer" showTagline={false} /></div>
           <p className="text-xs leading-5 text-slate-400">{t("footer.tagline")}</p>
           <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
