@@ -30,6 +30,8 @@ test("public pages render without horizontal overflow at target widths and captu
     expect(response?.status(), `${route.path} response`).toBeLessThan(400)
     await expect(page.locator("body")).toBeVisible()
     await expect(page.locator("main").first()).toBeVisible()
+    await expect(page.locator("header .site-brand")).toHaveAttribute("href", "/about")
+    await expect(page.locator("header .site-brand")).toHaveAttribute("aria-label", "Home")
     await page.waitForLoadState("networkidle", { timeout: 2_000 }).catch(() => undefined)
     await Promise.race([page.evaluate(() => document.fonts.ready), page.waitForTimeout(2_000)])
     await page.waitForTimeout(250)
@@ -44,13 +46,13 @@ test("public pages render without horizontal overflow at target widths and captu
       const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }))
       expect(dimensions.content, `${route.path} overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1)
       const nav = await page.evaluate(() => ({
-        wide: getComputedStyle(document.querySelector(".site-nav--wide")!).display !== "none",
-        row: getComputedStyle(document.querySelector(".site-nav--row")!).display !== "none",
+        full: getComputedStyle(document.querySelector(".site-nav--full")!).display !== "none",
+        compact: getComputedStyle(document.querySelector(".site-nav--compact")!).display !== "none",
         menu: getComputedStyle(document.querySelector(".site-header__menu-button")!).display !== "none",
       }))
-      if (width < 1024) expect(nav.menu, `mobile menu at ${width}px`).toBe(true)
-      if (width >= 1024 && width < 1440) expect(nav.row, `tablet navigation row at ${width}px`).toBe(true)
-      if (width >= 1440) expect(nav.wide, `wide navigation at ${width}px`).toBe(true)
+      if (width < 1280) expect(nav.menu, `tablet/mobile menu at ${width}px`).toBe(true)
+      if (width >= 1280 && width < 1440) expect(nav.compact, `compact one-row navigation at ${width}px`).toBe(true)
+      if (width >= 1440) expect(nav.full, `full one-row navigation at ${width}px`).toBe(true)
     }
   }
 })
@@ -79,7 +81,7 @@ test("language, theme, mobile navigation and keyboard focus work without submitt
   await expect(drawer).toBeHidden()
   await menuButton.click()
   await expect(drawer).toBeVisible()
-  await drawer.getByRole("link", { name: "Explore learning" }).click()
+  await drawer.getByRole("link", { name: "Courses" }).click()
   await expect(page).toHaveURL(/\/courses$/)
   await expect(drawer).toBeHidden()
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
@@ -24,11 +24,10 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 
 const publicNavItems = [
-  { href: '/', key: 'nav.home' as const },
+  { href: '/about', key: 'nav.home' as const },
   { href: '/courses', key: 'nav.explore' as const },
   { href: '/books', key: 'nav.books' as const },
   { href: '/assistant', key: 'nav.assistant' as const },
-  { href: '/about', key: 'nav.aboutUs' as const },
 ];
 
 export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
@@ -42,10 +41,16 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
   const navItems = [
     ...publicNavItems,
     ...(currentUser?.role === "ADMIN"
-      ? [{ href: "/admin", key: "nav.admin" as const }]
+      ? [{ href: "/admin", key: "nav.adminPanel" as const }]
       : currentUser?.role === "STUDENT"
-        ? [{ href: "/dashboard/my-courses", key: "nav.learning" as const }]
+        ? [{ href: "/dashboard", key: "nav.learning" as const }]
         : []),
+  ];
+  const moreItems = [
+    publicNavItems[0],
+    publicNavItems[3],
+    ...(currentUser?.role === "ADMIN" ? [{ href: "/admin", key: "nav.adminPanel" as const }] : []),
+    ...(currentUser?.role === "STUDENT" ? [{ href: "/dashboard", key: "nav.learning" as const }] : []),
   ];
 
   const renderNavigation = (className: string) => (
@@ -54,6 +59,27 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
         const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
         return <Link key={item.href} href={item.href} prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined} aria-current={active ? "page" : undefined} className={`site-header__nav-link ${active ? "is-active" : ""}`}>{t(item.key)}</Link>;
       })}
+    </nav>
+  );
+
+  const renderCompactNavigation = () => (
+    <nav aria-label={t("nav.main")} className="site-nav site-nav--compact hidden xl:flex">
+      {[publicNavItems[1], publicNavItems[2]].map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`site-header__nav-link ${active ? "is-active" : ""}`}>{t(item.key)}</Link>;
+      })}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="site-header__nav-link site-header__more-trigger">
+            {t("nav.more")}<ChevronDown aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" sideOffset={10} className="w-52 rounded-xl border-slate-200 p-1.5 shadow-xl">
+          {moreItems.map((item) => <DropdownMenuItem key={item.href} asChild className="rounded-lg">
+            <Link href={item.href} prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined}>{t(item.key)}</Link>
+          </DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </nav>
   );
 
@@ -120,36 +146,33 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
         <div className="flex min-h-[68px] items-center justify-between gap-3 max-[430px]:gap-2">
           <SiteBrand logoUrl={logoUrl} variant="header" />
 
-          {renderNavigation("site-nav site-nav--wide hidden xl:flex")}
+          {renderNavigation("site-nav site-nav--full hidden 2xl:flex")}
+          {renderCompactNavigation()}
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3 max-[430px]:gap-1">
-            <span className="hidden md:inline-flex"><LanguageSwitcher /></span>
-            <span className="hidden xl:inline-flex"><WhatsAppSupport /></span>
+          <div className="site-header__actions flex shrink-0 items-center gap-2 max-[430px]:gap-1">
+            <span className="hidden xl:inline-flex"><LanguageSwitcher /></span>
+            <span className="hidden 2xl:inline-flex"><WhatsAppSupport /></span>
             <button
               type="button"
               aria-label={themeReady && resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
               aria-pressed={themeReady && resolvedTheme === "dark"}
               title={themeReady && resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
               onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 max-[430px]:h-9 max-[430px]:w-9 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              className="site-header__theme hidden h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 xl:inline-flex"
             >
               {themeReady && resolvedTheme === "dark" ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
             </button>
-            {currentUser ? <span className="hidden md:inline-flex"><NotificationBell /></span> : null}
+            {currentUser ? <span className="hidden xl:inline-flex"><NotificationBell /></span> : null}
             {currentUser ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="hidden items-center gap-2 rounded-full border border-slate-200/90 bg-white p-1 pr-2 text-left shadow-sm transition hover:border-cyan-300 hover:shadow-md sm:flex" aria-label={t("nav.profileMenu")}>
-                    <Avatar className={`h-9 w-9 ring-2 ${currentUser.role === "ADMIN" ? "ring-violet-200" : "ring-cyan-200"}`}>
+                  <button type="button" className="site-header__profile hidden rounded-full border border-amber-400/50 bg-white p-0.5 shadow-sm transition hover:border-amber-400 hover:shadow-md xl:flex" aria-label={t("nav.profileMenu")}>
+                    <Avatar className="h-9 w-9">
                       {currentUser.profileImage ? <AvatarImage src={currentUser.profileImage} alt={`${currentUser.name} profile picture`} /> : null}
                       <AvatarFallback className="site-brand-gradient text-xs font-black text-white">
                         {getInitials(currentUser.name)}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="max-w-28">
-                      <span className="block truncate text-xs font-black leading-tight text-slate-900">{currentUser.name}</span>
-                    <span className={`mt-0.5 block text-[9px] font-bold uppercase tracking-[0.14em] ${currentUser.role === "ADMIN" ? "text-violet-600" : "text-cyan-700"}`}>{currentUser.role === "ADMIN" ? t("nav.administrator") : t("nav.student")}</span>
-                    </span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" sideOffset={10} className="w-64 rounded-2xl border-slate-200 p-2 shadow-xl shadow-slate-950/10">
@@ -170,7 +193,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                     <Link href="/profile"><UserRound />{t("nav.profile")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild className="mt-1 rounded-xl px-3 py-2.5 text-slate-700 focus:bg-cyan-50 focus:text-cyan-950">
-                    <Link prefetch={false} href={currentUser.role === "ADMIN" ? "/admin" : "/dashboard"}><LayoutDashboard />{currentUser.role === "ADMIN" ? t("nav.admin") : t("nav.studentDashboard")}</Link>
+                    <Link prefetch={false} href={currentUser.role === "ADMIN" ? "/admin" : "/dashboard"}><LayoutDashboard />{currentUser.role === "ADMIN" ? t("nav.adminPanel") : t("nav.studentDashboard")}</Link>
                   </DropdownMenuItem>
                   {currentUser.role === "STUDENT" ? (
                     <DropdownMenuItem asChild className="rounded-xl px-3 py-2.5 text-slate-700 focus:bg-violet-50 focus:text-violet-950">
@@ -190,22 +213,23 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               <Link
                 href="/login"
                 data-ripple
-                className="site-header__login site-brand-gradient relative hidden shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-bold text-white transition hover:-translate-y-0.5 xl:inline-flex"
+                className="site-header__login relative hidden shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-bold text-white transition hover:-translate-y-0.5 xl:inline-flex"
               >
                 <span>{t("nav.signIn")}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             ) : null}
+            {!currentUser && pathname !== "/assistant" ? <Link href="/signup" className="site-header__signup hidden shrink-0 rounded-full px-3 py-2 text-sm font-bold transition xl:inline-flex">{t("nav.signUp")}</Link> : null}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
-                <button type="button" aria-label={t("nav.openMenu")} className="site-header__menu-button inline-flex h-10 w-10 items-center justify-center rounded-xl border text-current transition hover:bg-white/10 lg:hidden">
+                <button type="button" aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")} className="site-header__menu-button inline-flex h-10 w-10 items-center justify-center rounded-xl border text-current transition hover:bg-white/10 xl:hidden">
                   <Menu aria-hidden="true" className="h-5 w-5" />
                 </button>
               </SheetTrigger>
               <SheetContent side="right" className="site-header__drawer w-[min(88vw,390px)] overflow-y-auto border-l border-amber-500/20 bg-[#09192a] p-0 text-white sm:max-w-sm">
                 <SheetHeader className="border-b border-white/10 px-6 py-6 pr-14 text-left">
                   <SheetTitle className="text-white">Economics Studies</SheetTitle>
-                  <SheetDescription className="text-slate-300">{language === "bn" ? "অর্থনীতি শিখুন • চিন্তার দিগন্ত ছাড়িয়ে ভাবুন" : "Learn Economics • Think Beyond"}</SheetDescription>
+                  <SheetDescription className="text-slate-300">{language === "bn" ? "\u0985\u09b0\u09cd\u09a5\u09a8\u09c0\u09a4\u09bf \u09b6\u09bf\u0996\u09c1\u09a8 \u2022 \u099a\u09bf\u09a8\u09cd\u09a4\u09be\u09b0 \u09a6\u09bf\u0997\u09a8\u09cd\u09a4 \u099b\u09be\u09dc\u09bf\u09df\u09c7 \u09ad\u09be\u09ac\u09c1\u09a8" : "Learn Economics \u2022 Think Beyond"}</SheetDescription>
                 </SheetHeader>
                 <div className="space-y-1 px-4 py-5">
                   {navItems.map((item) => {
@@ -213,6 +237,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                     return <Link key={item.href} href={item.href} prefetch={item.href === "/admin" || item.href.startsWith("/dashboard") ? false : undefined} onClick={() => setIsOpen(false)} aria-current={active ? "page" : undefined} className={`site-header__drawer-link ${active ? "is-active" : ""}`}><span>{t(item.key)}</span><ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>;
                   })}
                   {currentUser ? <>
+                    <div className="flex justify-end px-3 py-2"><NotificationBell /></div>
                     <Link href="/profile" onClick={() => setIsOpen(false)} className="site-header__drawer-link"><span>{t("nav.profile")}</span><UserRound aria-hidden="true" className="h-4 w-4" /></Link>
                     <button type="button" disabled={loggingOut} onClick={() => void handleLogout()} className="site-header__drawer-link w-full text-left text-rose-200"><span>{loggingOut ? t("nav.signingOut") : t("nav.signOut")}</span><ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
                   </> : <div className="grid grid-cols-2 gap-2 pt-4">
@@ -223,14 +248,16 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                     <LanguageSwitcher />
                     <button type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} aria-label={resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")} className="site-header__drawer-theme">{resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}<span>{resolvedTheme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}</span></button>
                   </div>
+                  <div className="flex items-center justify-between border-t border-white/10 px-3 pt-4 text-sm text-slate-300">
+                    <span>{language === "bn" ? "\u09b8\u09b9\u09be\u09af\u09bc\u09a4\u09be" : "Support"}</span>
+                    <WhatsAppSupport />
+                  </div>
                 </div>
               </SheetContent>
             </Sheet>
           </div>
         </div>
 
-        {renderNavigation("site-nav site-nav--row hidden lg:flex xl:hidden")}
-        {!currentUser && pathname !== "/assistant" ? <Link href="/login" className="site-header__mobile-login hidden sm:inline-flex lg:hidden">{t("nav.signIn")}</Link> : null}
       </div>
     </header>
   );
