@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Star, Truck } from "lucide-react"
 import Link from "next/link"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { BookCover } from "@/components/book-cover"
+import { BookTitleBox } from "@/components/book-title-box"
 
 export const dynamic = "force-dynamic"
 
@@ -35,24 +36,24 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
           const finalPrice = Math.round(book.price * (100 - book.discount) / 100)
           const detail = `/books/${encodeURIComponent(book.id)}`
           const content = <>
-            <div className="relative mx-auto w-full max-w-[290px] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_16px_30px_-14px_rgba(15,23,42,0.4)]">
+            <div className="relative mx-auto w-full max-w-[220px] transition duration-300 group-hover:-translate-y-1">
               <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} isDemo={isDemo} />
               {!isDemo && book.discount > 0 ? <span className="absolute -left-1 top-3 rounded-r-full bg-rose-600 px-3 py-1.5 text-xs font-black text-white shadow-md"><span className="block text-base leading-none">{book.discount}%</span><span className="text-[9px] uppercase">off</span></span> : null}
               {!isDemo && book.discount === 0 ? <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow">{book.format}</span> : null}
             </div>
-            <div className="mx-auto mt-3 max-w-[290px] px-0.5">
+            <div className="mx-auto mt-3 flex w-full max-w-[290px] flex-1 flex-col px-0.5">
               <p className="truncate text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-700 dark:text-indigo-300">{book.category}{book.level ? ` · ${book.level}` : ""}</p>
-              <h2 className="mt-1 line-clamp-2 min-h-10 font-serif text-base font-bold leading-5 text-slate-950 dark:text-white sm:text-lg">{book.title}</h2>
-              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{book.author}{book.edition ? ` · ${book.edition}` : ""}</p>
+              <BookTitleBox title={book.title} className="mt-2" />
+              <p className="mt-2 min-h-4 break-words text-xs text-slate-500 dark:text-slate-400">{book.author}{book.edition ? ` · ${book.edition}` : ""}</p>
               {(book.rating > 0 || book.reviewCount > 0) ? <div className="mt-2 flex items-center gap-1 text-amber-500" aria-label={`Rated ${book.rating} out of 5`}><span className="flex">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(book.rating) ? "fill-current" : "text-slate-300"}`}/>)}</span><span className="ml-1 text-xs text-slate-600">{book.rating > 0 ? book.rating.toFixed(1) : ""}{book.reviewCount > 0 ? ` (${book.reviewCount})` : ""}</span></div> : <div className="mt-2 h-[18px]"/>}
-              <p className={`mt-1 flex items-center gap-1.5 text-xs font-semibold ${book.inStock ? "text-emerald-700" : "text-rose-700"}`}><Truck className="h-4 w-4"/>{book.inStock ? "Available to order" : "Currently unavailable"}</p>
-              <div className="mt-2 flex items-baseline gap-2"><span className="text-lg font-black">৳{finalPrice.toLocaleString("en-BD")}</span>{book.discount > 0 ? <del className="text-xs text-slate-500">৳{book.price.toLocaleString("en-BD")}</del> : null}</div>
+              <p className={`mt-1 flex min-h-5 items-center gap-1.5 text-xs font-semibold ${book.inStock ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}><Truck className="h-4 w-4 shrink-0"/>{book.inStock ? "Available to order" : "Currently unavailable"}</p>
+              <div className="mt-auto flex items-baseline gap-2 pt-2"><span className="text-lg font-black">৳{finalPrice.toLocaleString("en-BD")}</span>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{book.price.toLocaleString("en-BD")}</del> : null}</div>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-800 dark:text-indigo-300">View book <ArrowRight className="h-3.5 w-3.5"/></span>
             </div>
           </>
           return isDemo
-            ? <article key={book.id} className="group min-w-0">{content}</article>
-            : <Link key={book.id} href={detail} className="group min-w-0">{content}</Link>
+            ? <article key={book.id} className="group flex h-full min-w-0 flex-col">{content}</article>
+            : <Link key={book.id} href={detail} className="group flex h-full min-w-0 flex-col">{content}</Link>
         })}
       </div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center dark:border-slate-700 dark:bg-slate-900"><BookOpen className="mx-auto h-10 w-10 text-indigo-700 dark:text-indigo-300"/><h2 className="mt-4 font-serif text-2xl font-bold">{selectedLevel ? `No ${selectedLevel} books are available yet` : hasUnpublishedBooks ? "No books are published yet" : "Books are being prepared"}</h2></div>}
     </div>

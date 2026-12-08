@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { BookOpen } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 
@@ -14,6 +14,7 @@ type BookCoverProps = {
   edition: string
   image: string
   isDemo?: boolean
+  size?: "card" | "detail" | "preview"
 }
 
 function coverPalette(level: string) {
@@ -23,15 +24,19 @@ function coverPalette(level: string) {
   return "from-slate-800 via-cyan-950 to-slate-950"
 }
 
-export function BookCover({ title, author, category, level, edition, image, isDemo = false }: BookCoverProps) {
+export function BookCover({ title, author, category, level, edition, image, isDemo = false, size = "card" }: BookCoverProps) {
   const [failed, setFailed] = useState(false)
   const imageUrl = googleDriveImageUrlFromShareLink(image) ?? image
   const showImage = Boolean(imageUrl && !failed)
 
+  useEffect(() => setFailed(false), [image])
+
+  const sizeClass = size === "detail" ? "max-w-[300px]" : size === "preview" ? "max-w-[140px]" : "max-w-[220px]"
+
   return (
-    <div className="relative mx-auto aspect-[2/3] w-full max-w-[290px] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div className={`relative mx-auto aspect-[2/3] w-full ${sizeClass} overflow-hidden rounded-xl border border-slate-200 bg-[#f3efe5] shadow-sm dark:border-slate-700 dark:bg-slate-800`}>
       {showImage ? (
-        <Image src={imageUrl} alt={`${title} cover`} fill sizes="(max-width: 640px) 45vw, 290px" unoptimized className="object-cover" onError={() => setFailed(true)} />
+        <Image src={imageUrl} alt={`${title} cover`} fill sizes={size === "detail" ? "(max-width: 1024px) 80vw, 300px" : size === "preview" ? "140px" : "(max-width: 640px) 45vw, 220px"} unoptimized className="object-contain object-center" onError={() => setFailed(true)} />
       ) : (
         <div aria-hidden="true" className={`relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-br p-4 text-white ${coverPalette(level)}`}>
           <div className="absolute -right-12 top-10 h-40 w-40 rounded-full border border-white/15" />
