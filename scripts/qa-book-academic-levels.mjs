@@ -274,6 +274,7 @@ try {
     makeBook("qa-created-ssc", "QA created SSC", "SSC"), makeBook("qa-created-hsc", "QA created HSC", "HSC"),
     makeBook("qa-created-honours", "QA created Honours", "HONOURS"), makeBook("qa-created-masters", "QA created Masters", "MASTERS"),
   ]
+  created[2].title = "\u09ac\u09be\u0982\u09b2\u09be\u09a6\u09c7\u09b6\u09c7\u09b0\u0020\u0985\u09b0\u09cd\u09a5\u09a8\u09c0\u09a4\u09bf\u003a\u0020\u09aa\u09cd\u09b0\u09ac\u09c3\u09a6\u09cd\u09a7\u09bf\u002c\u0020\u09a8\u09c0\u09a4\u09bf\u0020\u0993\u0020\u09b6\u09bf\u0995\u09cd\u09b7\u09be\u09b0\u09cd\u09a5\u09c0\u09a6\u09c7\u09b0\u0020\u099c\u09a8\u09cd\u09af\u0020\u098f\u0995\u099f\u09bf\u0020\u09ac\u09bf\u09b8\u09cd\u09a4\u09c3\u09a4\u0020\u09aa\u09b0\u09bf\u099a\u09bf\u09a4\u09bf"
   let allBooks = adminBooks.map(stripReviewFlag).concat(created)
   assert.equal((await writeBooks(allBooks)).status, 200, "all four canonical values save")
   const afterCreate = countAcademicLevels((await readJson(await request("/api/catalog-settings"))).books)
@@ -292,6 +293,60 @@ try {
   await page.screenshot({ path: "docs/screenshots/book-levels-after/courses-counts-after-desktop.png" })
   const courseCountAfter = (await readJson(await request("/api/courses"))).length
   assert.equal(courseCountAfter, courseCountBefore, "course counts remain unaffected")
+
+  const minimalCardsDir = "docs/screenshots/book-cards-minimal-after"
+  await fs.mkdir(minimalCardsDir, { recursive: true })
+  await page.setViewportSize({ width: 1366, height: 960 })
+  await page.goto(`${baseUrl}/books`)
+  const publicBookCards = page.getByTestId("book-product-card")
+  await publicBookCards.first().waitFor()
+  assert.equal(await publicBookCards.count(), 9, "public Books listing displays published books")
+  const longBengaliCard = page.locator('a[href="/books/qa-created-honours"]')
+  const cardInfo = longBengaliCard.getByTestId("book-listing-info")
+  assert.equal(await cardInfo.locator("h3").textContent(), created[2].title)
+  assert.equal(await cardInfo.locator("h3").count(), 1)
+  assert.equal(await cardInfo.locator("p").count(), 1, "listing info contains only the current price beside the title")
+  assert.equal(await publicBookCards.first().locator("button").count(), 0, "listing card has no separate purchase button")
+  const coverHeightDesktop = await publicBookCards.first().locator("div.relative.mx-auto.h-\\[190px\\]").evaluate((cover) => cover.getBoundingClientRect().height)
+  assert.equal(coverHeightDesktop, 200, "desktop thumbnail height remains unchanged")
+  await page.screenshot({ path: `${minimalCardsDir}/books-en-dark-desktop.png`, fullPage: true })
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.screenshot({ path: `${minimalCardsDir}/books-en-dark-tablet.png`, fullPage: true })
+  for (const width of [320, 360, 390, 430, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    assert.equal(overflow, false, `Books listing has no horizontal overflow at ${width}px`)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await context.addCookies([{ name: "economics-language", value: "bn", url: baseUrl }])
+  await page.evaluate(() => localStorage.setItem("economics-studies-theme", "light"))
+  await page.reload()
+  await page.locator('[data-testid="book-product-card"]').first().waitFor()
+  await page.waitForFunction(() => !document.documentElement.classList.contains("dark"))
+  const mobileCardInfo = page.locator('a[href="/books/qa-created-honours"]').getByTestId("book-listing-info")
+  const mobileTitleAndPrice = await mobileCardInfo.evaluate((row) => {
+    const title = row.querySelector("h3").getBoundingClientRect()
+    const price = row.querySelector("p").getBoundingClientRect()
+    return { titleRight: title.right, priceLeft: price.left, titleHeight: title.height, priceHeight: price.height }
+  })
+  assert.ok(mobileTitleAndPrice.titleRight <= mobileTitleAndPrice.priceLeft, "long Bengali title wraps without overlapping the price")
+  const coverHeightMobile = await page.locator('[data-testid="book-product-card"]').first().locator("div.relative.mx-auto.h-\\[190px\\]").evaluate((cover) => cover.getBoundingClientRect().height)
+  assert.equal(coverHeightMobile, 190, "mobile thumbnail height remains unchanged")
+  await page.screenshot({ path: `${minimalCardsDir}/books-bn-light-mobile.png`, fullPage: true })
+  const keyboardCard = page.locator('a[href="/books/qa-created-honours"]')
+  await keyboardCard.focus()
+  await page.keyboard.press("Enter")
+  await page.waitForURL(/\/books\/qa-created-honours$/)
+  await page.screenshot({ path: `${minimalCardsDir}/book-details-bn-mobile.png`, fullPage: true })
+  assert.equal(await page.locator("h1").textContent(), created[2].title, "whole card opens the existing Book Details route")
+  assert.equal(await page.getByText(/Available to order|অর্ডার করা যাবে/).count(), 1, "Book Details keeps localized availability information")
+  assert.equal(await page.getByRole("link", { name: "Sign in to buy this book" }).count(), 1, "purchase action remains on Book Details")
+
+  await page.goto(`${baseUrl}/courses`)
+  const courseBookCards = page.getByTestId("book-product-card")
+  await courseBookCards.first().waitFor()
+  assert.equal(await courseBookCards.count(), 4, "Courses bookshelf uses the same compact product cards")
+  await page.screenshot({ path: `${minimalCardsDir}/courses-bookshelf-en-desktop.png`, fullPage: true })
 
   const filterPage = await context.newPage()
   await filterPage.goto(`${baseUrl}/books?level=HONOURS`)

@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CourseArtwork } from "@/components/course-artwork"
 import { BookCover } from "@/components/book-cover"
-import { BookTitleBox } from "@/components/book-title-box"
+import { BookListingInfo } from "@/components/book-listing-info"
 import { Input } from "@/components/ui/input"
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
-import { academicLevelLabel, countAcademicLevels, normalizeAcademicLevel } from "@/lib/academic-level"
+import { countAcademicLevels } from "@/lib/academic-level"
 import { academicLevelForTopStudentClass, matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
@@ -418,22 +418,12 @@ export default function CoursesPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Card key={book.id} className="group flex h-full flex-col overflow-hidden border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
-            <Link href={`/books/${encodeURIComponent(book.id)}`} aria-label={`${language === "bn" ? "বই দেখুন" : "View book"}: ${book.title}`} className="flex flex-1 flex-col">
-              <div className="relative bg-[#f8f7f4] px-2 py-3 dark:bg-slate-800/70">
-                <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} />
-                <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-800 shadow dark:bg-slate-950/90 dark:text-slate-100">{book.format}</span>
-              </div>
-              <div className="flex flex-1 flex-col p-3 sm:p-4">
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">{book.category}{book.level ? ` · ${normalizeAcademicLevel(book.level) ? academicLevelLabel(normalizeAcademicLevel(book.level)!, language) : book.level}` : ""}</span>
-                <BookTitleBox title={book.title} className="mt-2" />
-                <p className="mt-1 min-h-4 truncate text-xs text-slate-500 dark:text-slate-400">{book.author || " "}</p>
-                <div className="mt-auto flex items-baseline gap-2 pt-3"><p className="text-base font-black text-slate-900 dark:text-slate-100">৳{formatNumber(Math.round(book.price * (100 - book.discount) / 100), language)}</p>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{formatNumber(book.price, language)}</del> : null}</div>
-                <p className={`mt-1 min-h-4 text-xs font-semibold ${book.inStock ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>{book.inStock ? language === "bn" ? "অর্ডার করা যাবে" : "Available to order" : language === "bn" ? "এখন অর্ডার করা যাচ্ছে না" : "Currently unavailable"}</p>
-              </div>
-            </Link>
-            <div className="px-3 pb-3 sm:px-4 sm:pb-4">{book.inStock ? <Button asChild className="w-full rounded-full bg-slate-950 text-white hover:bg-cyan-800 dark:bg-cyan-700 dark:hover:bg-cyan-600"><Link href={`/books/${encodeURIComponent(book.id)}`}>{language === "bn" ? "বই কিনুন" : "Buy book"}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button> : <Button disabled className="w-full rounded-full">{language === "bn" ? "এখন পাওয়া যাচ্ছে না" : "Unavailable"}</Button>}</div>
-          </Card>)}
+          {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).slice(0, 4).map((book) => <Link key={book.id} data-testid="book-product-card" href={"/books/" + encodeURIComponent(book.id)} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 dark:border-slate-700 dark:bg-slate-900 dark:focus-visible:ring-offset-slate-950">
+            <div className="relative bg-[#f8f7f4] px-2 py-3 dark:bg-slate-800/70">
+              <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} />
+            </div>
+            <BookListingInfo title={book.title} price={Math.round(book.price * (100 - book.discount) / 100)} language={language} />
+          </Link>)}
         </div>
         {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}

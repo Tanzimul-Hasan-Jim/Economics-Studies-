@@ -1,9 +1,9 @@
-import { ArrowLeft, ArrowRight, BookOpen, Star, Truck } from "lucide-react"
+import { ArrowLeft, BookOpen } from "lucide-react"
 import Link from "next/link"
 import { cookies } from "next/headers"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { BookCover } from "@/components/book-cover"
-import { BookTitleBox } from "@/components/book-title-box"
+import { BookListingInfo } from "@/components/book-listing-info"
 import { academicLevelLabel, normalizeAcademicLevel } from "@/lib/academic-level"
 
 export const dynamic = "force-dynamic"
@@ -41,25 +41,15 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
         {visibleBooks.map((book) => {
           const finalPrice = Math.round(book.price * (100 - book.discount) / 100)
           const detail = `/books/${encodeURIComponent(book.id)}`
-          const content = <>
+          const cardContent = <>
             <div className="relative mx-auto w-full max-w-[220px] transition duration-300 group-hover:-translate-y-1">
-              <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} isDemo={isDemo} />
-              {!isDemo && book.discount > 0 ? <span className="absolute -left-1 top-3 rounded-r-full bg-rose-600 px-3 py-1.5 text-xs font-black text-white shadow-md"><span className="block text-base leading-none">{book.discount}%</span><span className="text-[9px] uppercase">off</span></span> : null}
-              {!isDemo && book.discount === 0 ? <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow">{book.format}</span> : null}
+              <BookCover title={book.title} author={book.author} category={book.category} level={book.level} edition={book.edition} image={book.image} />
             </div>
-            <div className="mx-auto mt-2.5 flex w-full max-w-[290px] flex-1 flex-col px-0.5">
-              <p className="truncate text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-700 dark:text-indigo-300">{book.category}{book.level ? ` · ${normalizeAcademicLevel(book.level) ? academicLevelLabel(normalizeAcademicLevel(book.level)!, language) : book.level}` : ""}</p>
-              <BookTitleBox title={book.title} className="mt-1.5" />
-              <p className="mt-1.5 min-h-4 break-words text-xs text-slate-500 dark:text-slate-400">{book.author}{book.edition ? ` · ${book.edition}` : ""}</p>
-              {(book.rating > 0 || book.reviewCount > 0) ? <div className="mt-1.5 flex items-center gap-1 text-amber-500" aria-label={`Rated ${book.rating} out of 5`}><span className="flex">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(book.rating) ? "fill-current" : "text-slate-300"}`}/>)}</span><span className="ml-1 text-xs text-slate-600">{book.rating > 0 ? book.rating.toFixed(1) : ""}{book.reviewCount > 0 ? ` (${book.reviewCount})` : ""}</span></div> : null}
-              <p className={`mt-1 flex min-h-5 items-center gap-1.5 text-xs font-semibold ${book.inStock ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}><Truck className="h-4 w-4 shrink-0"/>{book.inStock ? "Available to order" : "Currently unavailable"}</p>
-              <div className="mt-auto flex items-baseline gap-2 pt-1.5"><span className="text-lg font-black">৳{finalPrice.toLocaleString("en-BD")}</span>{book.discount > 0 ? <del className="text-xs text-slate-500 dark:text-slate-400">৳{book.price.toLocaleString("en-BD")}</del> : null}</div>
-              <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-indigo-800 dark:text-indigo-300">View book <ArrowRight className="h-3.5 w-3.5"/></span>
-            </div>
+            <BookListingInfo title={book.title} price={finalPrice} language={language} />
           </>
           return isDemo
-            ? <article key={book.id} className="group flex h-full min-w-0 flex-col">{content}</article>
-            : <Link key={book.id} href={detail} className="group flex h-full min-w-0 flex-col">{content}</Link>
+            ? <article key={book.id} className="flex h-full min-w-0 flex-col">{cardContent}</article>
+            : <Link key={book.id} data-testid="book-product-card" href={detail} className="group flex h-full min-w-0 flex-col rounded-xl outline-none transition duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-4 focus-visible:ring-offset-[#f7f6f2] dark:focus-visible:ring-offset-slate-950">{cardContent}</Link>
         })}
       </div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center dark:border-slate-700 dark:bg-slate-900"><BookOpen className="mx-auto h-10 w-10 text-indigo-700 dark:text-indigo-300"/><h2 className="mt-4 font-serif text-2xl font-bold">{selectedLevel ? `No ${selectedLevel} books are available yet` : hasUnpublishedBooks ? "No books are published yet" : "Books are being prepared"}</h2></div>}
     </div>
