@@ -1,5 +1,6 @@
 const en = {
   "nav.explore": "Explore learning",
+  "nav.books": "Books",
   "nav.assistant": "AI assistant",
   "nav.aboutUs": "About Us",
   "nav.admin": "Admin workspace",
@@ -7,6 +8,7 @@ const en = {
   "nav.profile": "Profile",
   "nav.dashboard": "Dashboard",
   "nav.signIn": "Log in",
+  "nav.signUp": "Sign up",
   "nav.signOut": "Log out",
   "nav.signingOut": "Logging out...",
   "nav.openMenu": "Open menu",

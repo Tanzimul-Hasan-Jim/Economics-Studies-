@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test("public pages render without horizontal overflow at target widths and capture baseline", async ({ page }) => {
+  test.setTimeout(120_000)
   await mkdir(path.resolve("artifacts/ui/baseline"), { recursive: true })
 
   for (const route of publicPages) {
@@ -29,9 +30,9 @@ test("public pages render without horizontal overflow at target widths and captu
     expect(response?.status(), `${route.path} response`).toBeLessThan(400)
     await expect(page.locator("body")).toBeVisible()
     await expect(page.locator("main").first()).toBeVisible()
-    await page.waitForLoadState("networkidle", { timeout: 6_000 }).catch(() => undefined)
-    await page.evaluate(() => document.fonts.ready)
-    await page.waitForTimeout(750)
+    await page.waitForLoadState("networkidle", { timeout: 2_000 }).catch(() => undefined)
+    await Promise.race([page.evaluate(() => document.fonts.ready), page.waitForTimeout(2_000)])
+    await page.waitForTimeout(250)
 
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.screenshot({ path: path.resolve(`artifacts/ui/baseline/${route.name}-desktop.png`), fullPage: true })
@@ -42,6 +43,14 @@ test("public pages render without horizontal overflow at target widths and captu
       await page.setViewportSize({ width, height: 900 })
       const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }))
       expect(dimensions.content, `${route.path} overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1)
+      const nav = await page.evaluate(() => ({
+        wide: getComputedStyle(document.querySelector(".site-nav--wide")!).display !== "none",
+        row: getComputedStyle(document.querySelector(".site-nav--row")!).display !== "none",
+        menu: getComputedStyle(document.querySelector(".site-header__menu-button")!).display !== "none",
+      }))
+      if (width < 1024) expect(nav.menu, `mobile menu at ${width}px`).toBe(true)
+      if (width >= 1024 && width < 1440) expect(nav.row, `tablet navigation row at ${width}px`).toBe(true)
+      if (width >= 1440) expect(nav.wide, `wide navigation at ${width}px`).toBe(true)
     }
   }
 })
@@ -51,23 +60,28 @@ test("language, theme, mobile navigation and keyboard focus work without submitt
   await page.goto("/login", { waitUntil: "domcontentloaded" })
   await expect(page.locator("main").first()).toBeVisible()
 
-  const languageGroup = page.locator("header [role='group']").first()
+  const menuButton = page.locator('button[aria-expanded]').last()
+  await menuButton.click()
+  const drawer = page.getByRole("dialog")
+  await expect(drawer).toBeVisible()
+  const languageGroup = drawer.locator("[role='group']").first()
   await languageGroup.getByRole("button").nth(1).click()
   await expect(page.locator("html")).toHaveAttribute("lang", "bn")
   await languageGroup.getByRole("button").first().click()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
 
-  const themeButton = page.getByRole("button", { name: /switch to (light|dark) mode/i })
+  const themeButton = drawer.getByRole("button", { name: /switch to (light|dark) mode/i })
   const beforeTheme = await page.locator("html").getAttribute("class")
   await themeButton.click()
   await expect.poll(async () => page.locator("html").getAttribute("class")).not.toBe(beforeTheme)
 
-  const menuButton = page.locator('button[aria-expanded]').last()
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
   await menuButton.click()
-  await expect(menuButton).toHaveAttribute("aria-expanded", "true")
-  await expect(page.getByRole("navigation").last()).toBeVisible()
-  await menuButton.click()
-  await expect(menuButton).toHaveAttribute("aria-expanded", "false")
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole("link", { name: "Explore learning" }).click()
+  await expect(page).toHaveURL(/\/courses$/)
+  await expect(drawer).toBeHidden()
 
   await page.keyboard.press("Tab")
   const focus = await page.evaluate(() => {

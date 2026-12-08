@@ -1,6 +1,8 @@
 import type en from "./en"
 
 const bn: Record<keyof typeof en, string> = {
+  "nav.books": "\u09ac\u0987",
+  "nav.signUp": "\u09a8\u09bf\u09ac\u09a8\u09cd\u09a7\u09a8 \u0995\u09b0\u09c1\u09a8",
   "nav.explore": "শেখার উপকরণ দেখুন",
   "nav.assistant": "এআই সহায়ক",
   "nav.aboutUs": "আমাদের সম্পর্কে",
