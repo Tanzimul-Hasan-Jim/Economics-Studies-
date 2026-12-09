@@ -2,7 +2,15 @@
 
 ## Final release closure — 9 December 2026
 
-This is the latest bounded closure update; it supersedes earlier statements in this report where status changed. No production database, production credentials, DNS, Vercel settings, payment service, paid AI service, or deployment was touched. Changes remain uncommitted in the existing worktree.
+This is the latest bounded closure update; it supersedes earlier statements in this report where status changed. It records the confirmed Preview build failure and the branch-scoped configuration fix. No production database records, credentials, DNS, or Vercel production settings were changed during this Preview repair.
+
+### Preview build failure and confirmed fix — 9 December 2026
+
+- The Vercel Preview build for `codex/final-release-closure` at `e7a9d43` failed during Next.js page-data collection for `/_not-found` with `DATABASE_URL is required to connect to PostgreSQL.` The build log confirms Prisma Client generation, Next.js compilation, and lint/type validation had already succeeded.
+- Vercel showed **zero Preview environment variables**. This confirms the immediate root cause: build-time database-backed layout/not-found collection had no Preview database URL. Neon connectivity was not reached, and logs do not indicate a migration, CSP nonce, storage, dependency, or runtime compatibility error.
+- Created the isolated, schema-only Neon branch `codex-preview-release-closure` (expires 16 December 2026; no production rows copied) and configured branch-scoped Preview secrets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) only for `codex/final-release-closure`.
+- A local `npm run build` with `APP_ENV=preview`, `DATABASE_TARGET=preview`, and those isolated branch URLs completed successfully. This follows the existing DB safety guard and does not contact production.
+- The subsequent Vercel retry result is recorded after branch push; Preview validation is separate from production. Commit `e7a9d43` was already deployed to production in the preceding explicitly requested deployment. This repair does not redeploy or promote production.
 
 ### Completed in this closure
 
@@ -42,7 +50,7 @@ The latest source includes additive migration `0016_shared_rate_limits_and_notif
 
 ### Release decision
 
-**NO-GO for production launch/customer handover.** Code-level work and local checks are complete for this closure, but the real storage bucket/CORS upload path, full UI text audit, production migration state and backup/restore, payment sandbox, monitored CSP integrations, custom domain, physical mobile browsers, production Firewall/plan limits, and live Gemini behavior depend on owner access or real non-production services. The deployment and push remain untouched. The worktree contains numerous existing uncommitted changes and generated QA screenshots; review and scope them before any future commit.
+**NO-GO for production launch/customer handover.** Code-level work and local checks are complete for this closure, but the real storage bucket/CORS upload path, full UI text audit, payment sandbox, monitored CSP integrations, custom domain, physical mobile browsers, production Firewall/plan limits, and live Gemini behavior depend on owner access or real non-production services. The production migration and backup were confirmed by the owner before the preceding deployment. This Preview repair does not change production. Review the release branch before any future merge or production promotion.
 
 ## Follow-up: remaining launch blockers (9 December 2026)
 
