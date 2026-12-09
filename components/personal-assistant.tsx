@@ -164,7 +164,7 @@ export function PersonalAssistant() {
                   rows={1}
                   placeholder={t("assistant.placeholder")}
                   className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
-                  disabled={busy || availability !== "ready"}
+                  disabled={busy}
                 />
                 <button type="submit" disabled={busy || availability !== "ready" || !draft.trim()} aria-label={t("assistant.send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-700 dark:disabled:to-slate-600">
                   {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
