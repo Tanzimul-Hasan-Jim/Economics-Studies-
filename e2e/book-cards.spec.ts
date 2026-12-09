@@ -11,7 +11,8 @@ test("actual book cards keep compact complete-cover frames across responsive the
 
   for (const language of ["en", "bn"] as const) {
     await context.clearCookies()
-    await context.addCookies([{ name: "economics-language", value: language, url: "http://127.0.0.1:3001" }])
+    await page.goto("/books", { waitUntil: "networkidle" })
+    await context.addCookies([{ name: "economics-language", value: language, url: page.url() }])
 
     for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: 1440, height: 1000 })
@@ -21,21 +22,21 @@ test("actual book cards keep compact complete-cover frames across responsive the
       expect(response?.status()).toBeLessThan(400)
       const grid = page.locator("main > div > div.grid").first()
       await expect(grid).toBeVisible()
-      const cards = grid.locator(":scope > article")
-      await expect(cards).toHaveCount(3)
+      const cards = grid.locator(":scope > a[data-testid='book-product-card']")
+      await expect(cards).toHaveCount(4)
 
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 })
         const metrics = await page.evaluate(() => {
           const main = document.querySelector("main")
-          const gridNode = main?.querySelector("div.grid")
-          const frame = gridNode?.querySelector(":scope > article > div:first-child")
+          const card = main?.querySelector("a[data-testid='book-product-card']")
+          const frame = card?.querySelector("[data-testid='book-cover']")
           const cover = frame?.firstElementChild
-          const card = gridNode?.querySelector(":scope > article")
+          const gridNode = card?.parentElement
           return {
             viewport: document.documentElement.clientWidth,
             documentWidth: document.documentElement.scrollWidth,
-            gridColumns: gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").length : 0,
+            gridColumns: gridNode && getComputedStyle(gridNode).display.includes("grid") ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").length : 0,
             coverHeight: frame?.getBoundingClientRect().height ?? 0,
             cardHeight: card?.getBoundingClientRect().height ?? 0,
             coverFit: cover instanceof HTMLImageElement ? getComputedStyle(cover).objectFit : "placeholder",
@@ -45,7 +46,7 @@ test("actual book cards keep compact complete-cover frames across responsive the
         expect(metrics.coverHeight, `cover height at ${width}px`).toBeGreaterThanOrEqual(180)
         expect(metrics.coverHeight, `cover height at ${width}px`).toBeLessThanOrEqual(220)
         expect(metrics.cardHeight, `compact card at ${width}px`).toBeLessThan(430)
-        expect(metrics.coverFit).toBe("placeholder")
+        expect(["contain", "placeholder"]).toContain(metrics.coverFit)
         const columns = width < 360 ? 1 : width < 640 ? 2 : width < 1024 ? 3 : width < 1280 ? 4 : 5
         expect(metrics.gridColumns, `columns at ${width}px`).toBe(columns)
       }

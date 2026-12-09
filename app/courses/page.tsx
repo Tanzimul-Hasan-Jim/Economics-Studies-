@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Award, ArrowRight, BookOpenCheck, CalendarDays, Filter, GraduationCap, Landmark, Search, Sparkles, Star, type LucideIcon } from "lucide-react"
+import { Award, ArrowRight, BookOpenCheck, CalendarDays, Clock3, Filter, GraduationCap, Landmark, Radio, Search, Sparkles, Star, Users, ChevronRight, type LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,8 +11,7 @@ import { CourseArtwork } from "@/components/course-artwork"
 import { BookProductCard } from "@/components/book-product-card"
 import { Input } from "@/components/ui/input"
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
-import { countAcademicLevels } from "@/lib/academic-level"
-import { academicLevelForTopStudentClass, matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
+import { matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
@@ -80,7 +79,6 @@ export default function CoursesPage() {
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
   const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
   const [books, setBooks] = useState<CatalogBook[]>([])
-  const bookCounts = useMemo(() => countAcademicLevels(books), [books])
   const catalogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -180,15 +178,6 @@ export default function CoursesPage() {
     window.history.replaceState(null, "", url)
   }
 
-  function selectTopClassContent(topClass: TopClass, mode: Exclude<CatalogContentMode, "all">) {
-    setSelectedClass(topClass)
-    setContentMode(mode)
-    setStudentLevel("All")
-    const url = new URL(window.location.href)
-    url.searchParams.delete("studentLevel")
-    window.history.replaceState(null, "", url)
-  }
-
   function updateStudentLevel(value: string) {
     setStudentLevel(value)
     const url = new URL(window.location.href)
@@ -255,19 +244,19 @@ export default function CoursesPage() {
           {topStudentClasses.map((name) => {
             const ClassIcon = topClassIcons[name]
             const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
-            const bookCount = bookCounts[academicLevelForTopStudentClass(name)]
             const isSelected = selectedClass === name
             return (
-              <div key={name} className={`quick-select-card quick-select-card--${name.toLowerCase()} rounded-xl p-3 text-white sm:p-4 ${isSelected ? "is-selected" : ""}`}>
-                <button type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected && contentMode === "all"} className="quick-select-heading flex min-h-10 w-full items-center gap-2 rounded-lg text-left sm:gap-3"><span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span><span className="text-sm font-extrabold sm:text-lg">{localizedTerm(name, language, t)}</span></button>
-                <div className="mt-2.5 grid grid-cols-2 gap-2"><button type="button" aria-pressed={isSelected && contentMode === "courses"} onClick={() => selectTopClassContent(name, "courses")} className="quick-select-action quick-select-action--courses rounded-lg px-2 py-1.5 text-xs font-bold sm:py-2 sm:text-sm"><span className="quick-select-action__label">{language === "bn" ? "কোর্স" : "Courses"}</span><span className="quick-select-action__count ml-1 text-[10px]">{count}</span></button><button type="button" aria-pressed={isSelected && contentMode === "books"} onClick={() => selectTopClassContent(name, "books")} className="quick-select-action quick-select-action--books rounded-lg px-2 py-1.5 text-xs font-bold sm:py-2 sm:text-sm"><span className="quick-select-action__label">{language === "bn" ? "বই" : "Books"}</span><span className="quick-select-action__count ml-1 text-[10px]">{bookCount}</span></button></div>
-              </div>
+              <button key={name} type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected} className={`quick-select-card quick-select-card--${name.toLowerCase()} ${isSelected ? "is-selected" : ""} flex min-h-[76px] items-center gap-2.5 rounded-xl p-2.5 text-left text-white sm:min-h-[84px] sm:gap-3 sm:p-3`}>
+                <span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold sm:text-base">{localizedTerm(name, language, t)}</span><span className="mt-0.5 block text-xs font-medium text-white/90">{formatCourseCount(count, language, t)}</span></span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
+              </button>
             )
           })}
         </div>
         {selectedClass ? (
           <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-medium text-cyan-950">
-            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {contentMode === "books" ? language === "bn" ? `${formatNumber(bookCounts[academicLevelForTopStudentClass(selectedClass)], language)}টি বই` : `${bookCounts[academicLevelForTopStudentClass(selectedClass)]} books` : contentMode === "courses" ? catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}` : catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} · ${bookCounts[academicLevelForTopStudentClass(selectedClass)]} ${language === "bn" ? "টি বই" : "books"}`}
+            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}`}
           </p>
         ) : null}
       </section>
@@ -358,34 +347,34 @@ export default function CoursesPage() {
               return (
               <Card key={course.id} className="course-card group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
                 <div className="relative overflow-hidden bg-slate-100">
-                  <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full transition duration-500 group-hover:scale-[1.02]" />
+                  <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full" />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2 sm:text-sm">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2"><Badge className="max-w-full shrink-0 whitespace-nowrap border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-100">{localizedTerm(course.studentLevel, language, t)}</Badge><span className="min-w-0 truncate font-semibold text-cyan-800 dark:text-cyan-300">{localizedCourseCategory}</span></span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200 sm:px-2.5 sm:text-xs">
+                    {(course.reviewCount ?? 0) > 0 ? <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-1 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200 sm:px-2.5 sm:text-xs">
                       <Star className="h-3 w-3 fill-current" /> {course.reviewCount ? `${course.rating.toFixed(1)} \u00b7 ${course.reviewCount}` : t("catalog.noRatings")}
-                    </span>
+                    </span> : null}
                   </div>
                   <div>
                     <h3 className="break-words text-sm font-bold leading-5 tracking-tight text-slate-950 sm:text-lg sm:leading-6">{localizedTitle}</h3>
-                    <p className="mt-1 line-clamp-3 break-words text-xs leading-4 text-slate-600 sm:text-sm sm:leading-5">{localizedDescription}</p>
+                    {localizedDescription ? <p className="mt-1 hidden line-clamp-3 break-words text-xs leading-4 text-slate-600 sm:block sm:text-sm sm:leading-5">{localizedDescription}</p> : null}
                   </div>
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-300 sm:text-xs">
                     <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
                     <span>{t("catalog.courseStarts")}: <time dateTime={course.kickoffAt || undefined}>{formatBatchStart(course, language, t)}</time></span>
                   </p>
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-slate-600 sm:text-xs">
-                    <span>{localizedDuration(course.duration, language, t)}</span>
-                    <span>{course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
-                    <span>{formatStudentCount(course.students, language, t)}</span>
+                  <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-1 text-[10px] leading-4 text-slate-600 dark:text-slate-300 sm:flex sm:flex-wrap sm:gap-x-2 sm:text-xs">
+                    <span className="inline-flex min-w-0 items-center gap-1"><Clock3 aria-hidden="true" className="h-3 w-3 shrink-0" />{localizedDuration(course.duration, language, t)}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1"><Radio aria-hidden="true" className="h-3 w-3 shrink-0" />{course.type === "Live" ? t("catalog.live") : course.type === "Recorded" ? t("catalog.recorded") : course.type === "Hybrid" ? t("catalog.hybrid") : course.type}</span>
+                    <span className="col-span-2 inline-flex min-w-0 items-center gap-1 sm:col-span-1"><Users aria-hidden="true" className="h-3 w-3 shrink-0" />{formatStudentCount(course.students, language, t)}</span>
                   </div>
                   <div className="mt-auto flex min-w-0 flex-col gap-1.5 border-t border-slate-100 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pt-3">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("catalog.courseFee")}</p>
-                      <div className="flex flex-wrap items-baseline gap-x-1.5"><p className="text-base font-black text-slate-950 sm:text-lg">৳ {formatNumber(course.finalPrice, language)}</p>{course.discount > 0 ? <><span className="text-[10px] font-semibold text-emerald-700">{formatNumber(course.discount, language)}% {t("catalog.discountOff")}</span><span className="text-[10px] text-slate-400 line-through">৳ {formatNumber(course.price, language)}</span></> : null}</div>
+                      <p className="hidden text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 sm:block">{t("catalog.courseFee")}</p>
+                      <div className="flex flex-wrap items-baseline gap-x-1.5"><p className="text-base font-black text-slate-950 dark:text-white sm:text-lg">{"\u09F3"} {formatNumber(course.finalPrice, language)}</p>{course.discount > 0 ? <><span className="rounded bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{formatNumber(course.discount, language)}% {t("catalog.discountOff")}</span><span className="text-[10px] text-slate-400 line-through">{"\u09F3"} {formatNumber(course.price, language)}</span></> : null}</div>
                     </div>
-                    <Button asChild className="h-8 w-full rounded-full bg-slate-950 px-2 text-[11px] text-white transition group-hover:bg-cyan-700 sm:h-9 sm:w-auto sm:px-3 sm:text-sm">
+                    <Button asChild className="h-10 w-full rounded-full bg-slate-950 px-2 text-xs text-white transition group-hover:bg-cyan-700 sm:h-9 sm:w-auto sm:px-3 sm:text-sm">
                       <Link data-ripple href={`/courses/${course.id}`}>{t("catalog.viewCourse")}<ArrowRight className="ml-2 h-4 w-4" /></Link>
                     </Button>
                   </div>

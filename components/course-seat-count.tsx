@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useLanguage } from "@/components/language-provider"
 
 export function CourseSeatCount({ courseId, seatCapacity, enrolledCount }: { courseId: string; seatCapacity: number | null; enrolledCount: number }) {
+  const { t, language } = useLanguage()
   const [remaining, setRemaining] = useState(seatCapacity == null ? null : Math.max(0, seatCapacity - enrolledCount))
 
   useEffect(() => {
@@ -25,5 +27,5 @@ export function CourseSeatCount({ courseId, seatCapacity, enrolledCount }: { cou
     }
   }, [courseId, seatCapacity])
 
-  return <span aria-live="polite" aria-atomic="true">{remaining == null ? "যোগাযোগ করুন" : `${remaining} টি`}</span>
+  return <span aria-live="polite" aria-atomic="true">{remaining == null ? t("course.contactForAvailability") : `${remaining.toLocaleString(language === "bn" ? "bn-BD" : "en-BD")} ${t("course.seatsLeft")}`}</span>
 }

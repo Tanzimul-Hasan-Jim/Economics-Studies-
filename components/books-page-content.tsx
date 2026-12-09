@@ -1,11 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, BookOpen } from "lucide-react"
+import { ArrowLeft, BookOpen, ChevronRight, Award, BookOpenCheck, GraduationCap, Landmark, Sparkles, type LucideIcon } from "lucide-react"
 
 import { BookProductCard } from "@/components/book-product-card"
 import { useLanguage } from "@/components/language-provider"
-import { academicLevelLabel, normalizeAcademicLevel } from "@/lib/academic-level"
+import { academicLevelLabel, normalizeAcademicLevel, type AcademicLevel } from "@/lib/academic-level"
+import { topStudentClasses, academicLevelForTopStudentClass, type TopStudentClass } from "@/lib/course-audience"
 
 export type BookShelfEntry = {
   id: string
@@ -24,7 +25,10 @@ type BooksPageContentProps = {
   isDemo: boolean
   hasUnpublishedBooks: boolean
   selectedLevel?: string
+  academicLevelCounts: Record<AcademicLevel, number>
 }
+
+const classIcons: Record<TopStudentClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 
 const demoTitles: Record<string, string> = {
   "demo-economics-basics": "Economics Made Simple",
@@ -32,7 +36,7 @@ const demoTitles: Record<string, string> = {
   "demo-research-toolkit": "Research Methods: A Practical Guide",
 }
 
-export function BooksPageContent({ books, isDemo, hasUnpublishedBooks, selectedLevel }: BooksPageContentProps) {
+export function BooksPageContent({ books, isDemo, hasUnpublishedBooks, selectedLevel, academicLevelCounts }: BooksPageContentProps) {
   const { language, t } = useLanguage()
   const normalizedLevel = normalizeAcademicLevel(selectedLevel)
   const displayedLevel = normalizedLevel ? academicLevelLabel(normalizedLevel, language) : selectedLevel
@@ -51,6 +55,22 @@ export function BooksPageContent({ books, isDemo, hasUnpublishedBooks, selectedL
           </div>
           {displayedLevel ? <span className="rounded-full bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{displayedLevel}</span> : null}
         </header>
+
+        <section aria-labelledby="book-quick-select-heading" className="mb-7">
+          <h2 id="book-quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold"><Sparkles aria-hidden="true" className="h-5 w-5 text-amber-500" />{t("catalog.quickSelect")}</h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {topStudentClasses.map((level) => {
+              const Icon = classIcons[level]
+              const code = academicLevelForTopStudentClass(level)
+              const count = academicLevelCounts[code]
+              return <Link key={level} href={`/books?level=${encodeURIComponent(code)}`} className={`quick-select-card quick-select-card--${level.toLowerCase()} flex min-h-[76px] items-center gap-2.5 rounded-xl p-2.5 text-white transition sm:min-h-[84px] sm:gap-3 sm:p-3`}>
+                <span className={`quick-select-icon quick-select-icon--${level.toLowerCase()}`}><Icon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold sm:text-base">{academicLevelLabel(code, language)}</span><span className="mt-0.5 block text-xs font-medium text-white/90">{new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD").format(count)} {language === "bn" ? "টি বই" : count === 1 ? "book" : "books"}</span></span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
+              </Link>
+            })}
+          </div>
+        </section>
 
         {isDemo ? (
           <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-sm text-indigo-950 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-100">

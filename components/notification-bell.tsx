@@ -32,8 +32,8 @@ function NotificationIcon({ kind }: { kind: NotificationKind }) {
   return <GraduationCap className={className} />
 }
 
-function formatNotificationDate(value: string) {
-  return new Date(value).toLocaleString("en-BD", {
+function formatNotificationDate(value: string, language: "en" | "bn") {
+  return new Date(value).toLocaleString(language === "bn" ? "bn-BD" : "en-BD", {
     timeZone: "Asia/Dhaka",
     dateStyle: "medium",
     timeStyle: "short",
@@ -66,7 +66,7 @@ function playNotificationSound(context: AudioContext | null, sound: AudioBuffer 
 }
 
 export function NotificationBell() {
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const pathname = usePathname()
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -177,11 +177,11 @@ export function NotificationBell() {
       } catch {
         // Ignore session storage cleanup failure.
       }
-      setAccessMessage(response.status === 401 ? "Sign in to view your notifications." : "This account cannot access notifications.")
+      setAccessMessage(t(response.status === 401 ? "notifications.signIn" : "notifications.noAccess"))
       return
     }
     const result = await response.json()
-    if (!response.ok) throw new Error(result.error || "Unable to load notifications.")
+    if (!response.ok) throw new Error(t("notifications.loadError"))
     const data = result as NotificationsResponse
 
     let seenSound = seenSoundAlerts.current
@@ -240,10 +240,10 @@ export function NotificationBell() {
         const fresh = adminNotifications.filter((notification) => !seenAdmin.has(notification.id))
         if (fresh.length) {
           const latest = fresh[0]
-          toast(fresh.length === 1 ? latest.title : `${fresh.length} new admin items need attention`, {
+          toast(fresh.length === 1 ? latest.title : t("notifications.adminItems", { count: fresh.length }), {
             description: latest.message,
             duration: 12_000,
-            action: { label: "Review", onClick: () => window.location.assign(latest.href) },
+            action: { label: t("notifications.reviewAction"), onClick: () => window.location.assign(latest.href) },
           })
           fresh.forEach((notification) => seenAdmin.add(notification.id))
         }
@@ -272,17 +272,15 @@ export function NotificationBell() {
       const toastTitle = notification.kind === "notice"
         ? resolveLocalizedField(notification.localizedTitle, language, notification.title)
         : notification.kind === "review"
-        ? "কোর্সের review এখন খোলা"
-        : notification.id.startsWith("enrollment-removed:")
-          ? notification.title
-          : notification.id.startsWith("assignment-submission:")
-            ? notification.title
-            : "স্যার আপনার প্রশ্নের উত্তর দিয়েছেন"
+          ? t("notifications.reviewOpen")
+          : notification.id.startsWith("lesson-question-answer:")
+            ? t("notifications.questionAnswered")
+            : notification.title
       toast(toastTitle, {
-        description: `${notification.courseTitle} · ${resolveLocalizedField(notification.localizedMessage, language, notification.message)}`,
+        description: notification.courseTitle + " ? " + resolveLocalizedField(notification.localizedMessage, language, notification.message),
         duration: notification.kind === "notice" ? 15_000 : 10_000,
         action: {
-          label: notification.kind === "review" ? "Review দিন" : "দেখুন",
+          label: notification.kind === "review" ? t("notifications.reviewAction") : t("notifications.view"),
           onClick: () => window.location.assign(notification.href),
         },
       })
@@ -322,11 +320,11 @@ export function NotificationBell() {
       const latestApproval = newApprovals[0]
       const courseNames = newApprovals.slice(0, 3).map((notification) => notification.courseTitle)
       const additionalCount = newApprovals.length - courseNames.length
-      toast.success("অভিনন্দন! আপনার পেমেন্ট অনুমোদিত হয়েছে।", {
-        description: `${courseNames.join(", ")} কোর্সে access চালু হয়েছে.${additionalCount > 0 ? ` আরও ${additionalCount}টি course অনুমোদিত হয়েছে।` : ""}`,
+      toast.success(t("notifications.paymentApproved"), {
+        description: t("notifications.paymentApprovedDescription", { courses: courseNames.join(", "), extra: additionalCount }),
         duration: 10_000,
         action: {
-          label: "কোর্সে যান",
+          label: t("notifications.openCourse"),
           onClick: () => window.location.assign(latestApproval.href),
         },
       })
@@ -346,13 +344,13 @@ export function NotificationBell() {
     setEmailConfigured(data.emailConfigured)
     setWarning(data.emailWarning)
     setError("")
-  }, [language])
+  }, [language, t])
 
   useEffect(() => {
     let active = true
     const update = () => {
-      if (active) void refresh().catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Unable to load notifications.")
+      if (active) void refresh().catch(() => {
+        if (active) setError(t("notifications.loadError"))
       }).finally(() => {
         if (active) setLoading(false)
       })
@@ -370,7 +368,7 @@ export function NotificationBell() {
       window.clearInterval(interval)
       document.removeEventListener("visibilitychange", onVisibilityChange)
     }
-  }, [pathname, refresh])
+  }, [pathname, refresh, t])
 
   async function markRead(notificationId: string) {
     setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item))
@@ -382,8 +380,7 @@ export function NotificationBell() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "read", notificationId }),
         })
-        const result = await response.json()
-        if (!response.ok) throw new Error(result.error || "Unable to update notification.")
+        if (!response.ok) throw new Error(t("notifications.updateError"))
         return
       }
       const response = await fetch("/api/student/notifications", {
@@ -391,12 +388,11 @@ export function NotificationBell() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "read", notificationId }),
       })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Unable to update notification.")
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update notification.")
-      void refresh().catch((refreshCause: unknown) => {
-        setError(refreshCause instanceof Error ? refreshCause.message : "Unable to refresh notifications.")
+      if (!response.ok) throw new Error(t("notifications.updateError"))
+    } catch {
+      setError(t("notifications.updateError"))
+      void refresh().catch(() => {
+        setError(t("notifications.loadError"))
       })
     }
   }
@@ -408,12 +404,11 @@ export function NotificationBell() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "readAll" }),
       })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Unable to update notifications.")
+      if (!response.ok) throw new Error(t("notifications.updateError"))
       setNotifications((current) => current.map((item) => ({ ...item, isRead: true })))
       setUnreadCount(0)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update notifications.")
+    } catch {
+      setError(t("notifications.updateError"))
     }
   }
 
@@ -444,26 +439,26 @@ export function NotificationBell() {
   }
 
   const notificationPanel = open && portalReady ? createPortal(
-    <section ref={panelRef} aria-label="Notifications" className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] z-[100] mx-auto flex max-h-[calc(100dvh-6rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:right-4 sm:top-20 sm:mx-0 sm:w-96">
+    <section ref={panelRef} aria-label={t("notifications.title")} className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] z-[100] mx-auto flex max-h-[calc(100dvh-6rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:right-4 sm:top-20 sm:mx-0 sm:w-96">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <div className="min-w-0"><h2 className="font-bold text-slate-950">Notifications</h2><p className="text-xs text-slate-500">{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</p></div>
+        <div className="min-w-0"><h2 className="font-bold text-slate-950">{t("notifications.title")}</h2><p className="text-xs text-slate-500">{unreadCount ? t("notifications.unread", { count: unreadCount }) : t("notifications.allCaughtUp")}</p></div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={toggleSound}
-            aria-label={soundEnabled ? "Mute notification sound" : "Enable notification sound"}
-            title={soundEnabled ? "Sound on (click to mute)" : "Sound muted (click to turn on)"}
+            aria-label={soundEnabled ? t("notifications.mute") : t("notifications.enableSound")}
+            title={soundEnabled ? t("notifications.soundOn") : t("notifications.soundMuted")}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
           >
             {soundEnabled ? <Volume2 className="h-4 w-4 text-cyan-700" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
           </button>
-          {unreadCount ? <button type="button" onClick={() => void markAllRead()} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-800 hover:text-cyan-950"><CheckCheck className="h-4 w-4" />Mark all read</button> : null}
+          {unreadCount ? <button type="button" onClick={() => void markAllRead()} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan-800 hover:text-cyan-950"><CheckCheck className="h-4 w-4" />{t("notifications.markAllRead")}</button> : null}
         </div>
       </header>
       {error ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
-      {warning ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{warning}</p> : null}
-      {accessMessage ? <div className="px-4 py-8 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{accessMessage}</p><Link href="/login" onClick={() => setOpen(false)} className="mt-3 inline-flex rounded-full bg-cyan-700 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-800">Sign in</Link></div> : null}
-      {!accessMessage && !emailConfigured && !warning ? <p className="shrink-0 border-b border-slate-100 bg-amber-50 px-4 py-2 text-xs text-amber-900">In-app alerts are active. Email alerts need server SMTP settings.</p> : null}
+      {warning ? <p role="alert" className="m-3 shrink-0 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{t("notifications.emailFailure")}</p> : null}
+      {accessMessage ? <div className="px-4 py-8 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{accessMessage}</p><Link href="/login" onClick={() => setOpen(false)} className="mt-3 inline-flex rounded-full bg-cyan-700 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-800">{t("nav.signIn")}</Link></div> : null}
+      {!accessMessage && !emailConfigured && !warning ? <p className="shrink-0 border-b border-slate-100 bg-amber-50 px-4 py-2 text-xs text-amber-900">{t("notifications.emailNotice")}</p> : null}
       {!accessMessage && notifications.length ? <ul className="min-h-0 overflow-y-auto overscroll-contain p-2">
         {notifications.slice(0, 60).map((notification) => (
           <li key={notification.id}>
@@ -476,20 +471,20 @@ export function NotificationBell() {
               <span className="min-w-0 flex-1">
                 <strong className="block break-words text-sm text-slate-900">{resolveLocalizedField(notification.localizedTitle, language, notification.title)}</strong>
                 <span className="mt-0.5 block break-words text-xs leading-5 text-slate-600">{resolveLocalizedField(notification.localizedMessage, language, notification.message)}</span>
-                <span className="mt-1 block break-words text-[11px] text-slate-500">{notification.courseTitle} · {formatNotificationDate(notification.availableAt)}</span>
+                <span className="mt-1 block break-words text-[11px] text-slate-500">{notification.courseTitle} · {formatNotificationDate(notification.availableAt, language)}</span>
               </span>
-              {!notification.isRead ? <span aria-label="Unread" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-cyan-600" /> : null}
+              {!notification.isRead ? <span aria-label={t("notifications.unreadLabel")} className="mt-2 h-2 w-2 shrink-0 rounded-full bg-cyan-600" /> : null}
             </Link>
           </li>
         ))}
-      </ul> : !accessMessage ? <div className="px-4 py-10 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{loading ? "Loading notifications..." : "No notifications yet"}</p><p className="mt-1 text-xs text-slate-500">Course updates, lesson answers, review reminders, quizzes, assignments, and marks will appear here.</p></div> : null}
+      </ul> : !accessMessage ? <div className="px-4 py-10 text-center"><Bell className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-semibold text-slate-700">{loading ? t("notifications.loading") : t("notifications.empty")}</p><p className="mt-1 text-xs text-slate-500">{t("notifications.emptyHelp")}</p></div> : null}
     </section>, document.body) : null
 
   return (
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-label={unreadCount ? t("notifications.buttonCount", { count: unreadCount }) : t("notifications.title")}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50"

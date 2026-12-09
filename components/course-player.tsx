@@ -226,7 +226,7 @@ export function CoursePlayer({
       }))
       if (!isCourseComplete && allLessonIds.length > 0 && allLessonIds.every((lessonId) => result.completedLessonIds.includes(lessonId))) {
         toast.success(t("course.completedToast", { course: displayCourseTitle }), {
-          description: "আপনার completion certificate তৈরি আছে।",
+          description: t("course.certificateReady"),
         })
       }
     } catch (cause) {
@@ -240,7 +240,7 @@ export function CoursePlayer({
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link href={previewMode ? "/admin/preview/courses" : "/dashboard/my-courses"} aria-label={previewMode ? "Back to course previews" : "Back to my courses"} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+          <Link href={previewMode ? "/admin/preview/courses" : "/dashboard/my-courses"} aria-label={t(previewMode ? "course.backToPreviews" : "course.backToMyCourses")} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
@@ -298,8 +298,7 @@ export function CoursePlayer({
                   <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
                     {activeLesson?.videoUrl ? (
                       <a href={activeLesson.videoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-slate-900">
-                        <PlayCircle className="h-5 w-5" />Open lesson video
-                      </a>
+                        <PlayCircle className="h-5 w-5" />{t("course.openLessonVideo")}</a>
                     ) : (
                       <PlayCircle className="h-10 w-10 text-amber-300 sm:h-12 sm:w-12" />
                     )}
@@ -311,8 +310,7 @@ export function CoursePlayer({
                 {videoEnded && activeLesson ? (
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/95 p-4 text-center backdrop-blur-sm sm:p-6">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300">
-                      <Check className="h-3.5 w-3.5" /> পাঠটি শেষ হয়েছে
-                    </span>
+                      <Check className="h-3.5 w-3.5" /> {t("course.lessonCompleted")}</span>
                     <h3 className="mt-2 line-clamp-2 max-w-md text-base font-bold text-white sm:text-xl">{activeLesson.title}</h3>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       <Button
@@ -325,8 +323,7 @@ export function CoursePlayer({
                           setReplayKey((current) => current + 1)
                         }}
                       >
-                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> আবার দেখুন
-                      </Button>
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("course.watchAgain")}</Button>
                       {!previewMode && !completedIds.includes(activeLesson.id) ? (
                         <Button
                           type="button"
@@ -335,17 +332,11 @@ export function CoursePlayer({
                           className="bg-emerald-500 text-slate-950 hover:bg-emerald-400"
                           onClick={() => { void markComplete() }}
                         >
-                          <Check className="mr-1.5 h-3.5 w-3.5" /> Complete করুন
-                        </Button>
+                          <Check className="mr-1.5 h-3.5 w-3.5" /> {t("course.complete")}</Button>
                       ) : null}
                       {nextLesson ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="bg-amber-400 font-bold text-slate-950 hover:bg-amber-300"
-                          onClick={() => selectLesson(nextLesson)}
-                        >
-                          পরবর্তী পাঠ <ChevronRight className="ml-1 h-4 w-4" />
+                        <Button type="button" size="sm" className="bg-amber-400 font-bold text-slate-950 hover:bg-amber-300" onClick={() => selectLesson(nextLesson)}>
+                          {t("course.nextLesson")} <ChevronRight className="ml-1 h-4 w-4" />
                         </Button>
                       ) : null}
                     </div>
@@ -363,12 +354,11 @@ export function CoursePlayer({
                     ) : null}
                     {recentlySwitched ? (
                       <span role="status" className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-950 animate-pulse">
-                        <Sparkles className="h-3 w-3" /> নতুন ভিডিও চলছে
-                      </span>
+                        <Sparkles className="h-3 w-3" /> {t("course.newVideoPlaying")}</span>
                     ) : null}
                     <span className="truncate text-xs font-medium text-slate-500">{activeLesson?.moduleTitle}</span>
                   </div>
-                  <h2 className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base">{activeLesson?.title || "Select a lesson"}</h2>
+                  <h2 className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base">{activeLesson?.title || t("course.selectLesson")}</h2>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Button
@@ -377,7 +367,7 @@ export function CoursePlayer({
                     variant="outline"
                     disabled={!previousLesson}
                     onClick={() => previousLesson && selectLesson(previousLesson)}
-                    aria-label="Previous lesson"
+                    aria-label={t("course.previous")}
                     className="h-8 px-2.5 text-xs"
                   >
                     <ChevronLeft className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{t("course.previous")}</span>
@@ -388,7 +378,7 @@ export function CoursePlayer({
                     variant="outline"
                     disabled={!nextLesson}
                     onClick={() => nextLesson && selectLesson(nextLesson)}
-                    aria-label="Next lesson"
+                    aria-label={t("course.nextLesson")}
                     className="h-8 px-2.5 text-xs"
                   >
                     <span className="hidden sm:inline">{t("course.next")}</span><ChevronRight className="h-4 w-4 sm:ml-1" />
@@ -397,7 +387,7 @@ export function CoursePlayer({
               </div>
             </div>
 
-            <div role="tablist" aria-label="Course view sections" className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:hidden">
+            <div role="tablist" aria-label={t("course.viewSections")} className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:hidden">
               <button
                 type="button"
                 role="tab"
@@ -406,7 +396,7 @@ export function CoursePlayer({
                 className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${mobileTab === "content" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 <ListVideo className="h-3.5 w-3.5 shrink-0" />
-                <span>অধ্যায় ({lessons.length})</span>
+                <span>{t("course.content")} ({lessons.length})</span>
               </button>
               <button
                 type="button"
@@ -416,7 +406,7 @@ export function CoursePlayer({
                 className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${mobileTab === "details" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>বিবরণ</span>
+                <span>{t("course.tabDetails")}</span>
               </button>
               <button
                 type="button"
@@ -426,7 +416,7 @@ export function CoursePlayer({
                 className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold transition ${mobileTab === "questions" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>প্রশ্ন</span>
+                <span>{t("course.tabQuestions")}</span>
               </button>
               <button
                 type="button"
@@ -436,7 +426,7 @@ export function CoursePlayer({
                 className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${mobileTab === "notes" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" />
-                <span>নোট</span>
+                <span>{t("course.tabNotes")}</span>
               </button>
             </div>
           </div>
@@ -445,7 +435,7 @@ export function CoursePlayer({
             <p className="text-sm font-medium text-slate-500">{activeLesson?.moduleTitle}</p>
             <h2 className="mt-1 text-xl font-bold text-slate-900">{activeLesson?.title}</h2>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              {previewMode ? "This is the course experience shared by its students. Preview mode does not save progress or submissions." : "Work through this lesson, review its notes, and mark it complete to keep your learning progress up to date."}
+              {t(previewMode ? "course.previewDetailsHelp" : "course.lessonDetailsHelp")}
             </p>
             {activeLesson?.materials?.length ? <div className="mt-4 flex flex-wrap gap-2">
               {activeLesson.materials.map((material) => {
@@ -456,31 +446,31 @@ export function CoursePlayer({
               })}
             </div> : null}
             {activeMaterial ? <section className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={activeMaterial.name}>
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2"><p className="truncate text-sm font-semibold text-slate-800">{activeMaterial.name}</p><Button type="button" variant="outline" size="sm" onClick={() => setActiveMaterial(null)}>Close</Button></div>
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2"><p className="truncate text-sm font-semibold text-slate-800">{activeMaterial.name}</p><Button type="button" variant="outline" size="sm" onClick={() => setActiveMaterial(null)}>{t("common.close")}</Button></div>
               {acceptedMaterialIds.includes(activeMaterial.fileId) ? <div className="relative">
                 <iframe title={activeMaterial.name} src={`/api/course-material-preview?courseId=${encodeURIComponent(courseId)}&fileId=${encodeURIComponent(activeMaterial.fileId)}`} className="h-[560px] w-full bg-slate-100" referrerPolicy="no-referrer" />
                 {studentWatermark ? <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-3 overflow-hidden">
                   {Array.from({ length: 6 }, (_, index) => <span key={index} className="flex items-center justify-center -rotate-35 whitespace-nowrap text-center text-sm font-semibold text-slate-700/[0.16]">{studentWatermark}{studentPhoneNumber ? ` · ${studentPhoneNumber}` : ""}</span>)}
                 </div> : null}
               </div> : <div className="space-y-4 bg-amber-50 p-5 text-sm leading-6 text-slate-800">
-                <h3 className="font-bold">{language === "bn" ? "নোট ব্যবহারের নিয়ম" : "Notes use policy"}</h3>
-                <p>{language === "bn" ? "এই নোটগুলো শুধুমাত্র আপনার ব্যক্তিগত পড়াশোনার জন্য। অননুমোদিতভাবে কপি, পুনরায় আপলোড বা অন্য কারও সঙ্গে শেয়ার করবেন না। শেয়ার বা পুনর্বিতরণের প্রমাণ পাওয়া গেলে প্রতিষ্ঠানের নীতিমালা ও প্রযোজ্য আইন অনুযায়ী ব্যবস্থা নেওয়া হতে পারে। নোট দেখলে আপনার নাম, ইমেইল ও ফোন নম্বরের জলছাপ থাকবে।" : "These notes are for your personal study only. Do not copy, re-upload, or share them with others without authorization. If unauthorized sharing or redistribution is identified, action may be taken under institutional policy and applicable law. Your name, email, and phone number will appear as a watermark while viewing."}</p>
-                <Button type="button" onClick={() => setAcceptedMaterialIds((current) => current.includes(activeMaterial.fileId) ? current : [...current, activeMaterial.fileId])}>{language === "bn" ? "আমি সম্মত (I Agree)" : "I Agree"}</Button>
+                <h3 className="font-bold">{t("course.notesPolicyTitle")}</h3>
+                <p>{t("course.notesPolicyDescription")}</p>
+                <Button type="button" onClick={() => setAcceptedMaterialIds((current) => current.includes(activeMaterial.fileId) ? current : [...current, activeMaterial.fileId])}>{t("course.agree")}</Button>
               </div>}
             </section> : null}
             {error ? <p role="alert" className="mt-3 text-sm text-red-600">{error}</p> : null}
             <Button onClick={markComplete} disabled={previewMode || !activeLesson || completedIds.includes(activeId) || isSaving} className="mt-5 bg-slate-900 text-white hover:bg-slate-700">
               {isSaving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-              {completedIds.includes(activeId) ? "Lesson completed" : isSaving ? "Saving..." : "Mark as complete"}
+              {completedIds.includes(activeId) ? t("course.lessonCompleted") : isSaving ? t("course.saving") : t("course.markAsComplete")}
             </Button>
             {!previewMode && isCourseComplete ? (
               <Link href={`/certificates/${courseId}`} className="ml-3 inline-flex items-center rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100">
-                View completion certificate
+                {t("course.viewCertificate")}
               </Link>
             ) : null}
           </section>
           <section className={`${mobileTab === "questions" ? "block" : "hidden lg:block"} mt-3 lg:mt-5`}>
-            {previewMode ? <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">প্রশ্নোত্তর preview mode-এ বন্ধ।</div> : activeLesson ? <LessonQuestions key={`${courseId}:${activeLesson.id}`} courseId={courseId} lessonId={activeLesson.id} /> : null}
+            {previewMode ? <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t("course.questionsPreviewClosed")}</div> : activeLesson ? <LessonQuestions key={`${courseId}:${activeLesson.id}`} courseId={courseId} lessonId={activeLesson.id} /> : null}
           </section>
           <section className={`${mobileTab === "notes" ? "block" : "hidden lg:block"} mt-3 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:mt-5`}>
             <div className="flex items-start gap-3">
@@ -560,7 +550,7 @@ export function CoursePlayer({
                   {module.quiz ? <div id={`quiz-${module.index}`} className="mx-3 mt-2 scroll-mt-28 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
                     <p className="flex items-center gap-2 text-sm font-semibold text-emerald-950"><ClipboardList className="h-4 w-4" />{module.quiz.title}</p>
                     <p className="mt-1 text-xs text-slate-600">{t("quiz.questions", { count: module.quiz.questionCount })} | {module.quiz.durationMinutes} {t("catalog.minutes")} | {module.quiz.practice ? t("course.practiceQuizInfo", { count: module.quiz.questionCount }) : t("course.timedQuizInfo", { date: module.quiz.availableOn })}</p>
-                    {module.quiz.deadlineAt || !module.quiz.practice && module.quiz.availableOn ? <p className="mt-1 text-xs text-slate-600">Deadline: {formatDhakaDateTime(module.quiz.deadlineAt || module.quiz.availableOn)} · {module.quiz.latePenaltyPercent ?? 10}% deducted from marks if late</p> : null}
+                    {module.quiz.deadlineAt || !module.quiz.practice && module.quiz.availableOn ? <p className="mt-1 text-xs text-slate-600">{t("course.quizDeadlinePenalty", { date: formatDhakaDateTime(module.quiz.deadlineAt || module.quiz.availableOn), percent: module.quiz.latePenaltyPercent ?? 10 })}</p> : null}
                     {previewMode ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{t("course.quizPreviewOnly")}</span> : module.quiz.practice || clockNow > 0 && isQuizDateOpen(module.quiz.availableOn) ? <Link href={`/quizzes/${courseId}/${module.index}`} className="mt-2 inline-flex rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">{t("course.openQuiz")}</Link> : <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="h-3 w-3" />{t("course.quizScheduled")}</span>}
                   </div> : null}
                   </div>

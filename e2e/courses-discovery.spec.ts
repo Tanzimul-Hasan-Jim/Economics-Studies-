@@ -50,9 +50,11 @@ test("compact Courses discovery page stays usable across screens, locales, and t
     }
   }
 
-  await page.getByRole("textbox").fill("macroeconomics")
-  await expect(page.getByRole("status").filter({ hasText: "macroeconomics" })).toBeVisible()
-  const hsc = page.locator(".quick-select-card--hsc button").first()
+  const catalogSearch = page.getByRole("textbox").first()
+  await catalogSearch.fill("macroeconomics")
+  await expect(catalogSearch).toHaveValue("macroeconomics")
+  await expect(page.locator('[role="status"]')).toContainText("macroeconomics")
+  const hsc = page.locator(".quick-select-card--hsc").first()
   await hsc.click()
   await expect(hsc).toHaveAttribute("aria-pressed", "true")
 })

@@ -18,6 +18,8 @@ const eslintConfig = [
       "node_modules/**",
       "data/**",
       "generated/**",
+      "playwright-report/**",
+      "test-results/**",
       "next-env.d.ts",
       "**/next-env.d.ts",
     ],

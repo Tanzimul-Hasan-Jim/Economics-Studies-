@@ -95,7 +95,7 @@ function WeekdayPicker({ label, selectedDays, onChange }: { label: string; selec
           )
         })}
       </div>
-      <p className="mt-2 text-xs text-slate-500 dark:text-slate-300">Choose each weekly class day. Dates appear in the course calendar between the batch start and end dates.</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-300">{t("admin.weekdayPickerHelp")}</p>
     </fieldset>
   )
 }
@@ -190,7 +190,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function AdminDashboard({ adminName }: { adminName: string }) {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
@@ -531,7 +531,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         await api("/api/admin/students", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: studentDraft.name, email: studentDraft.email, phoneNumber: studentDraft.phoneNumber, password: studentDraft.password }) })
       }
       setStudentDraft({ name: "", email: "", phoneNumber: "", password: "", profilePicture: null })
-    }, "Student account created.")
+    }, t("admin.students.created"))
   }
 
   async function createInstructor(event: FormEvent<HTMLFormElement>) {
@@ -544,7 +544,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       })
       setInstructorDraft({ name: "", email: "", phoneNumber: "", password: "" })
       return instructor
-    }, "Instructor account created. They can now manage their own courses.")
+    }, t("admin.instructors.created"))
   }
 
   async function uploadStudentPicture(studentId: string, file?: File) {
@@ -554,14 +554,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     await runAction(async () => {
       const result = await api<{ profileImage: string }>(`/api/admin/students/${studentId}`, { method: "PATCH", body: form })
       setData((current) => ({ ...current, students: current.students.map((student) => student.id === studentId ? { ...student, profileImage: result.profileImage } : student) }))
-    }, "Student profile picture updated.")
+    }, t("admin.students.profileUpdated"))
   }
 
   async function createAssignment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const dueDate = fromDhakaDateTimeInput(assignmentDraft.dueDate)
     if (!dueDate) {
-      showError(new Error("Enter a valid deadline in Dhaka time."))
+      showError(new Error(t("admin.assignment.invalidDeadline")))
       return
     }
     const wasEditing = Boolean(editingAssignmentId)
@@ -587,7 +587,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         latePenaltyPercent: 10,
         maxFileSizeMb: 10,
       })
-    }, wasEditing ? "Assignment updated." : "Assignment created.")
+    }, wasEditing ? t("admin.assignment.updated") : t("admin.assignment.created"))
   }
 
   function editAssignment(item: Assignment) {
@@ -681,14 +681,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   const tabs = [
     { id: "courses" as const, label: t("admin.tab.courses"), icon: BookOpen },
-    { id: "books" as const, label: "Books", icon: BookOpen },
+    { id: "books" as const, label: t("admin.tab.books"), icon: BookOpen },
     { id: "catalog" as const, label: t("admin.tab.catalog"), icon: LayoutDashboard },
     { id: "showcase" as const, label: t("admin.tab.showcase"), icon: GraduationCap },
     { id: "about" as const, label: t("nav.aboutUs"), icon: Users },
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
     { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
     { id: "students" as const, label: t("admin.tab.students"), icon: Users },
-    { id: "instructors" as const, label: "Instructors", icon: GraduationCap },
+    { id: "instructors" as const, label: t("admin.tab.instructors"), icon: GraduationCap },
     { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
     { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
     { id: "notices" as const, label: t("admin.tab.notices"), icon: Megaphone },
@@ -755,7 +755,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-medium">{t("admin.courseDifficulty")}<select className={inputClass} value={courseDraft.level} onChange={(e) => setCourseDraft({ ...courseDraft, level: e.target.value as CourseDraft["level"] })}><option value="Beginner">{t("catalog.level.beginner")}</option><option value="Intermediate">{t("catalog.level.intermediate")}</option><option value="Advanced">{t("catalog.level.advanced")}</option></select></label>
                     <label className="block text-sm font-medium">{t("admin.courseFormat")}<select className={inputClass} value={courseDraft.type} onChange={(e) => setCourseDraft({ ...courseDraft, type: e.target.value as CourseDraft["type"] })}><option value="Live">{t("catalog.live")}</option><option value="Hybrid">{t("catalog.hybrid")}</option><option value="Recorded">{t("catalog.recorded")}</option></select></label>
-                    <label className="block text-sm font-medium">Language<input required className={inputClass} value={courseDraft.language} onChange={(e) => setCourseDraft({ ...courseDraft, language: e.target.value })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.books.language")}<input required className={inputClass} value={courseDraft.language} onChange={(e) => setCourseDraft({ ...courseDraft, language: e.target.value })} /></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.enLabel")}<input required={!courseDraft.localized.shortDescription?.bn} className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft((current) => ({ ...current, shortDescription: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.bnLabel")}<input required={!courseDraft.shortDescription} className={inputClass} value={courseDraft.localized.shortDescription?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, shortDescription: { ...current.localized.shortDescription, bn: e.target.value } } }))} /></label></div>
                   <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.enLabel")}<textarea required={!courseDraft.localized.description?.bn} rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft((current) => ({ ...current, description: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.bnLabel")}<textarea required={!courseDraft.description} rows={3} className={inputClass} value={courseDraft.localized.description?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, description: { ...current.localized.description, bn: e.target.value } } }))} /></label></div>
@@ -765,33 +765,33 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.enLabel")}<input required={!courseDraft.localized.batchName?.bn} className={inputClass} value={courseDraft.batch} onChange={(e) => setCourseDraft((current) => ({ ...current, batch: e.target.value }))} placeholder="e.g. November 2026 batch" /></label><label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.bnLabel")}<input required={!courseDraft.batch} className={inputClass} value={courseDraft.localized.batchName?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, batchName: { ...current.localized.batchName, bn: e.target.value } } }))} /></label>
-                    <label className="block text-sm font-medium">Live class time &amp; details<input required className={inputClass} value={courseDraft.schedule} onChange={(e) => setCourseDraft({ ...courseDraft, schedule: e.target.value })} placeholder="e.g. 10:00–11:30 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
-                    <label className="block text-sm font-medium">Support class time &amp; details<input className={inputClass} value={courseDraft.supportClassSchedule} onChange={(e) => setCourseDraft({ ...courseDraft, supportClassSchedule: e.target.value })} placeholder="e.g. 10:00–11:00 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">Select the weekly days below; enter the class time here.</span></label>
-                    <WeekdayPicker label="Live class days" selectedDays={courseDraft.liveClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, liveClassDays: days }))} />
-                    <WeekdayPicker label="Support class days" selectedDays={courseDraft.supportClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, supportClassDays: days }))} />
-                    <label className="block text-sm font-medium">Total seat capacity<input type="number" min="0" max="10000" step="1" className={inputClass} value={courseDraft.seatCapacity ?? ""} onChange={(e) => setCourseDraft({ ...courseDraft, seatCapacity: e.target.value === "" ? null : Number(e.target.value) })} placeholder="e.g. 30" /><span className="mt-1 block text-xs font-normal text-slate-500">Remaining seats update automatically after each approved enrollment.</span></label>
+                    <label className="block text-sm font-medium">{t("admin.liveSchedule")}<input required className={inputClass} value={courseDraft.schedule} onChange={(e) => setCourseDraft({ ...courseDraft, schedule: e.target.value })} placeholder="e.g. 10:00–11:30 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.liveTimeHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.supportSchedule")}<input className={inputClass} value={courseDraft.supportClassSchedule} onChange={(e) => setCourseDraft({ ...courseDraft, supportClassSchedule: e.target.value })} placeholder="e.g. 10:00–11:00 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.liveTimeHelp")}</span></label>
+                    <WeekdayPicker label={t("admin.liveDays")} selectedDays={courseDraft.liveClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, liveClassDays: days }))} />
+                    <WeekdayPicker label={t("admin.supportDays")} selectedDays={courseDraft.supportClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, supportClassDays: days }))} />
+                    <label className="block text-sm font-medium">{t("admin.seatCapacity")}<input type="number" min="0" max="10000" step="1" className={inputClass} value={courseDraft.seatCapacity ?? ""} onChange={(e) => setCourseDraft({ ...courseDraft, seatCapacity: e.target.value === "" ? null : Number(e.target.value) })} placeholder="e.g. 30" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.seatCapacityHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Batch starts (Dhaka time)<input required type="datetime-local" className={inputClass} value={courseDraft.kickoffAt} onChange={(e) => updateCourseStart(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{copyAssignmentsFromId ? "Changing this date shifts scheduled lessons, quizzes, live classes, assignments, and the course end by the same number of calendar days." : "Duration is recalculated against the selected end date; dated lessons, quizzes, and live classes shift by the same calendar-day gap."}</span></label>
-                    <label className="block text-sm font-medium">Course ends (Dhaka date)<input required type="date" min={courseDraft.kickoffAt ? getDhakaDayKey(courseDraft.kickoffAt) : undefined} className={inputClass} value={courseDraft.courseEndAt} onChange={(e) => updateCourseEnd(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">Duration is calculated from this end date. Adding a week beyond it extends the course end date automatically.</span></label>
-                    <label className="block text-sm font-medium">Schedule publication<input type="datetime-local" className={inputClass} value={courseDraft.publishAt} onChange={(e) => setCourseDraft({ ...courseDraft, publishAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">Leave empty to publish immediately when enabled.</span></label>
-                    <label className="block text-sm font-medium">Open reviews at (optional)<input type="datetime-local" className={inputClass} value={courseDraft.reviewOpenAt} onChange={(e) => setCourseDraft({ ...courseDraft, reviewOpenAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">Students can review after course completion or after this time, whichever comes first.</span></label>
+                    <label className="block text-sm font-medium">{t("admin.batchStart")}<input required type="datetime-local" className={inputClass} value={courseDraft.kickoffAt} onChange={(e) => updateCourseStart(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{copyAssignmentsFromId ? t("admin.scheduleShiftHelp") : t("admin.scheduleDurationHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.courseEnd")}<input required type="date" min={courseDraft.kickoffAt ? getDhakaDayKey(courseDraft.kickoffAt) : undefined} className={inputClass} value={courseDraft.courseEndAt} onChange={(e) => updateCourseEnd(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.courseEndHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.schedulePublication")}<input type="datetime-local" className={inputClass} value={courseDraft.publishAt} onChange={(e) => setCourseDraft({ ...courseDraft, publishAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.publishImmediatelyHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.reviewOpens")}<input type="datetime-local" className={inputClass} value={courseDraft.reviewOpenAt} onChange={(e) => setCourseDraft({ ...courseDraft, reviewOpenAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.reviewsOpenHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Price<input type="number" min="0" required className={inputClass} value={courseDraft.price} onChange={(e) => setCourseDraft({ ...courseDraft, price: Number(e.target.value) })} /></label>
-                    <label className="block text-sm font-medium">Discount (%)<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.price")}<input type="number" min="0" required className={inputClass} value={courseDraft.price} onChange={(e) => setCourseDraft({ ...courseDraft, price: Number(e.target.value) })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.discount")}<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
                   </div>
-                  <label className="block text-sm font-medium">What students will learn (one outcome per line)<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
-                  <label className="block text-sm font-medium">Course thumbnail Google Drive link (JPG, PNG, WEBP)<input type="url" required inputMode="url" className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
-                  {courseDraft.image ? <Image src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt="Course thumbnail preview" width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
-                  <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>Publish this course{courseDraft.publishAt ? ` on ${new Date(courseDraft.publishAt).toLocaleString()}` : " immediately"}. Uncheck to keep it as a private draft.</span></label>
-                  <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span>Accept new enrollments. Turn this off to close admission while keeping the course page and reviews visible.</span></label>
+                  <label className="block text-sm font-medium">{t("admin.learningOutcomes")}<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
+                  <label className="block text-sm font-medium">{t("admin.thumbnailUrl")} (JPG, PNG, WEBP)<input type="url" required inputMode="url" className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
+                  {courseDraft.image ? <Image src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt={t("admin.thumbnailPreview")} width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>{t("admin.publishCoursePrompt", { date: courseDraft.publishAt ? new Date(courseDraft.publishAt).toLocaleString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka" }) : t("admin.publishImmediately") })} {t("admin.privateDraftHelp")}</span></label>
+                  <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span><strong>{t("admin.acceptEnrollments")}</strong> {t("admin.closeAdmissionsHelp")}</span></label>
                   </section>
                   <section id="course-curriculum" className="scroll-mt-36 space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50/30 p-4 sm:p-5">
                     <div className="mb-1">
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">02 · Learning content</p>
-                      <h3 className="mt-1 text-lg font-bold text-slate-950">Curriculum &amp; PDF notes</h3>
-                      <p className="mt-1 text-sm text-slate-600">Add a chapter or week, then upload notes directly to the lesson students should use them with.</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-cyan-800">02 · {t("admin.learningContent")}</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-950">{t("admin.curriculumNotes")}</h3>
+                      <p className="mt-1 text-sm text-slate-600">{t("admin.curriculumHelp")}</p>
                     </div>
                     <CourseScheduleEditor
                       value={courseDraft.content}
@@ -805,17 +805,17 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       }}
                     />
                   </section>
-                  <Button disabled={busy} type="submit" className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200 sm:w-auto">{busy ? "Saving..." : editingId ? "Save course changes" : "Create course"}</Button>
+                  <Button disabled={busy} type="submit" className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200 sm:w-auto">{busy ? t("admin.savingCourse") : editingId ? t("admin.saveCourseChanges") : t("admin.createCourse")}</Button>
                 </form>
               </Card>
               </div> : null}
               <Card className="p-5 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Course catalog</h2><p className="mt-1 text-sm text-slate-500">Your courses appear here, including unpublished drafts.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>Configure landing page</Button><Button variant="outline" onClick={() => setTab("showcase")}>Manage hero showcase</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />New course</Button></div></div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">{t("admin.courseCatalogTitle")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.courseCatalogDescription")}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setTab("catalog")}>{t("admin.configureLanding")}</Button><Button variant="outline" onClick={() => setTab("showcase")}>{t("admin.manageShowcase")}</Button><Button onClick={startCourseCreation} className="bg-slate-900 text-white"><Plus className="mr-1 h-4 w-4" />{t("admin.newCourse")}</Button></div></div>
                 <div className="space-y-3">
                   {data.courses.length ? data.courses.map((course) => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
-                    <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `Scheduled · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? "Draft — not visible to students" : "Published"}</p></div>
-                    <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => editCourse(course)}>Edit</Button><Button variant="outline" size="sm" onClick={() => duplicateCourse(course)}><Copy className="mr-1 h-4 w-4" />Duplicate</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/courses?id=${encodeURIComponent(course.id)}`, { method: "DELETE" }), "Course deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>
-                  </div>) : <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><p className="mt-3 font-semibold">No courses yet</p><p className="mt-1 text-sm text-slate-500">Create your first course to show it in the catalog.</p><Button className="mt-4 bg-slate-900 text-white" onClick={startCourseCreation}><Plus className="mr-2 h-4 w-4" />Create first course</Button></div>}
+                    <div><p className="font-semibold text-slate-900">{course.title}</p><p className="mt-1 text-xs text-slate-500">{course.studentLevel} · {course.category} · Ref: {getCoursePaymentCode(course.id)} · {course.publishAt && new Date(course.publishAt) > new Date() ? `${t("admin.scheduled")} · ${new Date(course.publishAt).toLocaleString()}` : course.published === false ? t("admin.draftNotVisible") : t("admin.published")}</p></div>
+                    <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => editCourse(course)}>{t("admin.edit")}</Button><Button variant="outline" size="sm" onClick={() => duplicateCourse(course)}><Copy className="mr-1 h-4 w-4" />{t("admin.duplicate")}</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/courses?id=${encodeURIComponent(course.id)}`, { method: "DELETE" }), t("admin.courseDeleted"))}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>
+                  </div>) : <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><p className="mt-3 font-semibold">{t("admin.noCourses")}</p><p className="mt-1 text-sm text-slate-500">{t("admin.createFirstCourseHelp")}</p><Button className="mt-4 bg-slate-900 text-white" onClick={startCourseCreation}><Plus className="mr-2 h-4 w-4" />{t("admin.createFirstCourse")}</Button></div>}
                 </div>
               </Card>
             </div>
@@ -826,46 +826,46 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6">
               <div ref={assignmentFormRef} className={`scroll-mt-24 ${editingAssignmentId ? "rounded-xl border border-cyan-300 bg-cyan-50/40 p-4 dark:border-cyan-700 dark:bg-slate-800/60" : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-bold">{editingAssignmentId ? "Edit assignment" : "Create assignment"}</h2>
-                  {editingAssignmentId ? <span className="rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-semibold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">Editing</span> : null}
+                  <h2 className="text-xl font-bold">{editingAssignmentId ? t("admin.assignment.edit") : t("admin.assignment.create")}</h2>
+                  {editingAssignmentId ? <span className="rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-semibold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">{t("admin.assignment.editing")}</span> : null}
                 </div>
                 <form className="mt-4 space-y-3" onSubmit={createAssignment}>
-                  <label className="block text-sm font-medium">Title<input ref={assignmentTitleRef} required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
-                  <label className="block text-sm font-medium">Instructions<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
-                  <label className="block text-sm font-medium">Course<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Deadline (Dhaka time)<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">Maximum marks<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">Late penalty (%)<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">Deducted once from the marks awarded when submitted after the deadline. Use 0 for no deduction.</span></label></div>
-                  <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? "Save changes" : "Create assignment"}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>Cancel</Button> : null}</div>
+                  <label className="block text-sm font-medium">{t("admin.assignment.title")}<input ref={assignmentTitleRef} required className={inputClass} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label>
+                  <label className="block text-sm font-medium">{t("admin.assignment.instructions")}<textarea required rows={4} className={inputClass} value={assignmentDraft.description} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, description: e.target.value })} /></label>
+                  <label className="block text-sm font-medium">{t("admin.assignment.course")}<select required className={inputClass} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.assignment.deadline")}<input type="datetime-local" required className={inputClass} value={assignmentDraft.dueDate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueDate: e.target.value })} /></label><label className="block text-sm font-medium">{t("admin.assignment.maxMarks")}<input type="number" min="1" step="1" required className={inputClass} value={assignmentDraft.maxMarks} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxMarks: Number(e.target.value) })} /></label><label className="block text-sm font-medium">{t("admin.assignment.latePenalty")}<input type="number" min="0" max="100" step="0.1" required className={inputClass} value={assignmentDraft.latePenaltyPercent} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, latePenaltyPercent: Number(e.target.value) })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.assignment.latePenaltyHelp")}</span></label></div>
+                  <div className="flex gap-2"><Button type="submit" disabled={busy || !data.courses.length} className="bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{editingAssignmentId ? t("admin.assignment.saveChanges") : t("admin.assignment.create")}</Button>{editingAssignmentId ? <Button type="button" variant="outline" onClick={() => { setEditingAssignmentId(null); setAssignmentDraft({ title: "", description: "", courseId: data.courses[0]?.id ?? "", dueDate: "", maxMarks: 100, latePenaltyPercent: 10, maxFileSizeMb: 10 }) }}>{t("admin.assignment.cancel")}</Button> : null}</div>
                 </form>
               </div>
-              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Current assignments</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => {
+              <div className="mt-6 border-t pt-4"><h3 className="font-semibold">{t("admin.assignment.current")}</h3><div className="mt-3 space-y-2">{data.assignments.map((item) => {
                 const isEditing = editingAssignmentId === item.id
-                return <div id={`admin-assignment-${item.id}`} key={item.id} className={`scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 ${isEditing ? "ring-2 ring-cyan-500" : ""}`}><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · Due {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% late deduction · PDF via Google Drive link</p></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => editAssignment(item)}>{isEditing ? "Editing" : "Edit"}</Button><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), "Assignment deleted.")}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>
+                return <div id={`admin-assignment-${item.id}`} key={item.id} className={`scroll-mt-24 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 ${isEditing ? "ring-2 ring-cyan-500" : ""}`}><div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-slate-500">{item.courseTitle} · {t("admin.assignment.due")} {formatDhakaDateTime(item.dueDate)} · {item.latePenaltyPercent}% {t("admin.assignment.lateDeduction")} · {t("admin.assignment.pdfDrive")}</p></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => editAssignment(item)}>{isEditing ? t("admin.assignment.editing") : t("admin.assignment.editAction")}</Button><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/assignments/${item.id}`, { method: "DELETE" }), t("admin.assignment.deleted"))}><Trash2 className="h-4 w-4 text-red-600" /></Button></div></div>
               })}</div></div>
               </Card>
-              <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6"><h2 className="text-xl font-bold">Student submissions</h2><p className="mt-1 text-sm text-slate-500">Review work, assign marks, and provide feedback.</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
+              <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6"><h2 className="text-xl font-bold">{t("admin.assignment.submissions")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.assignment.submissionsHelp")}</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
                 const grade = grades[submission.id] ?? { marks: "", feedback: "" }
                 return <form key={submission.id} onSubmit={(event) => gradeSubmission(event, submission)} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                   <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{submission.assignmentTitle}</p><p className="text-sm text-slate-500">{submission.studentName} · {new Date(submission.submittedAt).toLocaleString()}{submission.isLate ? ` · Late (${submission.latePenaltyPercent ?? 0}% penalty)` : " · On time"}</p></div>{submission.marks !== null ? <span className="h-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">Final · {submission.marks}</span> : <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-200">Needs review</span>}</div>
                   {submission.fileUrl ? <div className="my-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span className="font-semibold text-slate-800">{submission.fileName} · {((submission.fileSize ?? 0) / 1024 / 1024).toFixed(2)} MB</span><a href={submission.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-cyan-800 underline dark:text-cyan-300">Open PDF</a></div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span className="font-semibold text-slate-800">{submission.fileName} · {((submission.fileSize ?? 0) / 1024 / 1024).toFixed(2)} MB</span><a href={submission.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-cyan-800 underline dark:text-cyan-300">{t("admin.assignment.openPdf")}</a></div>
                     <iframe title={`Assignment PDF from ${submission.studentName}`} src={submission.fileUrl} className="h-[560px] w-full border-t border-slate-200 bg-white" />
                   </div> : <p className="my-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{submission.answer || "No PDF file is available for this legacy submission."}</p>}
-                  <div className="grid gap-3 sm:grid-cols-[120px_1fr]"><label className="text-sm font-medium">Raw marks<input required type="number" min="0" max={data.assignments.find((item) => item.id === submission.assignmentId)?.maxMarks ?? 100} step="0.01" className={inputClass} value={grade.marks} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, marks: e.target.value } })} /><span className="mt-1 block text-xs font-normal text-slate-500">Before any late deduction.</span></label><label className="text-sm font-medium">Feedback<textarea rows={2} className={inputClass} value={grade.feedback} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, feedback: e.target.value } })} /></label></div>
+                  <div className="grid gap-3 sm:grid-cols-[120px_1fr]"><label className="text-sm font-medium">{t("admin.assignment.rawMarks")}<input required type="number" min="0" max={data.assignments.find((item) => item.id === submission.assignmentId)?.maxMarks ?? 100} step="0.01" className={inputClass} value={grade.marks} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, marks: e.target.value } })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.assignment.beforePenalty")}</span></label><label className="text-sm font-medium">{t("admin.assignment.feedback")}<textarea rows={2} className={inputClass} value={grade.feedback} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, feedback: e.target.value } })} /></label></div>
                   <Button size="sm" disabled={busy} className="mt-3 bg-slate-900 text-white">Save evaluation</Button>
                 </form>
-                  }) : <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500 dark:bg-slate-800">No student submissions yet.</p>}</div></Card>
+                  }) : <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500 dark:bg-slate-800">{t("admin.students.noSubmissions")}</p>}</div></Card>
             </div>
           ) : null}
 
           {tab === "students" ? (
             <div className="grid items-start gap-6 lg:grid-cols-2">
-              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Manage students</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStudent}>
-                <label className="text-sm font-medium">Full name<input required className={inputClass} value={studentDraft.name} onChange={(e) => setStudentDraft({ ...studentDraft, name: e.target.value })} /></label>
-                <label className="text-sm font-medium">Email<input type="email" required className={inputClass} value={studentDraft.email} onChange={(e) => setStudentDraft({ ...studentDraft, email: e.target.value })} /></label>
-                <label className="text-sm font-medium">Mobile number<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={studentDraft.phoneNumber} onChange={(e) => setStudentDraft({ ...studentDraft, phoneNumber: e.target.value })} /></label>
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-3 text-sm font-semibold text-cyan-900 sm:col-span-2"><Upload aria-hidden="true" className="h-4 w-4" />{studentDraft.profilePicture?.name ?? "Optional profile picture (JPG, PNG, WebP)"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setStudentDraft({ ...studentDraft, profilePicture: event.target.files?.[0] ?? null })} /></label>
-                <label className="text-sm font-medium sm:col-span-2">Temporary password (12+ characters)<input type="password" minLength={12} required className={inputClass} value={studentDraft.password} onChange={(e) => setStudentDraft({ ...studentDraft, password: e.target.value })} /></label>
-                <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white sm:col-span-2"><Plus className="mr-2 h-4 w-4" />Create student account</Button>
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">{t("admin.students.manage")}</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createStudent}>
+                <label className="text-sm font-medium">{t("admin.students.fullName")}<input required className={inputClass} value={studentDraft.name} onChange={(e) => setStudentDraft({ ...studentDraft, name: e.target.value })} /></label>
+                <label className="text-sm font-medium">{t("admin.students.email")}<input type="email" required className={inputClass} value={studentDraft.email} onChange={(e) => setStudentDraft({ ...studentDraft, email: e.target.value })} /></label>
+                <label className="text-sm font-medium">{t("admin.students.mobile")}<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={studentDraft.phoneNumber} onChange={(e) => setStudentDraft({ ...studentDraft, phoneNumber: e.target.value })} /></label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-3 text-sm font-semibold text-cyan-900 sm:col-span-2"><Upload aria-hidden="true" className="h-4 w-4" />{studentDraft.profilePicture?.name ?? t("admin.students.profilePictureOptional")}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setStudentDraft({ ...studentDraft, profilePicture: event.target.files?.[0] ?? null })} /></label>
+                <label className="text-sm font-medium sm:col-span-2">{t("admin.students.temporaryPassword")}<input type="password" minLength={12} required className={inputClass} value={studentDraft.password} onChange={(e) => setStudentDraft({ ...studentDraft, password: e.target.value })} /></label>
+                <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white sm:col-span-2"><Plus className="mr-2 h-4 w-4" />{t("admin.students.createAccount")}</Button>
               </form>
               <div className="mt-5 space-y-2">
                 {data.students.map((student) => (
@@ -876,32 +876,32 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                         {student.profileImage ? <Image src={student.profileImage} alt="" width={32} height={32} unoptimized className="h-8 w-8 rounded-full object-cover" /> : null}
                         <p className="truncate text-sm font-semibold">{student.name}</p>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${student.accountStatus === "APPROVED" ? "bg-emerald-50 text-emerald-700" : student.accountStatus === "PENDING" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}`}>
-                          {student.accountStatus === "APPROVED" ? "Approved" : student.accountStatus === "PENDING" ? "Pending approval" : "Rejected"}
+                          {student.accountStatus === "APPROVED" ? t("admin.students.approved") : student.accountStatus === "PENDING" ? t("admin.students.pendingApproval") : t("admin.students.rejected")}
                         </span>
                       </div>
                       <p className="truncate text-xs text-slate-500">{student.email}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <label aria-label={`Upload profile picture for ${student.name}`} className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><Upload aria-hidden="true" className="h-4 w-4" /><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { void uploadStudentPicture(student.id, event.target.files?.[0]); event.currentTarget.value = "" }} /></label>
-                      {student.accountStatus !== "APPROVED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "APPROVED" }) }), "Student approved. The account can now log in.")}><CheckCircle className="mr-1 h-4 w-4 text-emerald-600" />Approve</Button> : null}
-                      {student.accountStatus !== "REJECTED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "REJECTED" }) }), "Student account rejected.")}><XCircle className="h-4 w-4 text-rose-600" /></Button> : null}
+                      <label aria-label={t("admin.students.uploadProfilePicture", { name: student.name })} className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"><Upload aria-hidden="true" className="h-4 w-4" /><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { void uploadStudentPicture(student.id, event.target.files?.[0]); event.currentTarget.value = "" }} /></label>
+                      {student.accountStatus !== "APPROVED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "APPROVED" }) }), t("admin.students.approveSuccess"))}><CheckCircle className="mr-1 h-4 w-4 text-emerald-600" />{t("admin.students.approve")}</Button> : null}
+                      {student.accountStatus !== "REJECTED" ? <Button variant="outline" size="sm" disabled={busy} onClick={() => runAction(() => api(`/api/admin/students/${student.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountStatus: "REJECTED" }) }), t("admin.students.rejectSuccess"))}><XCircle className="h-4 w-4 text-rose-600" /></Button> : null}
                       <Button variant="outline" size="sm" disabled={busy} onClick={() => setDeletingStudent(deletingStudent?.id === student.id ? null : { id: student.id, name: student.name, password: "", error: "" })}><Trash2 className="h-4 w-4 text-red-600" /></Button>
                     </div>
                   </div>
                   {deletingStudent?.id === student.id ? <form onSubmit={confirmDeleteStudent} className="mt-3 space-y-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900 dark:bg-rose-950/20">
-                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200">Confirm deletion of <strong>{student.name}</strong>. This permanently removes the student account and its records.</p>
-                    <input type="password" required autoComplete="current-password" className={inputClass} placeholder="Enter instructor password" value={deletingStudent.password} onChange={(event) => setDeletingStudent({ ...deletingStudent, password: event.target.value, error: "" })} />
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("admin.students.confirmDelete", { name: student.name })}</p>
+                    <input type="password" required autoComplete="current-password" className={inputClass} placeholder={t("admin.students.enterInstructorPassword")} value={deletingStudent.password} onChange={(event) => setDeletingStudent({ ...deletingStudent, password: event.target.value, error: "" })} />
                     {deletingStudent.error ? <p role="alert" className="text-xs font-semibold text-red-700">{deletingStudent.error}</p> : null}
-                    <div className="flex gap-2"><Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">Confirm delete</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setDeletingStudent(null)}>Cancel</Button></div>
+                    <div className="flex gap-2"><Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">{t("admin.students.confirmDeleteAction")}</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setDeletingStudent(null)}>{t("admin.assignment.cancel")}</Button></div>
                   </form> : null}
                   </div>
                 ))}
               </div>
               </Card>
-              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">Course enrollments</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createEnrollment}>
+              <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">{t("admin.students.courseEnrollments")}</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createEnrollment}>
                 <label className="text-sm font-medium">Student<select required className={inputClass} value={enrollmentDraft.userId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, userId: e.target.value })}><option value="">Choose student</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.email}</option>)}</select></label>
                 <label className="text-sm font-medium">Course<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-                <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />Enroll student</Button>
+                <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />{t("admin.students.enroll")}</Button>
               </form>
               <div className="mt-5 space-y-2">{data.enrollments.map((item) => {
                 const isConfirming = removingEnrollment?.userId === item.userId && removingEnrollment?.courseId === item.courseId
@@ -911,7 +911,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       <div>
                         <p className="text-sm font-semibold">{item.studentName}</p>
                         <p className="text-xs text-slate-500">{item.courseTitle}</p>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Progress: {item.completedLessonCount}/{item.totalLessonCount} lessons · {item.progressPercent}%</p>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t("admin.students.progress")}: {item.completedLessonCount}/{item.totalLessonCount} {t("admin.students.lessons")} · {item.progressPercent}%</p>
                         <div className="mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-cyan-600" style={{ width: `${item.progressPercent}%` }} /></div>
                       </div>
                       <Button
@@ -969,18 +969,18 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "instructors" ? (
             <div className="grid items-start gap-6 lg:grid-cols-2">
               <Card className="p-5 sm:p-6">
-                <h2 className="text-xl font-bold">Manage Admins / Instructors</h2>
-                <p className="mt-1 text-sm text-slate-600">Each account owns the courses it creates and has its own live-class routine.</p>
+                <h2 className="text-xl font-bold">{t("admin.instructors.manage")}</h2>
+                <p className="mt-1 text-sm text-slate-600">{t("admin.instructors.help")}</p>
                 <form className="mt-4 grid gap-3" onSubmit={createInstructor}>
-                  <label className="text-sm font-medium">Full name<input required minLength={2} maxLength={120} className={inputClass} value={instructorDraft.name} onChange={(event) => setInstructorDraft({ ...instructorDraft, name: event.target.value })} /></label>
-                  <label className="text-sm font-medium">Email<input type="email" required maxLength={254} className={inputClass} value={instructorDraft.email} onChange={(event) => setInstructorDraft({ ...instructorDraft, email: event.target.value })} /></label>
-                  <label className="text-sm font-medium">Mobile number<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={instructorDraft.phoneNumber} onChange={(event) => setInstructorDraft({ ...instructorDraft, phoneNumber: event.target.value })} /></label>
-                  <label className="text-sm font-medium">Temporary password (14+ characters)<input type="password" required minLength={14} maxLength={200} autoComplete="new-password" className={inputClass} value={instructorDraft.password} onChange={(event) => setInstructorDraft({ ...instructorDraft, password: event.target.value })} /></label>
-                  <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />Create instructor account</Button>
+                  <label className="text-sm font-medium">{t("admin.instructors.fullName")}<input required minLength={2} maxLength={120} className={inputClass} value={instructorDraft.name} onChange={(event) => setInstructorDraft({ ...instructorDraft, name: event.target.value })} /></label>
+                  <label className="text-sm font-medium">{t("admin.instructors.email")}<input type="email" required maxLength={254} className={inputClass} value={instructorDraft.email} onChange={(event) => setInstructorDraft({ ...instructorDraft, email: event.target.value })} /></label>
+                  <label className="text-sm font-medium">{t("admin.instructors.mobile")}<input type="tel" inputMode="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="01XXXXXXXXX" className={inputClass} value={instructorDraft.phoneNumber} onChange={(event) => setInstructorDraft({ ...instructorDraft, phoneNumber: event.target.value })} /></label>
+                  <label className="text-sm font-medium">{t("admin.instructors.temporaryPassword")}<input type="password" required minLength={14} maxLength={200} autoComplete="new-password" className={inputClass} value={instructorDraft.password} onChange={(event) => setInstructorDraft({ ...instructorDraft, password: event.target.value })} /></label>
+                  <Button type="submit" disabled={busy} className="w-fit bg-slate-900 text-white"><Plus className="mr-2 h-4 w-4" />{t("admin.instructors.create")}</Button>
                 </form>
               </Card>
               <Card className="p-5 sm:p-6">
-                <h2 className="text-xl font-bold">Instructor accounts ({data.instructors.length})</h2>
+                <h2 className="text-xl font-bold">{t("admin.instructors.accounts", { count: data.instructors.length })}</h2>
                 <div className="mt-4 space-y-2">
                   {data.instructors.map((instructor) => (
                     <div key={instructor.id} className="rounded-lg border border-slate-100 p-3">

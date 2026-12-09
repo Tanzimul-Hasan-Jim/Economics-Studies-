@@ -553,6 +553,7 @@ html.dark .site-header .site-brand__tagline { color: #cbd5e1; }
   text-shadow: none;
 }
 .quick-select-card.is-selected { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1px rgba(244,215,127,.55), 0 8px 22px var(--quick-glow); }
+.quick-select-card:focus-visible { outline: 2px solid #f5d987; outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   .quick-select-card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1px rgba(255,255,255,.28), 0 12px 26px var(--quick-glow); }
 }

@@ -18,7 +18,7 @@ export default defineConfig({
   use: {
     baseURL,
     ...devices["Desktop Chrome"],
-    browserName: "chromium",
+    browserName: process.env.PLAYWRIGHT_BROWSER === "firefox" ? "firefox" : process.env.PLAYWRIGHT_BROWSER === "webkit" ? "webkit" : "chromium",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

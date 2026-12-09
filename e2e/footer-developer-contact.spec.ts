@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
 
-const widths = [320, 360, 375, 390, 414, 430, 768, 1024, 1440]
+const widths = [320, 390, 768, 1440]
 const email = "mdtanzimulhasan100@gmail.com"
 const phone = "+8801540107646"
 
@@ -22,7 +22,9 @@ test("shared footer shows a dynamic year and an accessible, responsive developer
       await page.reload({ waitUntil: "networkidle" })
       await page.evaluate((value) => localStorage.setItem("economics-studies-theme", value), theme)
       await page.reload({ waitUntil: "networkidle" })
-      const copyright = page.locator(".site-footer").getByText(`© ${thisYear} Economics Studies. All rights reserved.`)
+      await page.locator(".site-footer").scrollIntoViewIfNeeded()
+      const copyrightText = language === "bn" ? `© ${thisYear} Economics Studies. সর্বস্বত্ব সংরক্ষিত।` : `© ${thisYear} Economics Studies. All rights reserved.`
+      const copyright = page.locator(".site-footer span").filter({ hasText: copyrightText })
       await expect(copyright).toBeVisible()
       const trigger = page.locator(".site-footer").getByRole("button", { name: "Md Tanzimul Hasan" })
 

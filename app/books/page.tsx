@@ -1,6 +1,6 @@
 import { BooksPageContent } from "@/components/books-page-content"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
-import { normalizeAcademicLevel } from "@/lib/academic-level"
+import { countAcademicLevels, normalizeAcademicLevel } from "@/lib/academic-level"
 
 export const dynamic = "force-dynamic"
 
@@ -22,5 +22,6 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
   const visibleBooks = isDemo
     ? demoBooks.filter((book) => matchesLevel(book.level))
     : books
-  return <BooksPageContent books={visibleBooks.map(({ id, title, author, category, level, edition, image, price, discount }) => ({ id, title, author, category, level, edition, image, price, discount }))} isDemo={isDemo} hasUnpublishedBooks={hasUnpublishedBooks} selectedLevel={selectedLevel} />
+  const academicLevelCounts = countAcademicLevels((isDemo ? demoBooks : allBooks.filter((book) => book.published)).map((book) => ({ level: book.level })))
+  return <BooksPageContent books={visibleBooks.map(({ id, title, author, category, level, edition, image, price, discount }) => ({ id, title, author, category, level, edition, image, price, discount }))} isDemo={isDemo} hasUnpublishedBooks={hasUnpublishedBooks} selectedLevel={selectedLevel} academicLevelCounts={academicLevelCounts} />
 }

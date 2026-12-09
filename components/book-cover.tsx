@@ -5,6 +5,7 @@ import { BookOpen } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
+import { useLanguage } from "@/components/language-provider"
 
 type BookCoverProps = {
   title: string
@@ -27,6 +28,7 @@ function coverPalette(level: string) {
 }
 
 export function BookCover({ title, author, category, level, edition, image, isDemo = false, size = "card", displaySize, onIntrinsicSizeChange }: BookCoverProps) {
+  const { t } = useLanguage()
   const [failed, setFailed] = useState(false)
   const imageUrl = googleDriveImageUrlFromShareLink(image) ?? image
   const showImage = Boolean(imageUrl && !failed)
@@ -62,11 +64,11 @@ export function BookCover({ title, author, category, level, edition, image, isDe
             <p className="mt-1 line-clamp-1 text-[9px] text-slate-200">{author}</p>
           </div>
           <span className="relative border-t border-white/20 pt-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-white/70">
-            {level}{edition ? ` · ${edition}` : " · Study guide"}
+            {level}{edition ? ` · ${edition}` : ` · ${t("bookCover.studyGuide")}`}
           </span>
         </div>
       )}
-      {isDemo ? <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-800 shadow">Sample</span> : null}
+      {isDemo ? <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-800 shadow">{t("bookCover.sample")}</span> : null}
     </div>
   )
 }

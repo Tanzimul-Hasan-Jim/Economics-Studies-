@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { cookies } from "next/headers"
-import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, CheckCircle, Clock, MessageCircle, PlayCircle, Star, Users } from "lucide-react"
+import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, CheckCircle, Clock, MessageCircle, Play, PlayCircle, Star, Users } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -84,10 +84,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             </div>
             {isEnrolledStudent ? courseGroupLink ? (
               <a href={courseGroupLink} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#20bd5a]">
-                <MessageCircle aria-hidden="true" className="h-5 w-5" /> কোর্সের WhatsApp গ্রুপে যোগ দিন
-              </a>
+                <MessageCircle aria-hidden="true" className="h-5 w-5" /> {t("course.whatsappJoin")}</a>
             ) : (
-              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">এই course-এর WhatsApp group link admin এখনো যোগ করেননি।</p>
+              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{t("course.whatsappMissing")}</p>
             ) : null}
             <div className="mt-4 flex flex-wrap items-baseline gap-2.5">
               <span className="text-2xl font-black text-white">&#2547; {course.finalPrice.toLocaleString()}</span>
@@ -95,10 +94,10 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               {course.discount > 0 ? <span className="rounded-full bg-emerald-950/70 px-2 py-1 text-xs font-bold text-emerald-300">{t("course.discount", { percent: course.discount })}</span> : null}
             </div>
             <div className="mt-5 grid grid-cols-1 divide-y divide-white/15 rounded-xl border border-white/20 bg-white/[0.03] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-[1fr_1.4fr_1.2fr_0.8fr] lg:divide-x">
-              <div className="flex items-start gap-2.5 p-3"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">ব্যাচ শুরু</p><p className="mt-1 text-sm font-semibold text-slate-100">{course.kickoffAt ? new Date(course.kickoffAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", weekday: "short", day: "numeric", month: "short" }) : course.batch}</p>{course.courseEndAt ? <p className="mt-1 text-[11px] text-slate-300">কোর্স শেষ: {new Date(`${course.courseEndAt}T12:00:00+06:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}</p> : null}</div></div>
-              <div className="flex items-start gap-2.5 p-3 sm:border-l-0"><CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">লাইভ ক্লাস</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100">{course.schedule}</p>{course.liveClassDays?.length ? <p className="mt-1 text-[11px] leading-4 text-slate-300">প্রতি সপ্তাহে: {course.liveClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
-              <div className="flex items-start gap-2.5 p-3"><CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">সাপোর্ট ক্লাস</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100">{course.supportClassSchedule || "সময় পরে জানানো হবে"}</p>{course.supportClassDays?.length ? <p className="mt-1 text-[11px] leading-4 text-slate-300">প্রতি সপ্তাহে: {course.supportClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
-              <div className="flex items-start gap-2.5 p-3"><Users className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">সিট বাকি</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100"><CourseSeatCount courseId={course.id} seatCapacity={course.seatCapacity ?? null} enrolledCount={enrolledCount} /></p></div></div>
+              <div className="flex items-start gap-2.5 p-3"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">{t("catalog.batchStarts")}</p><p className="mt-1 text-sm font-semibold text-slate-100">{course.kickoffAt ? new Date(course.kickoffAt).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", weekday: "short", day: "numeric", month: "short" }) : course.batch}</p>{course.courseEndAt ? <p className="mt-1 text-[11px] text-slate-300">{t("course.courseEnds")} {new Date(`${course.courseEndAt}T12:00:00+06:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}</p> : null}</div></div>
+              <div className="flex items-start gap-2.5 p-3 sm:border-l-0"><CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">{t("course.liveClass")}</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100">{course.schedule}</p>{course.liveClassDays?.length ? <p className="mt-1 text-[11px] leading-4 text-slate-300">{t("course.weekly")} {course.liveClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
+              <div className="flex items-start gap-2.5 p-3"><CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">{t("course.supportClass")}</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100">{course.supportClassSchedule || t("course.schedulePending")}</p>{course.supportClassDays?.length ? <p className="mt-1 text-[11px] leading-4 text-slate-300">{t("course.weekly")} {course.supportClassDays.map((day) => courseWeekdays.find((weekday) => weekday.value === day)?.fullLabel).filter(Boolean).join(", ")}</p> : null}</div></div>
+              <div className="flex items-start gap-2.5 p-3"><Users className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" /><div><p className="text-xs font-bold text-white">{t("course.seatsLeft")}</p><p className="mt-1 text-xs font-semibold leading-4 text-slate-100"><CourseSeatCount courseId={course.id} seatCapacity={course.seatCapacity ?? null} enrolledCount={enrolledCount} /></p></div></div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <div className="[&_button]:min-h-11 [&_button]:rounded-lg [&_button]:bg-amber-400 [&_button]:px-6 [&_button]:py-2.5 [&_button]:text-sm [&_button]:font-black [&_button]:text-slate-950 [&_button]:shadow-md [&_button]:shadow-amber-950/20 [&_button]:transition [&_button]:hover:bg-amber-300"><EnrollButton courseId={course.id} enrollmentOpen={course.enrollmentOpen !== false} /></div>
@@ -107,14 +106,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
 
           <aside className="order-first min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 text-slate-900 shadow-lg dark:border-slate-700 dark:bg-[#192538] dark:text-slate-100 sm:p-3 lg:order-last">
+            {previewLessons.length > 0 ? <h3 className="mb-2 px-1 text-sm font-bold text-slate-900 dark:text-white">{t("course.freeDemoClass")}</h3> : null}
             <div className="group relative aspect-video overflow-hidden rounded-xl bg-slate-950">
               <CourseDemoThumbnail videoId={previewVideoId} course={{ title: course.title, category: course.category, image: course.image }} />
               <div className="absolute inset-0 bg-slate-950/20" />
-              {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label={`Watch ${previewLessons.length} free demo classes`} className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-slate-950/65 px-3 py-2.5 text-xs font-black text-white backdrop-blur-sm transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
-                <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-orange-400 text-white shadow sm:h-9 sm:w-11"><PlayCircle className="h-5 w-5 sm:h-6 sm:w-6" fill="currentColor" /></span>
-                <span>{t("course.freeDemoClass")}</span>
-              </a> : null}
-              {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label="Play the free demo class" className="absolute inset-0 z-10 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-400 text-white shadow-xl ring-4 ring-white/60 transition group-hover:scale-110"><PlayCircle className="h-8 w-8" fill="currentColor" /></span></a> : null}
+              {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label={t("course.freeDemoClass")} className="absolute inset-0 z-10 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B1929] shadow-xl ring-4 ring-white/60 transition group-hover:scale-105"><Play aria-hidden="true" className="ml-0.5 h-5 w-5 fill-current" /></span></a> : null}
             </div>
             <div className="flex items-center justify-between gap-2 px-1 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"><span>{course.category}</span><span className="text-slate-500 dark:text-slate-400">{course.type} · {course.language}</span></div>
             {previewLessons.length ? <p className="border-t border-slate-200 px-1 pt-2 text-[11px] font-semibold text-emerald-800 dark:border-slate-700 dark:text-emerald-300">{t("course.freeDemoAvailable")}</p> : null}
@@ -146,10 +142,10 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.17em] text-emerald-800">{t("course.freeLessonPreviews")}</p>
-              <h2 id="free-preview-heading" className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-slate-100 sm:text-2xl">কোর্সে ভর্তি হওয়ার আগে ক্লাস দেখুন</h2>
-              <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-600 dark:text-slate-300">এই sample class-গুলো সবার জন্য উন্মুক্ত—কোর্সে ভর্তি বা login ছাড়াই দেখতে পারবেন।</p>
+              <h2 id="free-preview-heading" className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-slate-100 sm:text-2xl">{t("course.previewHeading")}</h2>
+              <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-600 dark:text-slate-300">{t("course.previewDescription")}</p>
             </div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"><PlayCircle size={15} />{previewLessons.length}টি free class</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"><PlayCircle size={15} />{t("course.freeClassesCount", { count: previewLessons.length })}</span>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {previewLessons.map((lesson) => {
@@ -157,10 +153,10 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               return embedUrl ? (
                 <article key={`${lesson.moduleTitle}-${lesson.title}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#192538]">
                   <div className="aspect-video bg-slate-950">
-                    <DemoVideoFrame src={embedUrl} title={`${lesson.title} — free course preview`} course={{ title: course.title, category: course.category, image: course.image }} />
+                    <DemoVideoFrame src={embedUrl} title={`${lesson.title} — free course preview`} playLabel={`${t("course.freeDemoClass")}: ${lesson.title}`} course={{ title: course.title, category: course.category, image: course.image }} />
                   </div>
                   <div className="p-3.5 sm:p-4">
-                    <p className="text-xs font-semibold text-emerald-800">{lesson.moduleTitle} · Free preview</p>
+                    <p className="text-xs font-semibold text-emerald-800">{lesson.moduleTitle} · {t("course.freePreview")}</p>
                     <h3 className="mt-1 font-bold leading-6 text-slate-950">{lesson.title}</h3>
                   </div>
                 </article>

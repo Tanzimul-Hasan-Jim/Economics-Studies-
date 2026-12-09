@@ -26,7 +26,7 @@ export function CourseArtwork({ course, className = "", compact = false }: { cou
   const theme = courseThemes.find(({ match }) => match.test(`${course.title} ${course.category}`)) ?? courseThemes[8]
   const Icon = theme.icon
   const image = getImageSource(course.image)
-  const aspectClass = compact ? "aspect-[1.9/1]" : "aspect-video"
+  const aspectClass = compact ? "aspect-[1.62/1] sm:aspect-[1.9/1]" : "aspect-video"
   const compactMinHeight = compact ? "min-h-0" : "min-h-36"
 
   // Preserve the full YouTube thumbnail artwork (including any baked-in text).
@@ -36,7 +36,7 @@ export function CourseArtwork({ course, className = "", compact = false }: { cou
       <div className={`group/course relative isolate ${aspectClass} min-w-0 overflow-hidden bg-slate-950 ${className}`} aria-hidden="true">
         <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="scale-110 object-cover opacity-55 blur-2xl" onError={(event) => { event.currentTarget.hidden = true }} />
         <div className="absolute inset-0 bg-slate-950/20" />
-        <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="z-10 object-contain drop-shadow-xl transition-transform duration-500 group-hover/course:scale-[1.015]" />
+        <Image src={image} alt="" fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="z-10 object-contain drop-shadow-xl" />
       </div>
     )
   }
