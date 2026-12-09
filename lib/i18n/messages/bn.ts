@@ -588,7 +588,7 @@ const bn: Record<keyof typeof en, string> = {
   "assistant.availabilityError": "এআই টিউটরের সচলতা যাচাই করা যায়নি।",
   "assistant.checking": "এআই টিউটরের সচলতা যাচাই করা হচ্ছে…",
   "assistant.unavailableTitle": "এই সুবিধাটি এখনো চালু হয়নি।",
-  "assistant.unavailableDetail": "চ্যাট চালু করতে সার্ভারে GEMINI_API_KEY যোগ করে অ্যাপটি পুনরায় চালু করতে হবে।",
+  "assistant.unavailableDetail": "এই পরিবেশে AI Tutor চালু করতে সাইট প্রশাসককে ডেটাবেস ও Gemini সেটিংস যাচাই করতে হবে।",
   "assistant.conversationLabel": "এআই সহকারীর সঙ্গে কথোপকথন",
   "assistant.chatTitle": "পড়াশোনার কথোপকথন",
   "assistant.chatSubtitle": "প্রকাশিত কোর্সের তথ্যভিত্তিক উত্তর",

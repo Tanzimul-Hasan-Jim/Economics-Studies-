@@ -751,7 +751,7 @@ const en = {
   "assistant.availabilityError": "Assistant availability could not be checked.",
   "assistant.checking": "Checking assistant availability…",
   "assistant.unavailableTitle": "This feature is not enabled yet.",
-  "assistant.unavailableDetail": "The site administrator needs to add GEMINI_API_KEY to the server environment and restart the app before chat can reply.",
+  "assistant.unavailableDetail": "The site administrator needs to enable AI Tutor for this environment and verify its database and Gemini configuration.",
   "assistant.conversationLabel": "AI assistant conversation",
   "assistant.chatTitle": "Study Chat",
   "assistant.chatSubtitle": "Replies grounded in published course information",

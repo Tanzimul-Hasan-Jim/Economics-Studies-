@@ -13,15 +13,27 @@ import { getAssignments } from "@/lib/assignment-store"
 import { getVisibleShowcaseItems } from "@/lib/hero-showcase-data"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
-import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
 import { getAssistantContextNeeds } from "@/lib/assistant-context-policy"
 import { assistantLanguageInstruction, resolveAssistantLanguage } from "@/lib/assistant-language"
+import { getAssistantApiKey, getAssistantModel } from "@/lib/assistant-runtime"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
 export async function GET() {
-  return NextResponse.json({ available: externalSideEffectsAllowed() && Boolean(process.env.GEMINI_API_KEY?.trim()) }, {
+  const configured = Boolean(getAssistantApiKey())
+  let rateLimitReady = false
+  if (configured) {
+    try {
+      const rows = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+        SELECT to_regclass('public.rate_limit_buckets') IS NOT NULL AS ready
+      `
+      rateLimitReady = rows[0]?.ready === true
+    } catch {
+      rateLimitReady = false
+    }
+  }
+  return NextResponse.json({ available: configured && rateLimitReady }, {
     headers: { "Cache-Control": "no-store" },
   })
 }
@@ -179,6 +191,11 @@ async function getStudyContext(userId: string | undefined, role: "STUDENT" | "AD
 }
 
 export async function POST(request: Request) {
+  const apiKey = getAssistantApiKey()
+  if (!apiKey) {
+    return NextResponse.json({ error: "The AI assistant is disabled or not configured for this deployment." }, { status: 503 })
+  }
+
   const user = await getCurrentUser()
   const rateLimitKey = user?.id ?? `guest:${getRequestClientKey(request)}`
   let rate: Awaited<ReturnType<typeof consumeRateLimit>>
@@ -200,17 +217,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Send a valid message to continue the conversation." }, { status: 400 })
   }
 
-  if (!externalSideEffectsAllowed()) {
-    return NextResponse.json({ error: "The AI assistant is disabled outside the production environment." }, { status: 503 })
-  }
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
-  if (!apiKey) {
-    return NextResponse.json({
-      error: "The AI assistant is not configured yet. Add GEMINI_API_KEY to the private .env.local file and restart the server.",
-    }, { status: 503 })
-  }
-
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
+  const model = getAssistantModel()
   const context = await getStudyContext(user?.id, user?.role, parsed.data.messages)
   const responseLanguage = resolveAssistantLanguage(parsed.data.language, parsed.data.messages)
   const systemInstruction = [
