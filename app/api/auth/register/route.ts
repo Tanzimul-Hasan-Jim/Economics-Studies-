@@ -3,7 +3,8 @@ import { z } from "zod"
 
 import { createUser } from "@/lib/auth"
 import { deleteSiteImage, saveSiteImage, SiteImageValidationError, siteImageFilename } from "@/lib/site-image-store"
-import { boundedJsonError, consumeRateLimit, readBoundedJson, requestBodyTooLarge } from "@/lib/request-guards"
+import { boundedJsonError, readBoundedJson, requestBodyTooLarge } from "@/lib/request-guards"
+import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters long."),
@@ -38,8 +39,10 @@ export async function POST(request: Request) {
     }
 
     const { name, email, phoneNumber, password } = parsed.data
-    const rate = consumeRateLimit(`register:${email.toLowerCase()}`, 5, 60 * 60_000)
-    if (!rate.allowed) return NextResponse.json({ error: "Too many sign-up attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
+    const ipRate = await consumeRateLimit(`register:ip:${getRequestClientKey(request)}`, 15, 60 * 60_000)
+    if (!ipRate.allowed) return NextResponse.json({ error: "Too many sign-up attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } })
+    const emailRate = await consumeRateLimit(`register:email:${email.toLowerCase()}`, 5, 60 * 60_000)
+    if (!emailRate.allowed) return NextResponse.json({ error: "Too many sign-up attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(emailRate.retryAfterSeconds) } })
 
     const file = formData?.get("profileImage")
     let profileImage = ""

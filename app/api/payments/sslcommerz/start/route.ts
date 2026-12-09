@@ -9,6 +9,7 @@ import { createPaymentRequest, getPaymentReviewMode } from "@/lib/payment-store"
 import { prisma } from "@/lib/prisma"
 import { getSslCommerzSiteUrl, sslCommerzConfigured, sslCommerzGatewayUrl } from "@/lib/sslcommerz"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit } from "@/lib/shared-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -17,6 +18,13 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in before paying." }, { status: 401 })
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
+  try {
+    const rate = await consumeRateLimit(`payment-start:${user.id}`, 5, 10 * 60_000)
+    if (!rate.allowed) return NextResponse.json({ error: "Too many checkout attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
+  } catch (error) {
+    console.error("Payment checkout rate limiter is unavailable.", error)
+    return NextResponse.json({ error: "Checkout is temporarily unavailable. Please try again shortly." }, { status: 503 })
+  }
   const reviewMode = await getPaymentReviewMode()
   if (reviewMode !== "gateway" && reviewMode !== "both") return NextResponse.json({ error: "Online gateway checkout is currently switched off." }, { status: 409 })
   if (!sslCommerzConfigured()) return NextResponse.json({ error: "The administrator has not configured the payment gateway yet." }, { status: 503 })

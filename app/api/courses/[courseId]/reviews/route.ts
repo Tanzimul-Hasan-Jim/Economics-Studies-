@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { revalidateTag } from "next/cache"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 
@@ -97,6 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cou
       update: {},
     })
     const review = await prisma.courseReview.create({ data: { userId: user.id, courseId, ...parsed.data } })
+    revalidateTag("public-courses")
     revalidatePath(`/learn/${courseId}`)
     revalidatePath(`/courses/${courseId}`)
     return NextResponse.json({

@@ -14,6 +14,8 @@ export async function GET() {
 export async function PUT(request: Request) {
   const user = await getCurrentUser(); if (!user) return NextResponse.json({ error: "Sign in." }, { status: 401 }); if (user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
   const parsed = z.object({ id: z.string().uuid(), decision: z.enum(["approved", "rejected"]) }).safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: "Choose a valid order and decision." }, { status: 400 })
-  const order = await prisma.bookOrder.findUnique({ where: { id: parsed.data.id } }); if (!order || order.status !== "pending") return NextResponse.json({ error: "Pending book order not found." }, { status: 404 })
-  const updated = await prisma.bookOrder.update({ where: { id: order.id }, data: { status: parsed.data.decision, reviewedAt: new Date(), reviewedBy: user.id } }); return NextResponse.json({ success: true, order: updated })
+  const updated = await prisma.bookOrder.updateMany({ where: { id: parsed.data.id, status: "pending" }, data: { status: parsed.data.decision, reviewedAt: new Date(), reviewedBy: user.id } })
+  if (!updated.count) return NextResponse.json({ error: "Pending book order not found or already reviewed." }, { status: 409 })
+  const order = await prisma.bookOrder.findUnique({ where: { id: parsed.data.id } })
+  return NextResponse.json({ success: true, order })
 }

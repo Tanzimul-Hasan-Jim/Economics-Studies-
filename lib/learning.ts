@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { revalidateTag, unstable_cache } from "next/cache"
 
 import { getCourses } from "@/lib/course-store"
 import type { CourseMaterial } from "@/lib/course-store"
@@ -146,15 +147,25 @@ function isFuture(value?: string) {
 }
 
 export async function removeUserEnrollment(userId: string, courseId: string) {
-  await prisma.enrollment.deleteMany({ where: { userId, courseId } })
+  const result = await prisma.enrollment.deleteMany({ where: { userId, courseId } })
+  if (result.count) revalidateTag("course-enrollment-counts")
 }
 
+async function loadCourseEnrollmentCounts(): Promise<Array<[string, number]>> {
+  const rows = await prisma.enrollment.groupBy({
+    by: ["courseId"],
+    _count: { _all: true },
+  })
+  return rows.map((row) => [row.courseId, row._count._all])
+}
+
+const getCachedCourseEnrollmentCounts = unstable_cache(loadCourseEnrollmentCounts, ["course-enrollment-counts-v1"], {
+  revalidate: 60,
+  tags: ["course-enrollment-counts"],
+})
+
 export async function getCourseEnrollmentCounts(): Promise<Map<string, number>> {
-  const counts = new Map<string, number>()
-  for (const enrollment of await prisma.enrollment.findMany()) {
-    counts.set(enrollment.courseId, (counts.get(enrollment.courseId) ?? 0) + 1)
-  }
-  return counts
+  return new Map(await getCachedCourseEnrollmentCounts())
 }
 
 export async function getUserEnrollments(userId: string) {
@@ -171,6 +182,7 @@ export async function getCourseEnrollments(courseId: string) {
 
 export async function enrollUser(userId: string, courseId: string) {
   const enrollment = await prisma.enrollment.upsert({ where: { userId_courseId: { userId, courseId } }, create: { userId, courseId }, update: {} })
+  revalidateTag("course-enrollment-counts")
   return { ...enrollment, createdAt: enrollment.createdAt.toISOString(), completedAt: enrollment.completedAt?.toISOString() }
 }
 

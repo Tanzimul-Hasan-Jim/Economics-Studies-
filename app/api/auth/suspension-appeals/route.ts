@@ -4,7 +4,8 @@ import { z } from "zod"
 
 import { verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { boundedJsonError, consumeRateLimit, readBoundedJson } from "@/lib/request-guards"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 
 export const dynamic = "force-dynamic"
@@ -20,8 +21,10 @@ export async function POST(request: Request) {
   const parsed = z.object({ email: z.string().trim().email(), password: z.string().min(6), agreementAccepted: z.literal(true) }).safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: "Confirm the device agreement and enter your sign-in details." }, { status: 400 })
   const email = parsed.data.email.toLowerCase()
-  const rate = consumeRateLimit(`suspension-appeal:${email}`, 5, 15 * 60_000)
-  if (!rate.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 })
+  const ipRate = await consumeRateLimit(`suspension-appeal:ip:${getRequestClientKey(request)}`, 15, 15 * 60_000)
+  if (!ipRate.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } })
+  const emailRate = await consumeRateLimit(`suspension-appeal:email:${email}`, 5, 15 * 60_000)
+  if (!emailRate.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429, headers: { "Retry-After": String(emailRate.retryAfterSeconds) } })
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user || user.role !== "STUDENT" || !(await verifyPassword(parsed.data.password, user.passwordHash))) return NextResponse.json({ error: "Could not verify this student account." }, { status: 401 })
   if (!user.suspendedUntil || user.suspendedUntil <= new Date()) return NextResponse.json({ error: "This account is not currently suspended. Please sign in again." }, { status: 409 })

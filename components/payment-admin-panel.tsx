@@ -45,7 +45,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [settings, setSettings] = useState<PaymentSettings>(emptySettings)
   const [requests, setRequests] = useState<PaymentRequest[]>([])
   const [showArchived, setShowArchived] = useState(false)
@@ -231,7 +231,7 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       <p className="mt-1 text-sm leading-6 text-slate-600">{t("admin.paymentAdmin.sendMoneyHelp")}</p>
       <form className="mt-5 space-y-4" onSubmit={saveSettings}>
         <div className="grid gap-4 md:grid-cols-3">
-          {paymentProviders.map((provider) => <label key={provider} className="block text-sm font-semibold text-slate-700">{paymentProviderLabels[provider]} Send Money number<input inputMode="tel" autoComplete="off" maxLength={40} className={inputClass} value={settings[provider].number} onChange={(event) => setSettings((current) => ({ ...current, [provider]: { ...current[provider], number: event.target.value } }))} placeholder="01XXXXXXXXX" /></label>)}
+          {paymentProviders.map((provider) => <label key={provider} className="block text-sm font-semibold text-slate-700">{paymentProviderLabels[provider]} {t("admin.paymentAdmin.sendMoneyNumber")}<input inputMode="tel" autoComplete="off" maxLength={40} className={inputClass} value={settings[provider].number} onChange={(event) => setSettings((current) => ({ ...current, [provider]: { ...current[provider], number: event.target.value } }))} placeholder="01XXXXXXXXX" /></label>)}
         </div>
         <Button type="submit" disabled={busy} className="bg-slate-950 text-white"><CreditCard className="mr-2 h-4 w-4" />{t("admin.paymentAdmin.saveNumbers")}</Button>
       </form>
@@ -242,10 +242,10 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           {paymentProviders.map((provider) => <div key={provider} className="rounded-xl border border-slate-200 p-4">
             <p className="font-semibold text-slate-900">{paymentProviderLabels[provider]}</p>
-            {settings[provider].qrKey ? <Image src={`/api/payment-qr/${provider}?v=${encodeURIComponent(settings[provider].qrKey)}`} alt={`${paymentProviderLabels[provider]} QR code preview`} width={144} height={144} className="mt-3 h-36 w-36 rounded-lg border border-slate-200 bg-white object-contain p-2" /> : <p className="mt-3 text-sm text-slate-500">No QR uploaded</p>}
+            {settings[provider].qrKey ? <Image src={`/api/payment-qr/${provider}?v=${encodeURIComponent(settings[provider].qrKey)}`} alt={t("admin.paymentAdmin.qrPreview", { provider: paymentProviderLabels[provider] })} width={144} height={144} className="mt-3 h-36 w-36 rounded-lg border border-slate-200 bg-white object-contain p-2" /> : <p className="mt-3 text-sm text-slate-500">{t("admin.paymentAdmin.noQr")}</p>}
             <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-cyan-300 bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100">
               {uploadingProvider === provider ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Upload QR
+              {t("admin.paymentAdmin.uploadQr")}
               <input type="file" accept="image/png,image/jpeg" disabled={uploadingProvider !== null} className="sr-only" onChange={(event) => { void uploadQr(provider, event.target.files?.[0]); event.currentTarget.value = "" }} />
             </label>
           </div>)}
@@ -258,8 +258,8 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       <p className="mt-1 text-sm text-slate-500">{t("admin.paymentAdmin.smsWarning")}</p>
       <div className="mt-4 space-y-2">
         {smsReceipts.length ? smsReceipts.map((receipt) => <div key={receipt.transactionId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
-          <div><p className="font-semibold text-slate-900">{paymentProviderLabels[receipt.provider]} · <span className="font-mono">{receipt.transactionId}</span></p><p className="mt-1 text-slate-600">{receipt.matchedRequestId ? `${receipt.studentName} · ${receipt.courseTitle}` : "No matching pending request"} · SMS sender {receipt.senderId}</p></div>
-          <div className="text-right"><p className="font-bold text-slate-900">৳ {receipt.amount.toLocaleString()}</p><p className="text-xs text-slate-500">{new Date(receipt.receivedAt).toLocaleString()}</p></div>
+          <div><p className="font-semibold text-slate-900">{paymentProviderLabels[receipt.provider]} · <span className="font-mono">{receipt.transactionId}</span></p><p className="mt-1 text-slate-600">{receipt.matchedRequestId ? `${receipt.studentName} · ${receipt.courseTitle}` : t("admin.paymentAdmin.noMatchingRequest")} · {t("admin.paymentAdmin.smsSender")} {receipt.senderId}</p></div>
+          <div className="text-right"><p className="font-bold text-slate-900">৳ {receipt.amount.toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</p><p className="text-xs text-slate-500">{new Date(receipt.receivedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</p></div>
         </div>) : <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">{t("admin.paymentAdmin.emptyActive")}</p>}
       </div>
     </Card>
@@ -274,19 +274,19 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       </div>
       <div className="mt-5 space-y-3">
         {sortedRequests.length ? sortedRequests.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4">
-          {duplicateTransactionIds.has(item.transactionId.trim().toUpperCase()) ? <p role="alert" className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">সতর্কতা: এই TrxID আরেকটি payment request-এও আছে। payment statement যাচাই ছাড়া কোনো request approve করবেন না।</p> : null}
+          {duplicateTransactionIds.has(item.transactionId.trim().toUpperCase()) ? <p role="alert" className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{t("admin.paymentAdmin.duplicateWarning")}</p> : null}
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950">{item.courseTitle}</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.archivedAt ? "bg-slate-200 text-slate-700" : item.status === "pending" ? "bg-amber-100 text-amber-900" : item.status === "approved" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-900"}`}>{item.archivedAt ? "Archived" : item.status}</span></div><p className="mt-1 text-sm text-slate-600">{item.studentName} · {item.studentEmail || "No account email"}</p>{item.archivedAt ? <p className="mt-1 text-xs text-slate-500">Archived {new Date(item.archivedAt).toLocaleString()}</p> : null}</div>
-            <p className="text-lg font-black text-slate-950">৳ {item.amount.toLocaleString()}</p>
+            <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950">{item.courseTitle}</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.archivedAt ? "bg-slate-200 text-slate-700" : item.status === "pending" ? "bg-amber-100 text-amber-900" : item.status === "approved" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-900"}`}>{item.archivedAt ? t("admin.paymentAdmin.status.archived") : t(`admin.paymentAdmin.status.${item.status}`)}</span></div><p className="mt-1 text-sm text-slate-600">{item.studentName} · {item.studentEmail || t("admin.paymentAdmin.noAccountEmail")}</p>{item.archivedAt ? <p className="mt-1 text-xs text-slate-500">{t("admin.paymentAdmin.archivedAt")} {new Date(item.archivedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</p> : null}</div>
+            <p className="text-lg font-black text-slate-950">৳ {item.amount.toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</p>
           </div>
           <dl className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-slate-500">Payment method</dt><dd className="font-semibold text-slate-900">{paymentProviderLabels[item.provider]}</dd></div>
-            {item.provider === "sslcommerz" ? <div><dt className="text-xs text-slate-500">Gateway verification</dt><dd className={`font-semibold ${item.gatewayVerifiedAt ? "text-emerald-800" : "text-amber-800"}`}>{item.gatewayVerifiedAt ? `Verified${item.gatewayPaymentChannel ? ` · ${item.gatewayPaymentChannel}` : ""}` : "Waiting for provider confirmation"}</dd></div> : null}
-            <div><dt className="text-xs text-slate-500">Submitted</dt><dd className="font-semibold text-slate-900">{new Date(item.submittedAt).toLocaleString()}</dd></div>
-            {item.reviewedAt ? <div><dt className="text-xs text-slate-500">{item.status === "approved" ? "Approved by" : "Reviewed by"}</dt><dd className="font-semibold text-slate-900">{item.reviewedByName || "Former admin"} · {new Date(item.reviewedAt).toLocaleString()}</dd></div> : null}
-            <div><dt className="text-xs text-slate-500">{item.provider === "sslcommerz" ? "Merchant transaction" : "TrxID"}</dt><dd className={`break-all font-mono font-semibold ${duplicateTransactionIds.has(item.transactionId.trim().toUpperCase()) ? "text-red-700" : "text-slate-900"}`}>{item.transactionId}</dd></div>
-            {item.provider !== "sslcommerz" ? <div><dt className="text-xs text-slate-500">Sender mobile number</dt><dd className="font-semibold text-slate-900">{item.senderNumber || "Not provided (older request)"}</dd></div> : null}
-            <div><dt className="text-xs text-slate-500">Reference · expected {getCoursePaymentCode(item.courseId)}</dt><dd className={`break-all font-mono font-bold ${item.reference.toUpperCase() === getCoursePaymentCode(item.courseId) ? "text-emerald-800" : "text-red-700"}`}>{item.reference}</dd></div>
+            <div><dt className="text-xs text-slate-500">{t("admin.paymentAdmin.paymentMethod")}</dt><dd className="font-semibold text-slate-900">{paymentProviderLabels[item.provider]}</dd></div>
+            {item.provider === "sslcommerz" ? <div><dt className="text-xs text-slate-500">{t("admin.paymentAdmin.gatewayVerification")}</dt><dd className={`font-semibold ${item.gatewayVerifiedAt ? "text-emerald-800" : "text-amber-800"}`}>{item.gatewayVerifiedAt ? `${t("admin.paymentAdmin.verified")}${item.gatewayPaymentChannel ? ` · ${item.gatewayPaymentChannel}` : ""}` : t("admin.paymentAdmin.waitingConfirmation")}</dd></div> : null}
+            <div><dt className="text-xs text-slate-500">{t("admin.paymentAdmin.submitted")}</dt><dd className="font-semibold text-slate-900">{new Date(item.submittedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</dd></div>
+            {item.reviewedAt ? <div><dt className="text-xs text-slate-500">{t(item.status === "approved" ? "admin.paymentAdmin.approvedBy" : "admin.paymentAdmin.reviewedBy")}</dt><dd className="font-semibold text-slate-900">{item.reviewedByName || t("admin.paymentAdmin.formerAdmin")} · {new Date(item.reviewedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-US")}</dd></div> : null}
+            <div><dt className="text-xs text-slate-500">{t(item.provider === "sslcommerz" ? "admin.paymentAdmin.merchantTransaction" : "admin.paymentAdmin.transactionId")}</dt><dd className={`break-all font-mono font-semibold ${duplicateTransactionIds.has(item.transactionId.trim().toUpperCase()) ? "text-red-700" : "text-slate-900"}`}>{item.transactionId}</dd></div>
+            {item.provider !== "sslcommerz" ? <div><dt className="text-xs text-slate-500">{t("admin.paymentAdmin.senderMobile")}</dt><dd className="font-semibold text-slate-900">{item.senderNumber || t("admin.paymentAdmin.noSenderNumber")}</dd></div> : null}
+            <div><dt className="text-xs text-slate-500">{t("admin.paymentAdmin.reference", { reference: getCoursePaymentCode(item.courseId) })}</dt><dd className={`break-all font-mono font-bold ${item.reference.toUpperCase() === getCoursePaymentCode(item.courseId) ? "text-emerald-800" : "text-red-700"}`}>{item.reference}</dd></div>
           </dl>
           {!item.archivedAt ? <div className="mt-3 flex flex-wrap gap-2">
             {item.status === "pending" ? <><Button type="button" disabled={busy || duplicateTransactionIds.has(item.transactionId.trim().toUpperCase())} onClick={() => void review(item, "approved")} className="bg-emerald-700 text-white hover:bg-emerald-800"><Check className="mr-2 h-4 w-4" />{t("admin.paymentAdmin.approve")}</Button><Button type="button" disabled={busy} onClick={() => void review(item, "rejected")} variant="outline" className="border-red-200 text-red-700 hover:bg-red-50"><X className="mr-2 h-4 w-4" />{t("admin.paymentAdmin.reject")}</Button></> : null}

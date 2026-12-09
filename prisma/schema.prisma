@@ -344,10 +344,22 @@ model NotificationDelivery {
 }
 
 model EmailDelivery {
-  eventKey String   @id @map("event_key") @db.VarChar(200)
-  sentAt   DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+  eventKey  String    @id @map("event_key") @db.VarChar(200)
+  sentAt    DateTime  @default(now()) @map("sent_at") @db.Timestamptz(3)
+  status    String    @default("sent") @db.VarChar(12)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
 
   @@map("email_deliveries")
+}
+
+model RateLimitBucket {
+  key       String   @id @db.VarChar(64)
+  count     Int
+  resetAt   DateTime @map("reset_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
 }
 
 model PasswordResetRequest {

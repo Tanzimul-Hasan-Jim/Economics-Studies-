@@ -6,7 +6,7 @@ const widths = [320, 390, 768, 1440]
 const email = "mdtanzimulhasan100@gmail.com"
 const phone = "+8801540107646"
 
-test("shared footer shows a dynamic year and an accessible, responsive developer contact profile", async ({ page, context }) => {
+test("shared footer shows a dynamic year and an accessible, responsive developer contact profile", async ({ page, context, browserName }) => {
   test.setTimeout(120_000)
   const screenshotDir = path.resolve("docs/screenshots/developer-contact-after")
   await mkdir(screenshotDir, { recursive: true })
@@ -57,13 +57,35 @@ test("shared footer shows a dynamic year and an accessible, responsive developer
         }
 
         if (language === "en" && theme === "light" && width === 1440) {
-          const origin = new URL(page.url()).origin
-          await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+          if (browserName === "chromium") {
+            const origin = new URL(page.url()).origin
+            await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+          } else {
+            // Firefox and WebKit do not expose Chromium's clipboard permission
+            // names through Playwright. Keep the UI contract covered there;
+            // Chromium below verifies the actual clipboard integration.
+            await page.evaluate(() => {
+              const writes: string[] = []
+              Object.defineProperty(navigator, "clipboard", {
+                configurable: true,
+                value: { writeText: async (value: string) => { writes.push(value) } },
+              })
+              Object.defineProperty(window, "__qaClipboardWrites", { configurable: true, value: writes })
+            })
+          }
           await dialog.getByRole("button", { name: "Copy email address" }).click()
-          await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(email)
+          if (browserName === "chromium") {
+            await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(email)
+          } else {
+            await expect.poll(() => page.evaluate(() => (window as Window & { __qaClipboardWrites?: string[] }).__qaClipboardWrites)).toEqual([email])
+          }
           await expect(dialog.getByRole("status")).toContainText("Email address copied")
           await dialog.getByRole("button", { name: "Copy phone number" }).click()
-          await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(phone)
+          if (browserName === "chromium") {
+            await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(phone)
+          } else {
+            await expect.poll(() => page.evaluate(() => (window as Window & { __qaClipboardWrites?: string[] }).__qaClipboardWrites)).toEqual([email, phone])
+          }
           await expect(dialog.getByRole("status")).toContainText("Phone number copied")
         }
 

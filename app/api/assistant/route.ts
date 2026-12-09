@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma"
 import { getAssignments } from "@/lib/assignment-store"
 import { getVisibleShowcaseItems } from "@/lib/hero-showcase-data"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
 import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
 import { getAssistantContextNeeds } from "@/lib/assistant-context-policy"
 import { assistantLanguageInstruction, resolveAssistantLanguage } from "@/lib/assistant-language"
@@ -34,28 +35,6 @@ const requestSchema = z.object({
   messages: z.array(messageSchema).min(1).max(12),
   language: z.enum(["en", "bn", "auto"]).optional(),
 })
-
-const requestsPerMinute = 10
-const requestWindowMs = 60_000
-const requestsByUser = new Map<string, number[]>()
-
-function isRateLimited(userId: string) {
-  const now = Date.now()
-  const recentRequests = (requestsByUser.get(userId) ?? []).filter((timestamp) => now - timestamp < requestWindowMs)
-  if (recentRequests.length >= requestsPerMinute) {
-    requestsByUser.set(userId, recentRequests)
-    return true
-  }
-  recentRequests.push(now)
-  requestsByUser.set(userId, recentRequests)
-
-  if (requestsByUser.size > 500) {
-    for (const [id, timestamps] of requestsByUser) {
-      if (!timestamps.some((timestamp) => now - timestamp < requestWindowMs)) requestsByUser.delete(id)
-    }
-  }
-  return false
-}
 
 async function getStudyContext(userId: string | undefined, role: "STUDENT" | "ADMIN" | undefined, messages: Array<{ content: string }>) {
   const needs = getAssistantContextNeeds(messages)
@@ -201,11 +180,15 @@ async function getStudyContext(userId: string | undefined, role: "STUDENT" | "AD
 
 export async function POST(request: Request) {
   const user = await getCurrentUser()
-  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-  const rateLimitKey = user?.id ?? `guest:${request.headers.get("x-real-ip") ?? forwardedFor ?? "shared"}`
-  if (isRateLimited(rateLimitKey)) {
-    return NextResponse.json({ error: "You have reached the assistant's short-term message limit. Please try again in a minute." }, { status: 429 })
+  const rateLimitKey = user?.id ?? `guest:${getRequestClientKey(request)}`
+  let rate: Awaited<ReturnType<typeof consumeRateLimit>>
+  try {
+    rate = await consumeRateLimit(`assistant:${rateLimitKey}`, 10, 60_000)
+  } catch (error) {
+    console.error("AI Tutor rate limiter is unavailable.", error)
+    return NextResponse.json({ error: "The AI Tutor is temporarily unavailable. Please try again shortly." }, { status: 503 })
   }
+  if (!rate.allowed) return NextResponse.json({ error: "You have reached the assistant's short-term message limit. Please try again in a minute." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
   const body = await readBoundedJson(request, 20_000)
   if (!body.ok) {
     if (body.reason === "too_large") return NextResponse.json({ error: "This conversation is too long. Start a new chat and try again." }, { status: 413 })

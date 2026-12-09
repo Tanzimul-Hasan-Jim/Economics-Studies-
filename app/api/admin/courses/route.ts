@@ -4,6 +4,7 @@ import { z } from "zod"
 import { isGoogleDriveImageShareLink } from "@/lib/google-drive"
 
 import { getCurrentUser } from "@/lib/auth"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { courses as catalogCourses } from "@/lib/site-data"
 import { deleteOwnedCourse, getCourses, isWhatsAppGroupInviteUrl, localizedCourseContentSchema, saveOwnedCourse, type ManagedCourse } from "@/lib/course-store"
 import { dispatchCourseNotifications } from "@/lib/course-notifications"
@@ -178,8 +179,12 @@ export async function POST(request: Request) {
   if (denied) return denied
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
-  const body: unknown = await request.json()
-  const parsed = courseSchema.safeParse(body)
+  const body = await readBoundedJson(request, 4 * 1024 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const parsed = courseSchema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
   const driveFileError = await validateDriveCourseFiles(parsed.data)
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
@@ -246,8 +251,12 @@ export async function PUT(request: Request) {
   if (denied) return denied
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
-  const body = await request.json().catch(() => null) as unknown
-  const envelope = z.object({ id: z.string().min(1), course: courseSchema }).safeParse(body)
+  const body = await readBoundedJson(request, 4 * 1024 * 1024)
+  if (!body.ok) {
+    const error = boundedJsonError(body)
+    return NextResponse.json({ error: error.message }, { status: error.status })
+  }
+  const envelope = z.object({ id: z.string().min(1), course: courseSchema }).safeParse(body.value)
   if (!envelope.success) return NextResponse.json({ error: envelope.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
   const driveFileError = await validateDriveCourseFiles(envelope.data.course)
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
@@ -288,6 +297,12 @@ export async function PUT(request: Request) {
   }
   const saved = await saveOwnedCourse(allCourses[index], user.id)
   if (saved.notOwner) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  if (saved.quizAttemptConflict) {
+    const isBengali = /(?:^|;\s*)economics-language=bn(?:;|$)/.test(request.headers.get("cookie") ?? "")
+    return NextResponse.json({ error: isBengali
+      ? "এই অধ্যায়ে শিক্ষার্থীর কুইজ প্রচেষ্টা রয়েছে। প্রচেষ্টা ও ফল অক্ষুণ্ণ রাখতে কুইজ-সংযুক্ত অধ্যায়ের ক্রম পরিবর্তন করা যাবে না।"
+      : "Students have quiz attempts for this chapter. Its quiz order or content cannot change, so their attempts and results stay linked correctly.", code: "QUIZ_ATTEMPT_INTEGRITY" }, { status: 409 })
+  }
   if (saved.conflict) return NextResponse.json({ error: formatLiveClassConflict(saved.conflict) }, { status: 409 })
   let notificationWarning = ""
   try {

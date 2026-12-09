@@ -2,6 +2,7 @@ import { defaultLandingPageSettings, landingPageSchema, type LandingPageSettings
 import { normalizeAcademicLevel } from "@/lib/academic-level"
 import { assertBookAcademicLevels } from "@/lib/book-academic-level-policy"
 import { prisma } from "@/lib/prisma"
+import { revalidateTag, unstable_cache } from "next/cache"
 
 function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSettings {
   return {
@@ -13,9 +14,18 @@ function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSet
   }
 }
 
-export async function getLandingPageSettings(): Promise<LandingPageSettings> {
+async function loadLandingPageSettings(): Promise<LandingPageSettings> {
   const config = await prisma.landingPageConfiguration.findUnique({ where: { id: 1 } })
   return config ? normalizeKnownBookLevels(landingPageSchema.parse(config.settings)) : defaultLandingPageSettings
+}
+
+const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v1"], {
+  revalidate: 60,
+  tags: ["landing-settings"],
+})
+
+export async function getLandingPageSettings(): Promise<LandingPageSettings> {
+  return getCachedLandingPageSettings()
 }
 
 export async function saveLandingPageSettings(settings: LandingPageSettings): Promise<LandingPageSettings> {
@@ -24,5 +34,6 @@ export async function saveLandingPageSettings(settings: LandingPageSettings): Pr
   assertBookAcademicLevels(settings.books, previousBooks)
 
   await prisma.landingPageConfiguration.upsert({ where: { id: 1 }, create: { id: 1, settings: settings as never }, update: { settings: settings as never } })
+  revalidateTag("landing-settings")
   return getLandingPageSettings()
 }

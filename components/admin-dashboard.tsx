@@ -498,18 +498,55 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, successMessage)
   }
 
-  async function uploadMaterial(file?: File, rethrow = false) {
+  async function uploadMaterial(file?: File, rethrow = false, onProgress?: (percent: number) => void) {
     if (!file) return
     setBusy(true)
     setError("")
+    let pendingFilename = ""
     try {
-      const form = new FormData()
-      form.set("file", file)
-      const material = await api<{ name: string; url: string; type: string }>("/api/admin/upload", { method: "POST", body: form })
+      const upload = await api<{
+        filename: string
+        upload: { method: "PUT"; url: string; headers?: Record<string, string> } | { method: "POST"; url: string; fields: Record<string, string> }
+      }>("/api/admin/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
+      })
+      pendingFilename = upload.filename
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open(upload.upload.method, upload.upload.url)
+        if (upload.upload.method === "PUT") {
+          for (const [key, value] of Object.entries(upload.upload.headers ?? {})) xhr.setRequestHeader(key, value)
+        }
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) onProgress?.(Math.min(100, Math.round(event.loaded / event.total * 100)))
+        }
+        xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("The storage provider rejected the upload."))
+        xhr.onerror = () => reject(new Error("The storage provider could not be reached."))
+        xhr.onabort = () => reject(new Error("The upload was interrupted."))
+        if (upload.upload.method === "POST") {
+          const form = new FormData()
+          for (const [key, value] of Object.entries(upload.upload.fields)) form.append(key, value)
+          form.append("file", file)
+          xhr.send(form)
+        } else {
+          xhr.send(file)
+        }
+      })
+      const completeUpload = () => api<{ name: string; url: string; type: string }>("/api/admin/upload/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: upload.filename }),
+      })
+      let material: { name: string; url: string; type: string }
+      try { material = await completeUpload() } catch { material = await completeUpload() }
+      onProgress?.(100)
       return material
     } catch (cause) {
-      showError(cause)
+      if (pendingFilename) await fetch(`/api/admin/upload?filename=${encodeURIComponent(pendingFilename)}`, { method: "DELETE" }).catch(() => undefined)
       if (rethrow) throw cause
+      showError(cause)
       return undefined
     } finally {
       setBusy(false)
@@ -613,14 +650,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     event.preventDefault()
     await runAction(() => api("/api/admin/enrollments", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enrollmentDraft),
-    }), "Student enrolled.")
+    }), t("admin.students.enrolledSuccess"))
   }
 
   async function confirmRemoveEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!removingEnrollment) return
     if (!removingEnrollment.password) {
-      setRemovingEnrollment({ ...removingEnrollment, error: "Enter your instructor password to remove this student." })
+      setRemovingEnrollment({ ...removingEnrollment, error: t("admin.students.enterInstructorPassword") })
       return
     }
     setBusy(true)
@@ -797,8 +834,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       value={courseDraft.content}
                       kickoffAt={courseDraft.kickoffAt}
                       onChange={updateCourseContent}
-                      onUpload={async (file) => {
-                        const uploaded = await uploadMaterial(file, true)
+                      onUpload={async (file, onProgress) => {
+                        const uploaded = await uploadMaterial(file, true, onProgress)
                         if (!uploaded) throw new Error("Choose a file to upload.")
                         setNotice(`${uploaded.name} uploaded. Save the course to keep the change.`)
                         return uploaded
@@ -845,13 +882,13 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               <Card className="p-5 text-slate-900 dark:text-slate-100 sm:p-6"><h2 className="text-xl font-bold">{t("admin.assignment.submissions")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.assignment.submissionsHelp")}</p><div className="mt-4 space-y-4">{data.submissions.length ? data.submissions.map((submission) => {
                 const grade = grades[submission.id] ?? { marks: "", feedback: "" }
                 return <form key={submission.id} onSubmit={(event) => gradeSubmission(event, submission)} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                  <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{submission.assignmentTitle}</p><p className="text-sm text-slate-500">{submission.studentName} · {new Date(submission.submittedAt).toLocaleString()}{submission.isLate ? ` · Late (${submission.latePenaltyPercent ?? 0}% penalty)` : " · On time"}</p></div>{submission.marks !== null ? <span className="h-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">Final · {submission.marks}</span> : <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-200">Needs review</span>}</div>
+                  <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{submission.assignmentTitle}</p><p className="text-sm text-slate-500">{submission.studentName} · {new Date(submission.submittedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-US")}{submission.isLate ? ` · ${t("admin.assignment.late")} (${submission.latePenaltyPercent ?? 0}% ${t("admin.assignment.penalty")})` : ` · ${t("admin.assignment.onTime")}`}</p></div>{submission.marks !== null ? <span className="h-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">{t("admin.assignment.final")} · {submission.marks}</span> : <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-200">{t("admin.assignment.needsReview")}</span>}</div>
                   {submission.fileUrl ? <div className="my-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
                     <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span className="font-semibold text-slate-800">{submission.fileName} · {((submission.fileSize ?? 0) / 1024 / 1024).toFixed(2)} MB</span><a href={submission.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-cyan-800 underline dark:text-cyan-300">{t("admin.assignment.openPdf")}</a></div>
                     <iframe title={`Assignment PDF from ${submission.studentName}`} src={submission.fileUrl} className="h-[560px] w-full border-t border-slate-200 bg-white" />
                   </div> : <p className="my-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{submission.answer || "No PDF file is available for this legacy submission."}</p>}
                   <div className="grid gap-3 sm:grid-cols-[120px_1fr]"><label className="text-sm font-medium">{t("admin.assignment.rawMarks")}<input required type="number" min="0" max={data.assignments.find((item) => item.id === submission.assignmentId)?.maxMarks ?? 100} step="0.01" className={inputClass} value={grade.marks} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, marks: e.target.value } })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.assignment.beforePenalty")}</span></label><label className="text-sm font-medium">{t("admin.assignment.feedback")}<textarea rows={2} className={inputClass} value={grade.feedback} onChange={(e) => setGrades({ ...grades, [submission.id]: { ...grade, feedback: e.target.value } })} /></label></div>
-                  <Button size="sm" disabled={busy} className="mt-3 bg-slate-900 text-white">Save evaluation</Button>
+                  <Button size="sm" disabled={busy} className="mt-3 bg-slate-900 text-white">{t("admin.assignment.saveEvaluation")}</Button>
                 </form>
                   }) : <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500 dark:bg-slate-800">{t("admin.students.noSubmissions")}</p>}</div></Card>
             </div>
@@ -899,8 +936,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </div>
               </Card>
               <Card className="p-5 sm:p-6"><h2 className="text-xl font-bold">{t("admin.students.courseEnrollments")}</h2><form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createEnrollment}>
-                <label className="text-sm font-medium">Student<select required className={inputClass} value={enrollmentDraft.userId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, userId: e.target.value })}><option value="">Choose student</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.email}</option>)}</select></label>
-                <label className="text-sm font-medium">Course<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <label className="text-sm font-medium">{t("admin.students.student")}<select required className={inputClass} value={enrollmentDraft.userId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, userId: e.target.value })}><option value="">{t("admin.students.chooseStudent")}</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.email}</option>)}</select></label>
+                <label className="text-sm font-medium">{t("admin.assignment.course")}<select required className={inputClass} value={enrollmentDraft.courseId} onChange={(e) => setEnrollmentDraft({ ...enrollmentDraft, courseId: e.target.value })}>{data.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
                 <Button type="submit" disabled={busy || !data.students.length || !data.courses.length} className="w-fit bg-slate-900 text-white sm:col-span-2"><GraduationCap className="mr-2 h-4 w-4" />{t("admin.students.enroll")}</Button>
               </form>
               <div className="mt-5 space-y-2">{data.enrollments.map((item) => {
@@ -918,6 +955,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                         type="button"
                         variant="outline"
                         size="sm"
+                        aria-label={t("admin.students.removeFromCourse", { student: item.studentName, course: item.courseTitle })}
                         disabled={busy}
                         onClick={() => setRemovingEnrollment(isConfirming ? null : { userId: item.userId, courseId: item.courseId, studentName: item.studentName, courseTitle: item.courseTitle, password: "", error: "" })}
                       >
@@ -926,22 +964,22 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                     </div>
                     {isConfirming && removingEnrollment ? (
                       <form onSubmit={confirmRemoveEnrollment} className="mt-3 space-y-2 border-t border-rose-200 pt-3 dark:border-rose-900">
-                        <p className="text-xs font-medium text-slate-700">Enter your instructor password to remove <strong>{item.studentName}</strong> from <strong>{item.courseTitle}</strong>.</p>
-                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">Removal record: Removed by {adminName} instructor</p>
+                        <p className="text-xs font-medium text-slate-700">{t("admin.students.confirmRemove", { student: item.studentName, course: item.courseTitle })}</p>
+                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">{t("admin.students.removalRecord", { name: adminName })}</p>
                         <input
                           type="password"
                           required
                           autoFocus
                           autoComplete="current-password"
                           className={inputClass}
-                          placeholder="Enter instructor password"
+                          placeholder={t("admin.students.enterInstructorPassword")}
                           value={removingEnrollment.password}
                           onChange={(e) => setRemovingEnrollment({ ...removingEnrollment, password: e.target.value, error: "" })}
                         />
                         {removingEnrollment.error ? <p role="alert" className="text-xs font-semibold text-red-700">{removingEnrollment.error}</p> : null}
                         <div className="flex gap-2">
-                          <Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">Confirm remove</Button>
-                          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemovingEnrollment(null)}>Cancel</Button>
+                          <Button type="submit" size="sm" disabled={busy} className="bg-red-600 text-white hover:bg-red-700">{t("admin.students.confirmRemoveAction")}</Button>
+                          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemovingEnrollment(null)}>{t("admin.assignment.cancel")}</Button>
                         </div>
                       </form>
                     ) : null}
@@ -950,7 +988,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               })}</div>
               {data.enrollmentRemovals.length ? (
                 <div className="mt-6 border-t pt-4">
-                  <h3 className="text-sm font-semibold">Recent course removals</h3>
+                  <h3 className="text-sm font-semibold">{t("admin.students.recentRemovals")}</h3>
                   <div className="mt-2 space-y-2">
                     {data.enrollmentRemovals.slice(0, 10).map((removal) => (
                       <div key={removal.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs">

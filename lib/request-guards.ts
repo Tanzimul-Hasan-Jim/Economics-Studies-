@@ -1,27 +1,6 @@
-type RateBucket = { count: number; resetAt: number }
-
 export type BoundedJsonResult =
   | { ok: true; value: unknown }
   | { ok: false; reason: "too_large" | "invalid_json" | "invalid_content_type" }
-
-const buckets = new Map<string, RateBucket>()
-
-export function consumeRateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now()
-  const current = buckets.get(key)
-  if (!current || current.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs })
-    if (buckets.size > 5_000) {
-      for (const [bucketKey, bucket] of buckets) if (bucket.resetAt <= now) buckets.delete(bucketKey)
-    }
-    return { allowed: true, retryAfterSeconds: 0 }
-  }
-  if (current.count >= limit) {
-    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) }
-  }
-  current.count += 1
-  return { allowed: true, retryAfterSeconds: 0 }
-}
 
 export function requestBodyTooLarge(request: Request, maxBytes: number) {
   const value = request.headers.get("content-length")

@@ -5,7 +5,8 @@ import { z } from "zod"
 
 import { createUserSession, ensureBootstrapAdmin, getUserByEmail, shouldUseSecureCookie, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { boundedJsonError, consumeRateLimit, readBoundedJson } from "@/lib/request-guards"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
 
 const loginSchema = z.object({
   email: z.string().trim().email("Please provide a valid email address."),
@@ -27,8 +28,10 @@ export async function POST(request: Request) {
     }
 
     const { email, password, role } = parsed.data
-    const rate = consumeRateLimit(`login:${email.toLowerCase()}`, 10, 15 * 60_000)
-    if (!rate.allowed) return NextResponse.json({ error: "Too many sign-in attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
+    const ipRate = await consumeRateLimit(`login:ip:${getRequestClientKey(request)}`, 50, 15 * 60_000)
+    if (!ipRate.allowed) return NextResponse.json({ error: "Too many sign-in attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } })
+    const emailRate = await consumeRateLimit(`login:email:${email.toLowerCase()}`, 10, 15 * 60_000)
+    if (!emailRate.allowed) return NextResponse.json({ error: "Too many sign-in attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(emailRate.retryAfterSeconds) } })
     if (role === "ADMIN") await ensureBootstrapAdmin()
     const user = await getUserByEmail(email)
 

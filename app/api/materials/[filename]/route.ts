@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getCourses } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
-import { readStoredObject } from "@/lib/object-storage"
+import { createStoredReadUrl, readStoredObject } from "@/lib/object-storage"
 
 const contentTypes: Record<string, string> = {
   ".pdf": "application/pdf",
@@ -50,8 +50,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   })
   if (!attached) return NextResponse.json({ error: "Learning material not found." }, { status: 404 })
 
+  const storageKey = `uploads/${filename}`
+  const signedUrl = await createStoredReadUrl(storageKey, 60 * 60)
+  if (signedUrl) {
+    return NextResponse.redirect(signedUrl, { status: 302, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } })
+  }
+
   const extension = path.extname(filename)
-  const file = await readStoredObject(`uploads/${filename}`)
+  const file = await readStoredObject(storageKey)
   if (!file) {
     return NextResponse.json({ error: "Learning material not found." }, { status: 404 })
   }

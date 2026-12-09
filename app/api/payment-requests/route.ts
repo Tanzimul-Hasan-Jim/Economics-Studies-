@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit } from "@/lib/shared-rate-limit"
 import { getCoursePaymentCode, paymentProviders } from "@/lib/course-payment"
 import { triggerDueCourseNotifications } from "@/lib/course-notifications"
 import { getPublicCourses } from "@/lib/course-store"
@@ -32,6 +33,13 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in before submitting payment details." }, { status: 401 })
   if (user.role !== "STUDENT") return NextResponse.json({ error: "Student access required." }, { status: 403 })
+  try {
+    const rate = await consumeRateLimit(`payment-manual:${user.id}`, 8, 10 * 60_000)
+    if (!rate.allowed) return NextResponse.json({ error: "Too many payment submissions. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
+  } catch (error) {
+    console.error("Manual payment rate limiter is unavailable.", error)
+    return NextResponse.json({ error: "Payment submission is temporarily unavailable. Please try again shortly." }, { status: 503 })
+  }
 
   const body = await readBoundedJson(request, 8 * 1024)
   if (!body.ok) {

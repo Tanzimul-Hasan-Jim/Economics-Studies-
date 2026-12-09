@@ -3,6 +3,7 @@ import { externalSideEffectsAllowed } from "@/lib/runtime-safety"
 import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
+import { consumeRateLimit } from "@/lib/shared-rate-limit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -22,28 +23,6 @@ const suggestionSchema = z.object({
   boardRelevance: z.string().trim().min(5).max(300),
   evidence: z.string().trim().min(8).max(500),
 })
-
-const requestsPerMinute = 5
-const requestWindowMs = 60_000
-const requestsByAdmin = new Map<string, number[]>()
-
-function isRateLimited(adminId: string) {
-  const now = Date.now()
-  const recentRequests = (requestsByAdmin.get(adminId) ?? []).filter((timestamp) => now - timestamp < requestWindowMs)
-  if (recentRequests.length >= requestsPerMinute) {
-    requestsByAdmin.set(adminId, recentRequests)
-    return true
-  }
-  recentRequests.push(now)
-  requestsByAdmin.set(adminId, recentRequests)
-
-  if (requestsByAdmin.size > 500) {
-    for (const [id, timestamps] of requestsByAdmin) {
-      if (!timestamps.some((timestamp) => now - timestamp < requestWindowMs)) requestsByAdmin.delete(id)
-    }
-  }
-  return false
-}
 
 function getModelText(result: unknown) {
   if (!result || typeof result !== "object") return ""
@@ -68,7 +47,14 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
-  if (isRateLimited(user.id)) {
+  let rate: Awaited<ReturnType<typeof consumeRateLimit>>
+  try {
+    rate = await consumeRateLimit(`quiz-suggestions:${user.id}`, 5, 60_000)
+  } catch (error) {
+    console.error("Question suggestion rate limiter is unavailable.", error)
+    return NextResponse.json({ error: "Question suggestions are temporarily unavailable. Please try again shortly." }, { status: 503 })
+  }
+  if (!rate.allowed) {
     return NextResponse.json({ error: "AI question generation is temporarily limited. Please try again in a minute." }, { status: 429 })
   }
   if (Number(request.headers.get("content-length") ?? 0) > 50_000) {

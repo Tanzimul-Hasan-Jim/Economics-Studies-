@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { revalidateTag } from "next/cache"
 import { z } from "zod"
 
 import { getCurrentUser, readUsers, verifyPassword } from "@/lib/auth"
@@ -139,7 +140,7 @@ export async function DELETE(request: Request) {
         availableAt: removedAt,
       },
     })
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(824358, hashtext(${REMOVAL_LOG_KEY}))`
+    await tx.$queryRaw<Array<{ locked: boolean }>>`SELECT pg_advisory_xact_lock(824358, hashtext(${REMOVAL_LOG_KEY})) IS NULL AS locked`
     const setting = await tx.siteSetting.findUnique({ where: { key: REMOVAL_LOG_KEY } })
     const prior = Array.isArray(setting?.value) ? setting.value as EnrollmentRemovalRecord[] : []
     const updated = [removalRecord, ...prior]
@@ -151,6 +152,7 @@ export async function DELETE(request: Request) {
     return true
   })
   if (!removed) return NextResponse.json({ error: "Enrollment not found." }, { status: 404 })
+  revalidateTag("course-enrollment-counts")
   await triggerDueCourseNotifications({ recipientId: student.id })
 
   return NextResponse.json({ success: true, message: removedByMessage })

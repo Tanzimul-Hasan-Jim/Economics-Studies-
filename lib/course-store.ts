@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { revalidateTag, unstable_cache } from "next/cache"
 import { z } from "zod"
 
 import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
@@ -6,6 +7,7 @@ import { demoCourses } from "@/lib/demo-courses"
 import { courses as catalogCourses } from "@/lib/site-data"
 import type { LocalizedText } from "@/lib/i18n/types"
 import { findLiveClassConflict } from "@/lib/instructor-schedule"
+import { hasChangedAttemptedQuiz } from "@/lib/course-curriculum-integrity"
 
 export type LocalizedCourseContent = {
   version: 1
@@ -198,7 +200,7 @@ export async function getCourses(): Promise<ManagedCourse[]> {
   return all.filter((course) => !deletedIds.has(course.id))
 }
 
-export async function getPublicCourses() {
+async function loadPublicCourses() {
   const now = Date.now()
   const publicCourses = (await getCourses()).filter((course) =>
     course.published !== false && (!course.publishAt || new Date(course.publishAt).getTime() <= now),
@@ -215,17 +217,23 @@ export async function getPublicCourses() {
     summary.courseId,
     { rating: summary._avg.rating ?? 0, reviewCount: summary._count._all },
   ]))
-  const latestReviewComments = await Promise.all(publicCourses
+  const ratedCourseIds = publicCourses
     .filter((course) => (summaryByCourseId.get(course.id)?.reviewCount ?? 0) > 0)
-    .map(async (course) => {
-      const review = await prisma.courseReview.findFirst({
-        where: { courseId: course.id },
-        orderBy: { createdAt: "desc" },
-        select: { comment: true },
-      })
-      return [course.id, review?.comment] as const
-    }))
-  const latestCommentByCourseId = new Map(latestReviewComments)
+    .map((course) => course.id)
+  const latestReviewComments = ratedCourseIds.length
+    ? await prisma.$queryRaw<Array<{ courseId: string; comment: string }>>`
+        SELECT wanted.course_id AS "courseId", latest.comment
+        FROM unnest(${ratedCourseIds}::varchar[]) AS wanted(course_id)
+        CROSS JOIN LATERAL (
+          SELECT comment
+          FROM course_reviews
+          WHERE course_id = wanted.course_id
+          ORDER BY created_at DESC
+          LIMIT 1
+        ) AS latest
+      `
+    : []
+  const latestCommentByCourseId = new Map(latestReviewComments.map(({ courseId, comment }) => [courseId, comment]))
   const ratedCourses = publicCourses.map((course) => ({
     ...course,
     ...(summaryByCourseId.get(course.id) ?? { rating: 0, reviewCount: 0 }),
@@ -234,12 +242,21 @@ export async function getPublicCourses() {
   return orderCoursesByFeaturedPosition(ratedCourses)
 }
 
+const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v1"], {
+  revalidate: 60,
+  tags: ["public-courses"],
+})
+
+export async function getPublicCourses() {
+  return getCachedPublicCourses()
+}
+
 export async function getCourseEnrollmentCount(courseId: string) {
   return prisma.enrollment.count({ where: { courseId } })
 }
 
 export async function saveCourses(courses: ManagedCourse[], assignmentCopy?: { sourceCourseId: string; targetCourseId: string; dayGap: number }) {
-  return prisma.$transaction(async (tx) => {
+  const copiedAssignmentCount = await prisma.$transaction(async (tx) => {
     let copiedAssignmentCount = 0
     for (const course of courses) await tx.course.upsert({
       where: { id: course.id },
@@ -266,6 +283,8 @@ export async function saveCourses(courses: ManagedCourse[], assignmentCopy?: { s
     await tx.course.deleteMany({ where: { id: { notIn: courses.map((course) => course.id) } } })
     return copiedAssignmentCount
   })
+  revalidateTag("public-courses")
+  return copiedAssignmentCount
 }
 
 export async function saveOwnedCourse(
@@ -273,12 +292,19 @@ export async function saveOwnedCourse(
   ownerId: string,
   assignmentCopy?: { sourceCourseId: string; targetCourseId: string; dayGap: number },
 ) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Serialize writes per instructor so simultaneous requests cannot both pass the same conflict check.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(824356, hashtext(${ownerId}))`
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(824357, hashtext(${course.id}))`
-    const currentCourse = await tx.course.findUnique({ where: { id: course.id }, select: { ownerId: true } })
+    await tx.$queryRaw<Array<{ locked: boolean }>>`SELECT pg_advisory_xact_lock(824356, hashtext(${ownerId})) IS NULL AS locked`
+    await tx.$queryRaw<Array<{ locked: boolean }>>`SELECT pg_advisory_xact_lock(824357, hashtext(${course.id})) IS NULL AS locked`
+    const currentCourse = await tx.course.findUnique({ where: { id: course.id }, select: { ownerId: true, data: true } })
     if (currentCourse && currentCourse.ownerId !== ownerId) return { notOwner: true as const, copiedAssignmentCount: 0, conflict: null }
+    if (currentCourse) {
+      const previousData = currentCourse.data && typeof currentCourse.data === "object" ? currentCourse.data as Record<string, unknown> : {}
+      const previousContent = Array.isArray(previousData.content) ? previousData.content as ManagedModule[] : []
+      const attempts = await tx.quizAttempt.findMany({ where: { courseId: course.id }, select: { weekIndex: true } })
+      const changedAttemptedQuiz = hasChangedAttemptedQuiz(previousContent, course.content ?? [], attempts.map(({ weekIndex }) => weekIndex))
+      if (changedAttemptedQuiz) return { quizAttemptConflict: true as const, copiedAssignmentCount: 0, conflict: null }
+    }
     const ownedRows = await tx.course.findMany({ where: { ownerId }, select: { id: true, title: true, data: true } })
     const existingCourses = ownedRows.map((row) => ({
       id: row.id,
@@ -331,6 +357,8 @@ export async function saveOwnedCourse(
     }
     return { notOwner: false as const, copiedAssignmentCount, conflict: null }
   })
+  if (!result.notOwner && !result.conflict && !result.quizAttemptConflict) revalidateTag("public-courses")
+  return result
 }
 
 export async function deleteCourse(courseId: string) {
@@ -340,11 +368,13 @@ export async function deleteCourse(courseId: string) {
 }
 
 export async function deleteOwnedCourse(courseId: string, ownerId: string) {
-  return prisma.$transaction(async (tx) => {
+  const deleted = await prisma.$transaction(async (tx) => {
     const existing = await tx.course.findUnique({ where: { id: courseId }, select: { ownerId: true } })
     if (existing && existing.ownerId !== ownerId) return false
     if (existing) await tx.course.delete({ where: { id: courseId } })
     await tx.deletedCourse.upsert({ where: { courseId }, create: { courseId }, update: {} })
     return true
   })
+  if (deleted) revalidateTag("public-courses")
+  return deleted
 }

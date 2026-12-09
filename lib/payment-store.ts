@@ -1,6 +1,7 @@
 import crypto from "crypto"
 
 import { prisma } from "@/lib/prisma"
+import { revalidateTag } from "next/cache"
 import type { ManualPaymentProvider, PaymentProvider } from "@/lib/course-payment"
 import { deleteStoredObject, putStoredObject, readStoredObject } from "@/lib/object-storage"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
@@ -234,6 +235,9 @@ export function reviewPaymentRequest(id: string, decision: "approved" | "rejecte
     }
     const updated = await tx.paymentRequest.update({ where: { id }, data: { status: decision, reviewedAt: new Date(), reviewedBy: adminId } })
     return { request: fromRequest(updated) }
+  }).then((result) => {
+    if (decision === "approved" && "request" in result) revalidateTag("course-enrollment-counts")
+    return result
   })
 }
 

@@ -5,7 +5,8 @@ import { z } from "zod"
 import { getUserByEmail } from "@/lib/auth"
 import { sendPasswordResetEmail, smtpConfigured } from "@/lib/email"
 import { issuePasswordReset } from "@/lib/password-reset"
-import { boundedJsonError, consumeRateLimit, readBoundedJson } from "@/lib/request-guards"
+import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
+import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
 
 export const dynamic = "force-dynamic"
 
@@ -20,8 +21,10 @@ export async function POST(request: Request) {
   }
   const parsed = schema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 })
-  const rate = consumeRateLimit(`password-reset:${parsed.data.email.toLowerCase()}`, 3, 60 * 60_000)
-  if (!rate.allowed) return NextResponse.json({ error: "Too many reset requests. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } })
+  const ipRate = await consumeRateLimit(`password-reset:ip:${getRequestClientKey(request)}`, 20, 60 * 60_000)
+  if (!ipRate.allowed) return NextResponse.json({ error: "Too many reset requests. Try again later." }, { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } })
+  const emailRate = await consumeRateLimit(`password-reset:email:${parsed.data.email.toLowerCase()}`, 3, 60 * 60_000)
+  if (!emailRate.allowed) return NextResponse.json({ error: "Too many reset requests. Try again later." }, { status: 429, headers: { "Retry-After": String(emailRate.retryAfterSeconds) } })
   if (!smtpConfigured()) return NextResponse.json({ error: "Password recovery email is not configured yet. Please contact the site administrator." }, { status: 503 })
 
   try {

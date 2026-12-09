@@ -61,7 +61,7 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 
 async function readDeliveries(): Promise<DeliveryRecord> {
   const [sentRows, readRows, activation] = await Promise.all([
-    prisma.emailDelivery.findMany({ select: { eventKey: true } }),
+    prisma.emailDelivery.findMany({ where: { status: "sent" }, select: { eventKey: true } }),
     prisma.notificationDelivery.findMany({ where: { readAt: { not: null } }, select: { eventKey: true, recipientId: true } }),
     prisma.siteSetting.findUnique({ where: { key: "learning-notification-activation" } }),
   ])
@@ -75,12 +75,30 @@ async function readDeliveries(): Promise<DeliveryRecord> {
 }
 
 async function recordEmailDelivery(eventKey: string) {
-  await prisma.emailDelivery.upsert({ where: { eventKey }, create: { eventKey }, update: {} })
+  await prisma.emailDelivery.update({ where: { eventKey }, data: { status: "sent", leaseUntil: null } })
+}
+
+async function claimEmailDelivery(eventKey: string) {
+  const rows = await prisma.$queryRaw<Array<{ event_key: string }>>`
+    INSERT INTO "email_deliveries" ("event_key", "sent_at", "status", "lease_until")
+    VALUES (${eventKey}, NOW(), 'sending', NOW() + INTERVAL '5 minutes')
+    ON CONFLICT ("event_key") DO UPDATE SET
+      "status" = 'sending',
+      "lease_until" = NOW() + INTERVAL '5 minutes'
+    WHERE "email_deliveries"."status" <> 'sent'
+      AND ("email_deliveries"."status" <> 'sending' OR "email_deliveries"."lease_until" <= NOW())
+    RETURNING "event_key"
+  `
+  return rows.length === 1
+}
+
+async function releaseEmailDelivery(eventKey: string) {
+  await prisma.emailDelivery.updateMany({ where: { eventKey, status: "sending" }, data: { status: "retry", leaseUntil: null } })
 }
 
 async function writeDeliveries(record: DeliveryRecord) {
   await prisma.$transaction(async (tx) => {
-    for (const eventKey of record.sent) await tx.emailDelivery.upsert({ where: { eventKey }, create: { eventKey }, update: {} })
+    for (const eventKey of record.sent) await tx.emailDelivery.upsert({ where: { eventKey }, create: { eventKey, status: "sent" }, update: { status: "sent", leaseUntil: null } })
     for (const [recipientId, ids] of Object.entries(record.read)) for (const id of ids) {
       const eventKey = `${id}:${recipientId}`
       await tx.notificationDelivery.upsert({ where: { eventKey }, create: {
@@ -771,10 +789,12 @@ export function dispatchDueLearningNotifications(options?: DispatchOptions) {
       const eventKey = deliveryKey(event)
       if (!recipient) continue
       try {
+        if (!await claimEmailDelivery(eventKey)) continue
         const baseUrl = process.env.SITE_URL?.trim() || "http://localhost:3000"
         const actionUrl = new URL(event.href, baseUrl).toString()
         const delivered = await sendLearningEmail(recipient.email, event.emailSubject, event.emailBody, actionUrl)
         if (!delivered) {
+          await releaseEmailDelivery(eventKey)
           failures.push(event.id)
           continue
         }
@@ -782,6 +802,7 @@ export function dispatchDueLearningNotifications(options?: DispatchOptions) {
         await recordEmailDelivery(eventKey)
         sent += 1
       } catch (error) {
+        await releaseEmailDelivery(eventKey).catch(() => undefined)
         console.error("Unable to deliver learning notification email.", {
           kind: event.kind,
           errorName: error instanceof Error ? error.name : "UnknownError",

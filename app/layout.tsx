@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import '../styles/globals.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -8,7 +9,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { getLandingPageSettings } from '@/lib/landing-page-store';
 import { readableTextColor } from '@/lib/landing-page';
 import type { CSSProperties } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { LanguageProvider } from '@/components/language-provider';
 import type { Language } from '@/lib/i18n/types';
 
@@ -40,6 +41,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = (await cookies()).get('economics-language')?.value;
+  const requestCsp = (await headers()).get('Content-Security-Policy') ?? '';
+  const nonce = requestCsp.match(/'nonce-([^']+)'/)?.[1];
   const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
   const { colors, logoUrl, footer } = await getLandingPageSettings();
   const themeStyle = {
@@ -68,7 +71,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={initialLanguage} suppressHydrationWarning>
       <body style={themeStyle} className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="economics-studies-theme">
+        <Script id="csp-zod-jitless" strategy="beforeInteractive" nonce={nonce}>
+          {`globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig || {}, { jitless: true })`}
+        </Script>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="economics-studies-theme" nonce={nonce}>
           <LanguageProvider initialLanguage={initialLanguage}>
           <div className="relative min-h-screen overflow-x-clip">
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server"
 
 import { dispatchDueCourseNotifications } from "@/lib/course-notifications"
 import { deleteExpiredLessonQuestions } from "@/lib/lesson-questions"
+import { prisma } from "@/lib/prisma"
+import { deleteExpiredPendingCourseUploads } from "@/lib/stored-assets"
 
 export const dynamic = "force-dynamic"
 
@@ -22,11 +24,13 @@ export async function GET(request: Request) {
   if (!authorized) return NextResponse.json({ error: "Unauthorized." }, { status: 401 })
 
   try {
-    const [notifications, deletedLessonQuestions] = await Promise.all([
+    const [notifications, deletedLessonQuestions, deletedPendingCourseUploads] = await Promise.all([
       dispatchDueCourseNotifications(),
       deleteExpiredLessonQuestions(),
+      deleteExpiredPendingCourseUploads(),
     ])
-    return NextResponse.json({ success: true, ...notifications, deletedLessonQuestions })
+    const removedRateLimitBuckets = await prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: new Date(Date.now() - 24 * 60 * 60_000) } } })
+    return NextResponse.json({ success: true, ...notifications, deletedLessonQuestions, deletedPendingCourseUploads, removedRateLimitBuckets: removedRateLimitBuckets.count })
   } catch (error) {
     console.error("Cron-triggered learning maintenance failed.", error)
     return NextResponse.json({ error: "Due notifications or expired lesson questions could not be processed." }, { status: 500 })
