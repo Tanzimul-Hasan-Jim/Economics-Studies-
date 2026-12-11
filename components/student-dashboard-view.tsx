@@ -84,7 +84,7 @@ export function StudentDashboardView({ userName, activeCourses, preview = false 
               const category = resolveLocalizedField(course.localized?.category, language, course.category, "General")
               return (
               <Card key={course.id} className="course-card group overflow-hidden rounded-3xl border-slate-200/80 bg-white shadow-sm">
-                <CourseArtwork course={{ title, category, image: course.image }} className="w-full" />
+                <CourseArtwork course={{ title, category, image: course.image, artworkVersion: course.artworkVersion }} className="w-full" />
                 <div className="p-5">
                   <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">{category}</p>
                   <h3 className="mt-1 font-bold tracking-tight text-slate-950">{title}</h3>

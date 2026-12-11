@@ -24,7 +24,7 @@ export function MyCoursesView({ courses }: { courses: CourseItem[] }) {
         const title = resolveLocalizedField(course.localized?.title, language, course.title, "Course")
         const category = resolveLocalizedField(course.localized?.category, language, course.category, "General")
         return <Card key={course.id} className="group overflow-hidden rounded-3xl border-slate-200/80 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-950/10">
-          <CourseArtwork course={{ title, category, image: course.image }} className="w-full" />
+          <CourseArtwork course={{ title, category, image: course.image, artworkVersion: course.artworkVersion }} className="w-full" />
           <div className="p-5"><p className="text-xs font-bold uppercase tracking-wide text-cyan-800">{category}</p><h2 className="mt-1 text-lg font-bold tracking-tight text-slate-950">{title}</h2>
             <p className="mt-2 text-sm text-slate-600">{t("student.completedOf", { completed: completedCount, total: lessonCount, progress })}</p>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all" style={{ width: `${progress}%` }} /></div>

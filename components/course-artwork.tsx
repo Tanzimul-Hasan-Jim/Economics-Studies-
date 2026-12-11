@@ -4,6 +4,7 @@ import { Atom, ChartNoAxesCombined, Globe2, Landmark, Dumbbell, type LucideIcon 
 import Image from "next/image"
 import type { ManagedCourse } from "@/lib/course-store"
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
+import { versionCourseArtworkUrl } from "@/lib/course-artwork-url"
 
 const courseThemes: { match: RegExp; gradient: string; icon: LucideIcon; motif: string }[] = [
   { match: /\bssc\b/i, gradient: "from-cyan-950 via-blue-900 to-indigo-950", icon: Atom, motif: "SSC · ECONOMICS" },
@@ -22,10 +23,10 @@ function getImageSource(image: string) {
   return googleDriveImageUrlFromShareLink(image) ?? (/drive\.google\.com/i.test(image) ? null : image)
 }
 
-export function CourseArtwork({ course, className = "", compact = false }: { course: Pick<ManagedCourse, "title" | "category" | "image">; className?: string; compact?: boolean }) {
+export function CourseArtwork({ course, className = "", compact = false }: { course: Pick<ManagedCourse, "title" | "category" | "image" | "artworkVersion">; className?: string; compact?: boolean }) {
   const theme = courseThemes.find(({ match }) => match.test(`${course.title} ${course.category}`)) ?? courseThemes[8]
   const Icon = theme.icon
-  const image = getImageSource(course.image)
+  const image = getImageSource(versionCourseArtworkUrl(course.image, course.artworkVersion))
   const aspectClass = compact ? "aspect-[1.62/1] sm:aspect-[1.9/1]" : "aspect-video"
   const compactMinHeight = compact ? "min-h-0" : "min-h-36"
 

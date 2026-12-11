@@ -133,6 +133,7 @@ export type ManagedCourse = (typeof catalogCourses)[number] & {
   studentLevel: string
   whatsappGroupUrl?: string
   published?: boolean
+  artworkVersion?: string
   publishAt?: string
   kickoffAt?: string
   courseEndAt?: string
@@ -174,6 +175,7 @@ export async function getCourses(): Promise<ManagedCourse[]> {
       return {
         ...data,
         ownerId: row.ownerId,
+        artworkVersion: row.updatedAt.toISOString(),
         ...(localized.success ? { localized: localized.data } : { localized: undefined }),
         ...(Array.isArray(data.content) ? { content: data.content.map(sanitizeModuleTranslations) } : {}),
       }

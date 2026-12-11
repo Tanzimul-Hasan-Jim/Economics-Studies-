@@ -8,7 +8,7 @@ import { CourseArtwork } from "@/components/course-artwork"
 import { useLanguage } from "@/components/language-provider"
 import { isActiveDemoVideo, onDemoVideoMessage, pauseActiveDemoVideo, registerDemoVideo } from "@/lib/demo-video-coordination"
 
-export function CourseDemoThumbnail({ videoId, course, className = "" }: { videoId?: string; course: Pick<ManagedCourse, "title" | "category" | "image">; className?: string }) {
+export function CourseDemoThumbnail({ videoId, course, className = "" }: { videoId?: string; course: Pick<ManagedCourse, "title" | "category" | "image" | "artworkVersion">; className?: string }) {
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
   const thumbnailUrl = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : ""
   return <div className={`relative h-full w-full overflow-hidden bg-slate-950 ${className}`}>
@@ -17,7 +17,7 @@ export function CourseDemoThumbnail({ videoId, course, className = "" }: { video
   </div>
 }
 
-export function DemoVideoFrame({ src, title, playLabel, course }: { src: string; title: string; playLabel?: string; course: Pick<ManagedCourse, "title" | "category" | "image"> }) {
+export function DemoVideoFrame({ src, title, playLabel, course }: { src: string; title: string; playLabel?: string; course: Pick<ManagedCourse, "title" | "category" | "image" | "artworkVersion"> }) {
   const { t } = useLanguage()
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [isPlaying, setIsPlaying] = useState(false)

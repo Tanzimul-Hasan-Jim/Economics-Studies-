@@ -121,6 +121,7 @@ test("admin can upload, replace, persist, preview and refresh a course thumbnail
     await expect(preview).toHaveAttribute("src", secondUrl)
     await expect.poll(() => preview.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
+    await page.locator("label").filter({ hasText: "Accept new enrollments." }).getByRole("checkbox").uncheck()
     await page.getByRole("button", { name: "Save course changes", exact: true }).click()
     await expect(page.getByText("Course updated.", { exact: true })).toBeVisible()
 
@@ -130,6 +131,7 @@ test("admin can upload, replace, persist, preview and refresh a course thumbnail
     expect(persisted?.title).toBe(title)
     expect(persisted?.price).toBe(123)
     expect(persisted?.instructor).toBe("QA Instructor")
+    expect(persisted?.enrollmentOpen).toBe(false)
 
     let publicImage = ""
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -174,6 +176,21 @@ test("admin can upload, replace, persist, preview and refresh a course thumbnail
     await expect(studentPage.locator(`img[src="${secondUrl}"]`).last()).toBeVisible()
     await expect.poll(() => studentPage.locator(`img[src="${secondUrl}"]`).last().evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     await studentPage.close()
+
+    // Existing /api/course-images URLs are mutable and cached. Confirm the database update
+    // timestamp creates a new public image URL after reusing the same storage key.
+    await page.goto("/admin", { waitUntil: "networkidle" })
+    const cacheRow = page.getByText(title, { exact: true }).locator("xpath=../..")
+    await cacheRow.getByRole("button", { name: "Edit", exact: true }).click()
+    const reusedImageUrl = "/api/course-images/00000000-0000-4000-8000-000000000001.jpg"
+    await imageField.fill(reusedImageUrl)
+    await page.getByRole("button", { name: "Save course changes", exact: true }).click()
+    await expect(page.getByText("Course updated.", { exact: true })).toBeVisible()
+    await page.goto(`/courses/${createdCourse.id}`, { waitUntil: "networkidle" })
+    await expect.poll(async () => {
+      const images = await page.locator("img").evaluateAll((nodes) => nodes.map((node) => (node as HTMLImageElement).getAttribute("src") ?? ""))
+      return images.some((src) => src.startsWith(`${reusedImageUrl}?v=`))
+    }).toBe(true)
   } finally {
     await studentContext?.close()
     if (studentUserId) {

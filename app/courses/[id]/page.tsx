@@ -108,7 +108,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <aside className="order-first min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 text-slate-900 shadow-lg dark:border-slate-700 dark:bg-[#192538] dark:text-slate-100 sm:p-3 lg:order-last">
             {previewLessons.length > 0 ? <h3 className="mb-2 px-1 text-sm font-bold text-slate-900 dark:text-white">{t("course.freeDemoClass")}</h3> : null}
             <div className="group relative aspect-video overflow-hidden rounded-xl bg-slate-950">
-              <CourseDemoThumbnail videoId={previewVideoId} course={{ title: course.title, category: course.category, image: course.image }} />
+              <CourseDemoThumbnail videoId={previewVideoId} course={{ title: course.title, category: course.category, image: course.image, artworkVersion: course.artworkVersion }} />
               <div className="absolute inset-0 bg-slate-950/20" />
               {previewLessons.length > 0 ? <a href="#free-preview-heading" aria-label={t("course.freeDemoClass")} className="absolute inset-0 z-10 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B1929] shadow-xl ring-4 ring-white/60 transition group-hover:scale-105"><Play aria-hidden="true" className="ml-0.5 h-5 w-5 fill-current" /></span></a> : null}
             </div>
@@ -153,7 +153,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               return embedUrl ? (
                 <article key={`${lesson.moduleTitle}-${lesson.title}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#192538]">
                   <div className="aspect-video bg-slate-950">
-                    <DemoVideoFrame src={embedUrl} title={`${lesson.title} — free course preview`} playLabel={`${t("course.freeDemoClass")}: ${lesson.title}`} course={{ title: course.title, category: course.category, image: course.image }} />
+                    <DemoVideoFrame src={embedUrl} title={`${lesson.title} — free course preview`} playLabel={`${t("course.freeDemoClass")}: ${lesson.title}`} course={{ title: course.title, category: course.category, image: course.image, artworkVersion: course.artworkVersion }} />
                   </div>
                   <div className="p-3.5 sm:p-4">
                     <p className="text-xs font-semibold text-emerald-800">{lesson.moduleTitle} · {t("course.freePreview")}</p>
@@ -232,7 +232,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {courses.filter((item) => item.id !== course.id && item.studentLevel === course.studentLevel).slice(0, 3).map((item) => (
             <Link key={item.id} href={`/courses/${item.id}`} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#202f45] dark:hover:bg-slate-700">
-              <CourseArtwork course={{ title: resolveLocalizedField(item.localized?.title, language, item.title, "Course"), category: resolveLocalizedField(item.localized?.category, language, item.category, "General"), image: item.image }} className="h-36 w-full" />
+              <CourseArtwork course={{ title: resolveLocalizedField(item.localized?.title, language, item.title, "Course"), category: resolveLocalizedField(item.localized?.category, language, item.category, "General"), image: item.image, artworkVersion: item.artworkVersion }} className="h-36 w-full" />
               <div className="p-3">
                 <div className="mb-2 flex items-center justify-between gap-3 text-xs text-slate-500">
                   <span>{resolveLocalizedField(item.localized?.category, language, item.category, "General")}</span>

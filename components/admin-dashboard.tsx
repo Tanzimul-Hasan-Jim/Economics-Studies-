@@ -23,6 +23,7 @@ import { getCoursePaymentCode } from "@/lib/course-payment"
 import { omitKeys } from "@/lib/utils"
 import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
+import { versionCourseArtworkUrl } from "@/lib/course-artwork-url"
 import { useLanguage } from "@/components/language-provider"
 import {
   courseWeekdays,
@@ -168,7 +169,7 @@ function shiftCourseContentDates(content: string, dayGap: number) {
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
+  const response = await fetch(url, { ...init, cache: "no-store" })
   const raw = await response.text()
   let result: { error?: string } | null = null
   if (raw) {
@@ -215,6 +216,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
   const [pendingWork, setPendingWork] = useState<Record<string, number>>({})
   const [thumbnailUploadProgress, setThumbnailUploadProgress] = useState<number | null>(null)
+  const [thumbnailPreviewVersion, setThumbnailPreviewVersion] = useState<string | undefined>()
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
@@ -358,6 +360,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         request.send(formData)
       })
       setCourseDraft((current) => ({ ...current, image: uploaded.url }))
+      setThumbnailPreviewVersion(Date.now().toString())
       setThumbnailUploadProgress(100)
       setNotice(t("admin.thumbnailUploadReady"))
     } catch (cause) {
@@ -374,6 +377,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       ? getCourseDurationWeeksBetween(course.kickoffAt, courseEndAt)
       : null
     setEditingId(course.id)
+    setThumbnailPreviewVersion(course.artworkVersion)
     setCopyAssignmentsFromId(null)
     setCourseEditorOpen(true)
     setCourseDraft({
@@ -530,6 +534,13 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           ? { id: editingId, course: { ...courseFields, content } }
           : { ...courseFields, content, ...(copyAssignmentsFromId ? { copyAssignmentsFromId } : {}) }),
       })
+      if (editingId) {
+        const refreshedCourses = await api<ManagedCourse[]>("/api/admin/courses")
+        const persisted = refreshedCourses.find((course) => course.id === editingId)
+        if (!persisted || persisted.image !== courseFields.image || persisted.enrollmentOpen !== courseFields.enrollmentOpen) {
+          throw new Error("The server did not confirm the saved thumbnail and enrollment setting. Your changes are still open; please try saving again.")
+        }
+      }
       setEditingId(null)
       setCopyAssignmentsFromId(null)
       setCourseDraft(emptyCourse)
@@ -860,7 +871,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   </div>
                   <label className="block text-sm font-medium">{t("admin.learningOutcomes")}<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
                   <div className="space-y-2">
-                    <label className="block text-sm font-medium">{t("admin.thumbnailUrl")}<input type="text" required inputMode="url" autoCapitalize="none" spellCheck={false} className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft((current) => ({ ...current, image: e.target.value }))} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
+                    <label className="block text-sm font-medium">{t("admin.thumbnailUrl")}<input type="text" required inputMode="url" autoCapitalize="none" spellCheck={false} className={inputClass} value={courseDraft.image} onChange={(e) => { setThumbnailPreviewVersion(Date.now().toString()); setCourseDraft((current) => ({ ...current, image: e.target.value })) }} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
                     <p className="text-xs text-slate-500">{t("admin.thumbnailUploadHelp")}</p>
                     <label className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-within:ring-2 focus-within:ring-cyan-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 ${busy ? "cursor-not-allowed opacity-60" : ""}`}>
                       <Upload aria-hidden="true" className="h-4 w-4" />{t("admin.thumbnailUploadButton")}
@@ -868,7 +879,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                     </label>
                     {thumbnailUploadProgress !== null ? <div className="max-w-2xl" role="status" aria-live="polite"><p className="mb-1 text-xs text-slate-600 dark:text-slate-300">{t("admin.thumbnailUploadProgress", { percent: thumbnailUploadProgress })}</p><progress className="h-2 w-full accent-cyan-700" max={100} value={thumbnailUploadProgress} aria-label={t("admin.thumbnailUploadProgressLabel")} /></div> : null}
                   </div>
-                  {courseDraft.image ? <Image key={courseDraft.image} src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt={t("admin.thumbnailPreview")} width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  {courseDraft.image ? <Image key={`${courseDraft.image}:${thumbnailPreviewVersion ?? ""}`} src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? versionCourseArtworkUrl(courseDraft.image, thumbnailPreviewVersion)} alt={t("admin.thumbnailPreview")} width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>{t("admin.publishCoursePrompt", { date: courseDraft.publishAt ? new Date(courseDraft.publishAt).toLocaleString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka" }) : t("admin.publishImmediately") })} {t("admin.privateDraftHelp")}</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span><strong>{t("admin.acceptEnrollments")}</strong> {t("admin.closeAdmissionsHelp")}</span></label>
                   </section>

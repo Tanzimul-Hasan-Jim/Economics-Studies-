@@ -347,7 +347,7 @@ export default function CoursesPage() {
               return (
               <Card key={course.id} className="course-card group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm sm:rounded-3xl">
                 <div className="relative overflow-hidden bg-slate-100">
-                  <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image }} className="w-full" />
+                  <CourseArtwork compact course={{ title: localizedTitle, category: localizedCourseCategory, image: course.image, artworkVersion: course.artworkVersion }} className="w-full" />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2 sm:text-sm">
