@@ -214,6 +214,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
   const [grades, setGrades] = useState<Record<string, { marks: string; feedback: string }>>({})
   const [pendingWork, setPendingWork] = useState<Record<string, number>>({})
+  const [thumbnailUploadProgress, setThumbnailUploadProgress] = useState<number | null>(null)
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
@@ -325,6 +326,45 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       showError(cause)
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function uploadCourseThumbnail(file?: File) {
+    if (!file) return
+    setBusy(true)
+    setError("")
+    setNotice("")
+    setThumbnailUploadProgress(0)
+    try {
+      const formData = new FormData()
+      formData.set("purpose", "course-thumbnail")
+      formData.set("file", file)
+      const uploaded = await new Promise<{ url: string }>((resolve, reject) => {
+        const request = new XMLHttpRequest()
+        request.open("POST", "/api/admin/site-images")
+        request.timeout = 60_000
+        request.upload.onprogress = (event) => {
+          if (event.lengthComputable) setThumbnailUploadProgress(Math.min(100, Math.round(event.loaded / event.total * 100)))
+        }
+        request.onload = () => {
+          let result: { error?: string; url?: string } = {}
+          try { result = JSON.parse(request.responseText) as typeof result } catch { /* handled as a generic upload error */ }
+          if (request.status >= 200 && request.status < 300 && result.url) resolve({ url: result.url })
+          else reject(new Error(result.error || t("admin.thumbnailUploadFailed")))
+        }
+        request.onerror = () => reject(new Error(t("admin.thumbnailUploadFailed")))
+        request.ontimeout = () => reject(new Error(t("admin.thumbnailUploadFailed")))
+        request.onabort = () => reject(new Error(t("admin.thumbnailUploadFailed")))
+        request.send(formData)
+      })
+      setCourseDraft((current) => ({ ...current, image: uploaded.url }))
+      setThumbnailUploadProgress(100)
+      setNotice(t("admin.thumbnailUploadReady"))
+    } catch (cause) {
+      showError(cause)
+    } finally {
+      setBusy(false)
+      window.setTimeout(() => setThumbnailUploadProgress(null), 700)
     }
   }
 
@@ -819,8 +859,16 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                     <label className="block text-sm font-medium">{t("admin.discount")}<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
                   </div>
                   <label className="block text-sm font-medium">{t("admin.learningOutcomes")}<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
-                  <label className="block text-sm font-medium">{t("admin.thumbnailUrl")} (JPG, PNG, WEBP)<input type="url" required inputMode="url" className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft({ ...courseDraft, image: e.target.value })} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
-                  {courseDraft.image ? <Image src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt={t("admin.thumbnailPreview")} width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">{t("admin.thumbnailUrl")}<input type="text" required inputMode="url" autoCapitalize="none" spellCheck={false} className={inputClass} value={courseDraft.image} onChange={(e) => setCourseDraft((current) => ({ ...current, image: e.target.value }))} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
+                    <p className="text-xs text-slate-500">{t("admin.thumbnailUploadHelp")}</p>
+                    <label className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-within:ring-2 focus-within:ring-cyan-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 ${busy ? "cursor-not-allowed opacity-60" : ""}`}>
+                      <Upload aria-hidden="true" className="h-4 w-4" />{t("admin.thumbnailUploadButton")}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { void uploadCourseThumbnail(event.target.files?.[0]); event.currentTarget.value = "" }} />
+                    </label>
+                    {thumbnailUploadProgress !== null ? <div className="max-w-2xl" role="status" aria-live="polite"><p className="mb-1 text-xs text-slate-600 dark:text-slate-300">{t("admin.thumbnailUploadProgress", { percent: thumbnailUploadProgress })}</p><progress className="h-2 w-full accent-cyan-700" max={100} value={thumbnailUploadProgress} aria-label={t("admin.thumbnailUploadProgressLabel")} /></div> : null}
+                  </div>
+                  {courseDraft.image ? <Image key={courseDraft.image} src={googleDriveImageUrlFromShareLink(courseDraft.image) ?? courseDraft.image} alt={t("admin.thumbnailPreview")} width={1280} height={720} unoptimized className="aspect-video w-full max-w-2xl rounded-xl border border-slate-200 bg-slate-950 object-cover" /> : null}
                   <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium"><input className="mt-1" type="checkbox" checked={courseDraft.published} onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })} /><span>{t("admin.publishCoursePrompt", { date: courseDraft.publishAt ? new Date(courseDraft.publishAt).toLocaleString(language === "bn" ? "bn-BD" : "en-BD", { timeZone: "Asia/Dhaka" }) : t("admin.publishImmediately") })} {t("admin.privateDraftHelp")}</span></label>
                   <label className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-950"><input className="mt-1" type="checkbox" checked={courseDraft.enrollmentOpen} onChange={(e) => setCourseDraft({ ...courseDraft, enrollmentOpen: e.target.checked })} /><span><strong>{t("admin.acceptEnrollments")}</strong> {t("admin.closeAdmissionsHelp")}</span></label>
                   </section>

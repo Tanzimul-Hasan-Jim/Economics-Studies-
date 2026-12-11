@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
   const formData = await request.formData()
   const purpose = formData.get("purpose")
-  if (purpose !== "logo" && purpose !== "profile" && purpose !== "showcase" && purpose !== "book-cover") return NextResponse.json({ error: "Choose a logo, profile, showcase, or book cover image upload." }, { status: 400 })
+  if (purpose !== "logo" && purpose !== "profile" && purpose !== "showcase" && purpose !== "book-cover" && purpose !== "course-thumbnail") return NextResponse.json({ error: "Choose a logo, profile, showcase, book cover, or course thumbnail image upload." }, { status: 400 })
   const file = formData.get("file")
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 })
   if (file.size < 1 || file.size > MAX_SITE_IMAGE_BYTES) return NextResponse.json({ error: "Images must be between 1 byte and 5 MB." }, { status: 400 })
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   let missingAccount = false
 
   try {
-    await registerStoredAsset({ storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : purpose === "showcase" ? "hero-showcase" : purpose === "book-cover" ? "book-cover" : "profile-image" })
+    await registerStoredAsset({ storageKey, originalName: file.name, mimeType: file.type, sizeBytes: file.size, purpose: purpose === "logo" ? "site-logo" : purpose === "showcase" ? "hero-showcase" : purpose === "book-cover" ? "book-cover" : purpose === "course-thumbnail" ? "course-thumbnail" : "profile-image" })
     if (purpose === "profile") {
       const account = await prisma.user.findUnique({ where: { id: user.id }, select: { profileImage: true } })
       if (!account) {
