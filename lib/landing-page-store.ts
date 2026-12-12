@@ -1,5 +1,6 @@
 import { defaultLandingPageSettings, landingPageSchema, type LandingPageSettings } from "@/lib/landing-page"
 import { normalizeAcademicLevel } from "@/lib/academic-level"
+import { youtubeCommunitySchema, type YoutubeCommunity } from "@/lib/youtube-community"
 import { assertBookAcademicLevels } from "@/lib/book-academic-level-policy"
 import { prisma } from "@/lib/prisma"
 import { revalidateTag, unstable_cache } from "next/cache"
@@ -19,7 +20,7 @@ async function loadLandingPageSettings(): Promise<LandingPageSettings> {
   return config ? normalizeKnownBookLevels(landingPageSchema.parse(config.settings)) : defaultLandingPageSettings
 }
 
-const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v1"], {
+const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v2"], {
   revalidate: 60,
   tags: ["landing-settings"],
 })
@@ -36,4 +37,18 @@ export async function saveLandingPageSettings(settings: LandingPageSettings): Pr
   await prisma.landingPageConfiguration.upsert({ where: { id: 1 }, create: { id: 1, settings: settings as never }, update: { settings: settings as never } })
   revalidateTag("landing-settings")
   return getLandingPageSettings()
+}
+
+export async function saveYoutubeCommunity(value: YoutubeCommunity): Promise<YoutubeCommunity> {
+  const youtubeCommunity = youtubeCommunitySchema.parse(value)
+  const config = await prisma.landingPageConfiguration.findUnique({ where: { id: 1 } })
+  const current = config ? landingPageSchema.parse(config.settings) : defaultLandingPageSettings
+  const next = { ...current, youtubeCommunity }
+  await prisma.landingPageConfiguration.upsert({
+    where: { id: 1 },
+    create: { id: 1, settings: next as never },
+    update: { settings: next as never },
+  })
+  revalidateTag("landing-settings")
+  return youtubeCommunity
 }

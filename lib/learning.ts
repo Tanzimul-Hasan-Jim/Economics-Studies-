@@ -151,21 +151,23 @@ export async function removeUserEnrollment(userId: string, courseId: string) {
   if (result.count) revalidateTag("course-enrollment-counts")
 }
 
-async function loadCourseEnrollmentCounts(): Promise<Array<[string, number]>> {
+async function loadCourseEnrollmentCounts(courseIds?: string[]): Promise<Array<[string, number]>> {
+  if (courseIds && !courseIds.length) return []
   const rows = await prisma.enrollment.groupBy({
     by: ["courseId"],
+    ...(courseIds ? { where: { courseId: { in: courseIds } } } : {}),
     _count: { _all: true },
   })
   return rows.map((row) => [row.courseId, row._count._all])
 }
 
-const getCachedCourseEnrollmentCounts = unstable_cache(loadCourseEnrollmentCounts, ["course-enrollment-counts-v1"], {
+const getCachedCourseEnrollmentCounts = unstable_cache(loadCourseEnrollmentCounts, ["course-enrollment-counts-v2"], {
   revalidate: 60,
   tags: ["course-enrollment-counts"],
 })
 
-export async function getCourseEnrollmentCounts(): Promise<Map<string, number>> {
-  return new Map(await getCachedCourseEnrollmentCounts())
+export async function getCourseEnrollmentCounts(courseIds?: string[]): Promise<Map<string, number>> {
+  return new Map(await getCachedCourseEnrollmentCounts(courseIds))
 }
 
 export async function getUserEnrollments(userId: string) {

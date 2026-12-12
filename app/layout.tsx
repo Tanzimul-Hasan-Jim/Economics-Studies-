@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
 import '../styles/globals.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -72,9 +71,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={initialLanguage} suppressHydrationWarning>
       <body style={themeStyle} className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <Script id="csp-zod-jitless" strategy="beforeInteractive" nonce={nonce}>
-          {`globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig || {}, { jitless: true })`}
-        </Script>
+        <script
+          id="csp-zod-jitless"
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: `globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig || {}, { jitless: true })` }}
+        />
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="economics-studies-theme" nonce={nonce}>
           <LanguageProvider initialLanguage={initialLanguage}>
           <OperationFeedbackProvider>

@@ -10,13 +10,13 @@ import { Card } from "@/components/ui/card"
 import { CourseArtwork } from "@/components/course-artwork"
 import { BookProductCard } from "@/components/book-product-card"
 import { Input } from "@/components/ui/input"
-import { orderCoursesByFeaturedPosition } from "@/lib/course-order"
-import { matchesTopStudentClass, sortStudentLevels, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
+import { matchesTopStudentClass, topStudentClassForLevel, topStudentClasses, type TopStudentClass } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 import { defaultLandingPageSettings, getVisibleShowcaseItems, type HeroShowcaseItem } from "@/lib/landing-page"
+import { YoutubeCommunitySection } from "@/components/youtube-community-section"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
@@ -24,6 +24,7 @@ type CatalogContentMode = "all" | "courses" | "books"
 type CatalogFilterVisibility = { showClassFilter: boolean; showLevelFilter: boolean }
 type CatalogBook = { id: string; title: string; author: string; category: string; level: string; edition: string; format: "Printed" | "Digital" | "Both"; price: number; discount: number; image: string; inStock: boolean; rating: number; reviewCount: number }
 type CatalogSettings = CatalogFilterVisibility & { localizedContent?: Record<string, LocalizedText>; heroShowcase?: typeof defaultLandingPageSettings.heroShowcase; books?: CatalogBook[] }
+type CourseCatalogResponse = { items: ManagedCourse[]; total: number; totalCourses: number; classCounts: Record<TopClass, number>; categories: Array<{ value: string; localized?: LocalizedText }>; studentLevels: string[] }
 const topClassIcons: Record<TopClass, LucideIcon> = { HSC: GraduationCap, SSC: BookOpenCheck, Honours: Landmark, Masters: Award }
 type Translate = ReturnType<typeof useLanguage>["t"]
 type CatalogMessageKey = Parameters<Translate>[0]
@@ -65,7 +66,12 @@ function localizedDuration(value: string, language: "en" | "bn", t: Translate) {
 }
 export default function CoursesPage() {
   const { language, t } = useLanguage()
-  const [catalog, setCatalog] = useState<ManagedCourse[]>([])
+  const [courseItems, setCourseItems] = useState<ManagedCourse[]>([])
+  const [visibleCourseCount, setVisibleCourseCount] = useState(0)
+  const [courseTotal, setCourseTotal] = useState(0)
+  const [classCounts, setClassCounts] = useState<Record<TopClass, number>>({ HSC: 0, SSC: 0, Honours: 0, Masters: 0 })
+  const [categoryOptions, setCategoryOptions] = useState<CourseCatalogResponse["categories"]>([])
+  const [studentLevels, setStudentLevels] = useState<string[]>([])
   const [query, setQuery] = useState("")
   const [selectedClass, setSelectedClass] = useState<TopClass | null>(null)
   const [contentMode, setContentMode] = useState<CatalogContentMode>("all")
@@ -73,13 +79,21 @@ export default function CoursesPage() {
   const [studentLevel, setStudentLevel] = useState("All")
   const [level, setLevel] = useState("All")
   const [sort, setSort] = useState<CourseSort>("recommended")
+  const [pageSize, setPageSize] = useState(8)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState("")
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
+  const [viewportRevision, setViewportRevision] = useState(0)
+  const [retryKey, setRetryKey] = useState(0)
   const [catalogFilterVisibility, setCatalogFilterVisibility] = useState<CatalogFilterVisibility>({ showClassFilter: true, showLevelFilter: true })
   const [landingCopy, setLandingCopy] = useState<Record<string, LocalizedText>>({})
   const [heroShowcase, setHeroShowcase] = useState(defaultLandingPageSettings.heroShowcase)
   const [books, setBooks] = useState<CatalogBook[]>([])
   const catalogRef = useRef<HTMLDivElement>(null)
+  const initialUrlFiltersApplied = useRef(false)
+  const loadingMoreRef = useRef(false)
+  const loadingMoreController = useRef<AbortController | null>(null)
 
   useEffect(() => {
     try {
@@ -87,39 +101,77 @@ export default function CoursesPage() {
     } catch {
       // Storage can be disabled; the catalog does not depend on saved courses.
     }
-    const requestedCategory = new URLSearchParams(window.location.search).get("category")
-    const requestedStudentLevel = new URLSearchParams(window.location.search).get("studentLevel")
-    const settingsRequest = fetch("/api/catalog-settings", { cache: "no-store" })
+    fetch("/api/catalog-settings", { cache: "no-store" })
       .then(async (response) => response.ok ? await response.json() as CatalogSettings : null)
       .catch(() => null)
-    Promise.all([
-      fetch("/api/courses").then(async (response) => {
-        if (!response.ok) throw new Error(t("catalog.loadError"))
-        return await response.json() as ManagedCourse[]
-      }),
-      settingsRequest,
-    ])
-      .then(([courses, settings]) => {
-        setCatalog(courses)
+      .then((settings) => {
         if (settings) {
           setCatalogFilterVisibility(settings)
           setLandingCopy(settings.localizedContent ?? {})
           setBooks(settings.books ?? [])
           if (settings.heroShowcase?.items?.length) setHeroShowcase(settings.heroShowcase)
         }
-        if (requestedCategory && courses.some((course) => course.category === requestedCategory)) {
-          setCategory(requestedCategory)
-        }
-        if (requestedStudentLevel && courses.some((course) => course.studentLevel === requestedStudentLevel)) {
-          setStudentLevel(requestedStudentLevel)
-          setSelectedClass(topStudentClassForLevel(requestedStudentLevel))
-        }
       })
-      .catch((cause: unknown) => {
-        setCatalogError(cause instanceof Error ? cause.message : t("catalog.loadError"))
-      })
-      .finally(() => setCatalogLoading(false))
   }, [t])
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 639px)")
+    const updateViewport = () => setViewportRevision((revision) => revision + 1)
+    query.addEventListener("change", updateViewport)
+    return () => query.removeEventListener("change", updateViewport)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const limit = window.matchMedia("(max-width: 639px)").matches ? 4 : 8
+    setPageSize(limit)
+    setCourseItems([])
+    setVisibleCourseCount(0)
+    setCourseTotal(0)
+    setCatalogLoading(true)
+    setCatalogError("")
+    setLoadMoreError(false)
+    loadingMoreRef.current = false
+    loadingMoreController.current?.abort()
+    setLoadingMore(false)
+    const params = new URLSearchParams({ limit: String(limit), offset: "0", q: query, category, studentLevel, level, sort })
+    if (selectedClass) params.set("class", selectedClass)
+    const timeout = window.setTimeout(() => {
+      fetch(`/api/catalog/courses?${params}`, { cache: "no-store", signal: controller.signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(t("catalog.loadError"))
+          return await response.json() as CourseCatalogResponse
+        })
+        .then((result) => {
+          setCourseItems(result.items)
+          setVisibleCourseCount(result.items.length)
+          setCourseTotal(result.total)
+          setClassCounts(result.classCounts)
+          setCategoryOptions(result.categories)
+          setStudentLevels(result.studentLevels)
+          if (!initialUrlFiltersApplied.current) {
+            initialUrlFiltersApplied.current = true
+            const url = new URL(window.location.href)
+            const requestedCategory = url.searchParams.get("category")
+            const requestedStudentLevel = url.searchParams.get("studentLevel")
+            if (requestedCategory && result.categories.some((item) => item.value === requestedCategory)) setCategory(requestedCategory)
+            if (requestedStudentLevel && result.studentLevels.includes(requestedStudentLevel)) {
+              setStudentLevel(requestedStudentLevel)
+              setSelectedClass(topStudentClassForLevel(requestedStudentLevel))
+            }
+          }
+        })
+        .catch((cause: unknown) => {
+          if (!controller.signal.aborted) setCatalogError(cause instanceof Error ? cause.message : t("catalog.loadError"))
+        })
+        .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false) })
+    }, query.trim() ? 250 : 0)
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+      loadingMoreController.current?.abort()
+    }
+  }, [category, level, query, retryKey, selectedClass, sort, studentLevel, t, viewportRevision])
 
   useEffect(() => {
     if (catalogLoading || (!query.trim() && !selectedClass)) return
@@ -130,35 +182,14 @@ export default function CoursesPage() {
     return () => window.clearTimeout(timer)
   }, [catalogLoading, query, selectedClass])
 
-  const categories = useMemo(() => ["All", ...new Set(catalog.map((course) => course.category))], [catalog])
+  const categories = useMemo(() => ["All", ...categoryOptions.map((item) => item.value)], [categoryOptions])
   function localizedCategory(categoryName: string) {
-    const course = catalog.find((item) => item.category === categoryName && item.localized?.category)
-    return resolveLocalizedField(course?.localized?.category, language, categoryName, categoryName || "General")
+    const option = categoryOptions.find((item) => item.value === categoryName)
+    return resolveLocalizedField(option?.localized, language, categoryName, categoryName || "General")
   }
   function landingText(key: string, fallback: string) {
     return resolveLocalizedField(landingCopy[key], language, fallback, fallback)
   }
-  const studentLevels = useMemo(() => sortStudentLevels(catalog.map((course) => course.studentLevel)), [catalog])
-  const filteredCourses = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    const filtered = catalog.filter((course) => {
-      const matchesQuery =
-        !normalizedQuery ||
-        [course.title, course.description, course.shortDescription, course.category, course.studentLevel, course.level, course.localized?.title?.en, course.localized?.title?.bn, course.localized?.description?.en, course.localized?.description?.bn, course.localized?.category?.en, course.localized?.category?.bn]
-          .some((value) => value?.toLowerCase().includes(normalizedQuery))
-      return matchesQuery &&
-        (contentMode === "books" || !selectedClass || matchesTopStudentClass(course.studentLevel, selectedClass)) &&
-        (studentLevel === "All" || course.studentLevel === studentLevel) &&
-        (category === "All" || course.category === category) &&
-        (level === "All" || course.level === level)
-    })
-    return orderCoursesByFeaturedPosition(filtered, (a, b) => {
-      if (sort === "popular") return b.students - a.students
-      if (sort === "rating") return b.rating - a.rating
-      if (sort === "price-low") return a.finalPrice - b.finalPrice
-      return 0
-    })
-  }, [catalog, category, contentMode, level, query, selectedClass, sort, studentLevel])
   const importantUpdate = useMemo<HeroShowcaseItem | null>(() => {
     const items = [
       ...getVisibleShowcaseItems(heroShowcase.items, "left"),
@@ -196,6 +227,45 @@ export default function CoursesPage() {
     catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
+  async function loadMoreCourses() {
+    if (loadingMoreRef.current || visibleCourseCount >= courseTotal) return
+    if (visibleCourseCount < courseItems.length) {
+      setVisibleCourseCount((current) => Math.min(current + pageSize, courseItems.length))
+      return
+    }
+    loadingMoreRef.current = true
+    const controller = new AbortController()
+    loadingMoreController.current = controller
+    setLoadingMore(true)
+    setLoadMoreError(false)
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(courseItems.length), q: query, category, studentLevel, level, sort })
+    if (selectedClass) params.set("class", selectedClass)
+    try {
+      const response = await fetch(`/api/catalog/courses?${params}`, { cache: "no-store", signal: controller.signal })
+      if (!response.ok) throw new Error("Catalog request failed")
+      const result = await response.json() as CourseCatalogResponse
+      setCourseTotal(result.total)
+      setCourseItems((current) => {
+        const existingIds = new Set(current.map((course) => course.id))
+        return [...current, ...result.items.filter((course) => !existingIds.has(course.id))]
+      })
+      const existingIds = new Set(courseItems.map((course) => course.id))
+      setVisibleCourseCount((current) => current + result.items.filter((course) => !existingIds.has(course.id)).length)
+    } catch {
+      if (!controller.signal.aborted) setLoadMoreError(true)
+    } finally {
+      if (!controller.signal.aborted) {
+        loadingMoreRef.current = false
+        loadingMoreController.current = null
+        setLoadingMore(false)
+      }
+    }
+  }
+
+  function showInitialCourses() {
+    setVisibleCourseCount(pageSize)
+  }
+
   return (
       <div className="site-catalog-page min-h-screen bg-[#F8F7F4] dark:bg-slate-950">
       <div className="site-catalog mx-auto w-full max-w-screen-2xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
@@ -222,7 +292,7 @@ export default function CoursesPage() {
         </div>
         {query ? (
           <p role="status" aria-live="polite" className="mt-3 rounded-lg border border-[#D4AF57]/40 bg-[#D4AF57]/10 px-3 py-2 text-sm text-slate-700 dark:text-slate-200">
-            {t("catalog.searching")}: <strong className="text-slate-950 dark:text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.found")}`}
+            {t("catalog.searching")}: <strong className="text-slate-950 dark:text-white">{query}</strong> · {catalogLoading ? t("catalog.finding") : `${formatCourseCount(courseTotal, language, t)} ${t("catalog.found")}`}
           </p>
         ) : null}
       </RevealSection>
@@ -243,12 +313,12 @@ export default function CoursesPage() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {topStudentClasses.map((name) => {
             const ClassIcon = topClassIcons[name]
-            const count = catalog.filter((course) => matchesTopStudentClass(course.studentLevel, name)).length
+            const count = classCounts[name]
             const isSelected = selectedClass === name
             return (
-              <button key={name} type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected} className={`quick-select-card quick-select-card--${name.toLowerCase()} ${isSelected ? "is-selected" : ""} flex min-h-[76px] items-center gap-2.5 rounded-xl p-2.5 text-left text-white sm:min-h-[84px] sm:gap-3 sm:p-3`}>
+              <button key={name} type="button" onClick={() => selectTopClass(name)} aria-pressed={isSelected} className={`quick-select-card quick-select-card--${name.toLowerCase()} ${isSelected ? "is-selected" : ""} flex min-h-[76px] items-center gap-2.5 rounded-xl p-2.5 text-left text-[#071B36] sm:min-h-[84px] sm:gap-3 sm:p-3`}>
                 <span className={`quick-select-icon quick-select-icon--${name.toLowerCase()}`}><ClassIcon aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" /></span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold sm:text-base">{localizedTerm(name, language, t)}</span><span className="mt-0.5 block text-xs font-medium text-white/90">{formatCourseCount(count, language, t)}</span></span>
+                <span className="min-w-0 flex-1"><span className="quick-select-title block text-sm font-extrabold sm:text-base">{localizedTerm(name, language, t)}</span><span className="quick-select-count mt-0.5 block text-xs font-medium">{formatCourseCount(count, language, t)}</span></span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
               </button>
             )
@@ -256,20 +326,10 @@ export default function CoursesPage() {
         </div>
         {selectedClass ? (
           <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-medium text-cyan-950">
-            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {catalogLoading ? t("catalog.loading") : `${formatCourseCount(filteredCourses.length, language, t)} ${t("catalog.matching")}`}
+            {t("catalog.showing")} <strong>{localizedTerm(selectedClass, language, t)}</strong> · {catalogLoading ? t("catalog.loading") : `${formatCourseCount(courseTotal, language, t)} ${t("catalog.matching")}`}
           </p>
         ) : null}
       </section>
-
-      {contentMode !== "books" ? <section aria-label={language === "bn" ? "সব কোর্স দেখুন" : "See all courses"} className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-cyan-100 bg-white px-4 py-3 shadow-sm lg:hidden">
-        <div className="min-w-0">
-          <h2 className="text-sm font-extrabold text-slate-900">{language === "bn" ? "সব কোর্স একসাথে দেখুন" : "Explore all courses"}</h2>
-          <p className="mt-0.5 text-xs text-slate-500">{formatCourseCount(catalog.length, language, t)}</p>
-        </div>
-        <button type="button" onClick={showAllCourses} className="shrink-0 rounded-full bg-slate-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-cyan-800">
-          {language === "bn" ? "সব কোর্স দেখুন" : "See all courses"}<ArrowRight aria-hidden="true" className="ml-1 inline h-3.5 w-3.5" />
-        </button>
-      </section> : null}
 
       {contentMode !== "books" ? <RevealSection className="course-filter-glass mt-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:p-5">
         <div className="flex shrink-0 items-center gap-2 font-semibold text-slate-800">
@@ -312,7 +372,7 @@ export default function CoursesPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">{landingText("courses.eyebrow", t("catalog.catalog"))}</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? t("catalog.finding") : `${selectedClass ? `${selectedClass} \u00b7 ` : studentLevel === "All" ? "" : `${studentLevel} \u00b7 `}${formatCourseCount(filteredCourses.length, language, t)}`}</h2>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{catalogLoading ? t("catalog.finding") : `${selectedClass ? `${selectedClass} \u00b7 ` : studentLevel === "All" ? "" : `${studentLevel} \u00b7 `}${formatCourseCount(courseTotal, language, t)}`}</h2>
           </div>
           {query || category !== "All" || studentLevel !== "All" || selectedClass || level !== "All" ? (
             <button type="button" onClick={() => { setQuery(""); setCategory("All"); setSelectedClass(null); updateStudentLevel("All"); setLevel("All") }} className="text-sm font-semibold text-cyan-800 transition hover:text-cyan-950">
@@ -336,11 +396,12 @@ export default function CoursesPage() {
           <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
             <p className="font-semibold">{t("catalog.unavailable")}</p>
             <p className="mt-1">{catalogError}</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-full bg-rose-800 px-4 py-2 font-semibold text-white transition hover:bg-rose-900">{t("catalog.tryAgain")}</button>
+            <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mt-3 rounded-full bg-rose-800 px-4 py-2 font-semibold text-white transition hover:bg-rose-900">{t("catalog.tryAgain")}</button>
           </div>
-        ) : filteredCourses.length ? (
+        ) : courseItems.length ? (
+          <>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3">
-            {filteredCourses.map((course) => {
+            {courseItems.slice(0, visibleCourseCount).map((course) => {
               const localizedTitle = resolveLocalizedField(course.localized?.title, language, course.title, "Course")
               const localizedCourseCategory = resolveLocalizedField(course.localized?.category, language, course.category, "General")
               const localizedDescription = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription)
@@ -383,10 +444,19 @@ export default function CoursesPage() {
               )
             })}
           </div>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+            <p className="w-full text-center text-sm text-slate-600 dark:text-slate-300" role="status" aria-live="polite">{t("catalog.showingCourseCount", { shown: new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD").format(visibleCourseCount), total: new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD").format(courseTotal) })}</p>
+            {loadMoreError ? <p role="alert" className="w-full text-center text-sm text-rose-700 dark:text-rose-300">{t("catalog.loadMoreError")}</p> : null}
+            {visibleCourseCount < courseTotal && !loadMoreError ? <button type="button" onClick={() => void loadMoreCourses()} disabled={loadingMore} className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#D4AF57] px-5 py-2.5 text-sm font-bold text-[#071B36] transition hover:bg-[#e2bf68] disabled:cursor-wait disabled:opacity-70">{loadingMore ? t("catalog.loadingMore") : t("catalog.viewMoreCourses")}</button> : null}
+            <button type="button" onClick={showAllCourses} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#A77B18] px-5 py-2.5 text-sm font-semibold text-[#73530C] transition hover:bg-[#D4AF57]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] dark:border-[#D4AF57] dark:text-[#F1D58C] dark:hover:bg-[#D4AF57]/10">{t("catalog.exploreAllCourses")}</button>
+            {loadMoreError ? <button type="button" onClick={() => void loadMoreCourses()} className="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-300 px-5 py-2.5 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:text-rose-200">{t("catalog.retry")}</button> : null}
+          </div>
+          {visibleCourseCount > pageSize ? <div className="mt-2 flex justify-center"><button type="button" onClick={showInitialCourses} className="inline-flex min-h-9 items-center justify-center rounded-full px-4 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">{t("catalog.showLess")}</button></div> : null}
+          </>
         ) : (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
             {selectedClass
-              ? catalog.some((course) => matchesTopStudentClass(course.studentLevel, selectedClass))
+              ? classCounts[selectedClass] > 0
                 ? t("catalog.noClassMatches", { class: localizedTerm(selectedClass, language, t) })
                 : t("catalog.noClassCourses", { class: localizedTerm(selectedClass, language, t) })
               : t("catalog.noMatches")}
@@ -410,6 +480,7 @@ export default function CoursesPage() {
         </div>
         {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}
+      <YoutubeCommunitySection />
       </div>
     </div>
   )

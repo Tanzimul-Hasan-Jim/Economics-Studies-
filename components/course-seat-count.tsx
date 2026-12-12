@@ -20,10 +20,17 @@ export function CourseSeatCount({ courseId, seatCapacity, enrolledCount }: { cou
         // Keep showing the last known count if a refresh fails.
       }
     }
-    const interval = window.setInterval(() => { void refresh() }, 5000)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh()
+    }, 15_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refresh()
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
     return () => {
       active = false
       window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
     }
   }, [courseId, seatCapacity])
 

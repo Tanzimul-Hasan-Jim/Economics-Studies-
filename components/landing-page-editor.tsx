@@ -4,12 +4,13 @@ import Link from "next/link"
 import Image from "next/image"
 import { FormEvent, useCallback, useEffect, useState, type DragEvent as ReactDragEvent } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LoaderCircle, Plus, Save, Trash2, Upload } from "lucide-react"
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LoaderCircle, Plus, RefreshCw, Save, Trash2, Upload, Youtube } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { sortStudentLevels } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
+import type { YoutubeChannel } from "@/lib/youtube-community"
 import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
 import { HeroShowcase } from "@/components/hero-showcase"
 import { useLanguage } from "@/components/language-provider"
@@ -76,7 +77,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCourse[]; enrollments: CourseEnrollment[] }) {
   const router = useRouter()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const feedback = useOperationFeedback()
   const tr = useCallback((key: string, values?: Record<string, string | number>) => t(key as Parameters<typeof t>[0], values), [t])
   const sectionLabels = Object.fromEntries(Object.entries(sectionLabelKeys).map(([id, key]) => [id, tr(key)])) as Record<LandingSectionId, string>
@@ -86,6 +87,7 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
   const [saving, setSaving] = useState(false)
   const [logoUploading, setLogoUploading] = useState(false)
   const [showcaseUploadingId, setShowcaseUploadingId] = useState("")
+  const [syncingYoutube, setSyncingYoutube] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [draggedCourseId, setDraggedCourseId] = useState<string | null>(null)
@@ -111,6 +113,41 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
         [key]: { ...current.localizedContent[key], [language]: value },
       },
     }))
+  }
+
+  function updateYoutubeChannel(id: string, update: (channel: YoutubeChannel) => YoutubeChannel) {
+    updateSettings((current) => ({
+      ...current,
+      youtubeCommunity: { ...current.youtubeCommunity, channels: current.youtubeCommunity.channels.map((channel) => channel.id === id ? update(channel) : channel) },
+    }))
+  }
+
+  function addYoutubeChannel() {
+    const channel: YoutubeChannel = { id: `youtube-${crypto.randomUUID()}`, url: "", channelId: null, name: "", handle: "", description: "", avatarUrl: null, subscriberCount: null, videoCount: null, videos: [], enabled: true, lastSyncedAt: null }
+    updateSettings((current) => ({ ...current, youtubeCommunity: { ...current.youtubeCommunity, channels: [...current.youtubeCommunity.channels, channel] } }))
+  }
+
+  async function syncYoutubeNow() {
+    setSyncingYoutube(true)
+    setError("")
+    try {
+      const result = await request<{ synced: number; skipped: number; failed: Array<{ channelId: string; reason: string }> }>("/api/admin/youtube-community/sync", { method: "POST" })
+      const saved = await request<LandingPageSettings>("/api/admin/landing")
+      setSettings(saved)
+      if (result.failed.length) {
+        const message = result.failed.map((item) => item.reason).join(" ")
+        setError(message)
+        feedback.showError(message)
+      } else {
+        setNotice(tr("admin.youtube.syncComplete", { count: result.synced }))
+        feedback.showSuccess()
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : tr("admin.youtube.syncFailed"))
+      feedback.showError(cause, { fallback: tr("admin.youtube.syncFailed") })
+    } finally {
+      setSyncingYoutube(false)
+    }
   }
 
   function moveSection(sectionId: LandingSectionId, direction: -1 | 1) {
@@ -455,6 +492,42 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
           <label className="block text-sm font-medium text-slate-700">{tr("admin.landing.youtubeButton")}<input maxLength={50} required className={inputClass} value={settings.hero.youtubeLabel} onChange={(event) => updateSettings((current) => ({ ...current, hero: { ...current.hero, youtubeLabel: event.target.value } }))} /></label>
           <label className="block text-sm font-medium text-slate-700 sm:col-span-2">{tr("admin.landing.youtubeUrl")}<input type="url" maxLength={500} required className={inputClass} value={settings.hero.youtubeUrl} onChange={(event) => updateSettings((current) => ({ ...current, hero: { ...current.hero, youtubeUrl: event.target.value } }))} placeholder="https://www.youtube.com/@yourchannel" /><span className="mt-1 block text-xs font-normal text-slate-500">{tr("admin.landing.youtubeHelp")}</span></label>
         </div>
+      </Card>
+
+      <Card className="space-y-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 font-bold text-slate-950"><Youtube aria-hidden="true" className="h-5 w-5 text-red-600" />{tr("admin.youtube.title")}</h3>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{tr("admin.youtube.help")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => void syncYoutubeNow()} disabled={syncingYoutube || !settings.youtubeCommunity.channels.some((channel) => channel.enabled)}>
+              <RefreshCw aria-hidden="true" className={`mr-2 h-4 w-4 ${syncingYoutube ? "animate-spin" : ""}`} />{syncingYoutube ? tr("admin.youtube.syncing") : tr("admin.youtube.syncNow")}
+            </Button>
+            <Button type="button" variant="outline" onClick={addYoutubeChannel} disabled={settings.youtubeCommunity.channels.length >= 12}>
+              <Plus aria-hidden="true" className="mr-2 h-4 w-4" />{tr("admin.youtube.addChannel")}
+            </Button>
+          </div>
+        </div>
+        {settings.youtubeCommunity.channels.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">{tr("admin.youtube.noChannels")}</p> : null}
+        <div className="space-y-3">
+          {settings.youtubeCommunity.channels.map((channel, index) => <fieldset key={channel.id} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <legend className="px-1 text-xs font-bold text-slate-600">{tr("admin.youtube.channelNumber", { number: index + 1 })}</legend>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">{tr("admin.youtube.channelUrl")}
+                <input type="url" required maxLength={300} className={inputClass} value={channel.url} onChange={(event) => updateYoutubeChannel(channel.id, (item) => ({ ...item, url: event.target.value, channelId: null, videos: [], avatarUrl: null, subscriberCount: null, videoCount: null, lastSyncedAt: null }))} placeholder="https://www.youtube.com/@channelname" />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input type="checkbox" checked={channel.enabled} onChange={(event) => updateYoutubeChannel(channel.id, (item) => ({ ...item, enabled: event.target.checked }))} className="h-4 w-4 accent-red-600" />{tr("admin.youtube.enabled")}
+              </label>
+              <p className="self-center text-xs text-slate-500">{channel.name || tr("admin.youtube.notSynced")}{channel.lastSyncedAt ? ` · ${tr("admin.youtube.lastSynced", { date: new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" }).format(new Date(channel.lastSyncedAt)) })}` : ""}</p>
+            </div>
+            <Button type="button" variant="outline" className="min-h-11 self-end text-red-700" onClick={() => updateSettings((current) => ({ ...current, youtubeCommunity: { ...current.youtubeCommunity, channels: current.youtubeCommunity.channels.filter((item) => item.id !== channel.id) } }))}>
+              <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{tr("admin.youtube.removeChannel")}
+            </Button>
+          </fieldset>)}
+        </div>
+        <p className="text-xs leading-5 text-slate-500">{tr("admin.youtube.apiKeyNote")}</p>
       </Card>
 
       <Card className="space-y-4 p-5 sm:p-6">

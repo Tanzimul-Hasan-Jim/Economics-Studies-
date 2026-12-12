@@ -125,7 +125,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
     <header className="site-header sticky top-0 z-50 border-b shadow-sm">
       <div className="site-header__shell mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="site-header__row flex min-h-[68px] items-center justify-between gap-3 max-[430px]:gap-2">
-          <SiteBrand logoUrl={logoUrl} variant="header" />
+          <SiteBrand logoUrl={logoUrl} variant="header" brandName="BD Economics" />
 
           {renderNavigation("site-nav site-nav--full")}
 
@@ -200,6 +200,19 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
               </Link>
             ) : null}
             {!currentUser ? <Link href="/signup" className="site-header__signup shrink-0 rounded-full px-3 py-2 text-sm font-bold transition">{t("nav.signUp")}</Link> : null}
+            {currentUser ? (
+              <Link
+                href={currentUser.role === "ADMIN" ? "/admin" : "/dashboard"}
+                prefetch={false}
+                aria-label={currentUser.role === "ADMIN" ? t("nav.adminPanel") : t("nav.studentDashboard")}
+                title={currentUser.role === "ADMIN" ? t("nav.adminPanel") : t("nav.studentDashboard")}
+                className="site-header__mobile-auth site-header__mobile-dashboard"
+              >
+                <LayoutDashboard aria-hidden="true" className="h-[18px] w-[18px]" />
+              </Link>
+            ) : (
+              <Link href="/login" className="site-header__mobile-auth site-header__mobile-login">{t("nav.mobileLogin")}</Link>
+            )}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
                 <button type="button" data-interactive={themeReady ? "true" : undefined} aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")} className="site-header__menu-button inline-flex h-10 w-10 items-center justify-center rounded-xl border text-current transition hover:bg-white/10">
@@ -210,7 +223,7 @@ export function SiteHeader({ logoUrl = "" }: { logoUrl?: string }) {
                 <div className="site-header__drawer-layout">
                   <SheetHeader className="site-header__drawer-brand">
                     <div className="site-header__drawer-brand-row">
-                      <SiteBrand logoUrl={logoUrl} variant="header" />
+                      <SiteBrand logoUrl={logoUrl} variant="header" brandName="BD Economics" />
                       <SheetClose type="button" aria-label={t("nav.closeMenu")} className="site-header__drawer-close"><X aria-hidden="true" className="h-4 w-4" /></SheetClose>
                     </div>
                     <SheetTitle className="sr-only">{t("nav.main")}</SheetTitle>
