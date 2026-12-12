@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
 import { getCoursePaymentCode, paymentProviderLabels, paymentProviders, type ManualPaymentProvider, type PaymentProvider } from "@/lib/course-payment"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type PaymentMethodSettings = { number: string; qrKey: string; qrMimeType: string }
 type PaymentSettings = Record<ManualPaymentProvider, PaymentMethodSettings>
@@ -40,12 +42,13 @@ const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
+  if (!response.ok) throw apiOperationError(result.error || "The request could not be completed.", { issues: result.issues })
   return result as T
 }
 
 export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [settings, setSettings] = useState<PaymentSettings>(emptySettings)
   const [requests, setRequests] = useState<PaymentRequest[]>([])
   const [showArchived, setShowArchived] = useState(false)
@@ -89,8 +92,10 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
           : mode === "both"
             ? t("admin.paymentAdmin.modeBothSaved")
             : t("admin.paymentAdmin.modeSmsSaved"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.paymentAdmin.actionError"))
+      feedback.showError(cause, { fallback: t("admin.paymentAdmin.actionError") })
     } finally {
       setBusy(false)
     }
@@ -119,8 +124,10 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       })
       setSettings(saved)
       setNotice(t("admin.paymentAdmin.numbersSaved"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.paymentAdmin.saveError"))
+      feedback.showError(cause, { fallback: t("admin.paymentAdmin.saveError") })
     } finally {
       setBusy(false)
     }
@@ -138,8 +145,10 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       const saved = await request<PaymentMethodSettings>("/api/admin/payment-settings/qr", { method: "POST", body: formData })
       setSettings((current) => ({ ...current, [provider]: saved }))
       setNotice(t("admin.paymentAdmin.qrUploaded", { provider: paymentProviderLabels[provider] }))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.paymentAdmin.actionError"))
+      feedback.showError(cause, { fallback: t("admin.paymentAdmin.actionError") })
     } finally {
       setUploadingProvider(null)
     }
@@ -160,8 +169,10 @@ export function PaymentAdminPanel({ onApproved }: { onApproved: () => void }) {
       setNotice(decision === "approved"
         ? t("admin.paymentAdmin.approved", { name: item.studentName })
         : t("admin.paymentAdmin.rejected", { name: item.studentName }))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.paymentAdmin.actionError"))
+      feedback.showError(cause, { fallback: t("admin.paymentAdmin.actionError") })
     } finally {
       setBusy(false)
     }

@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 export default function ResetPasswordPage() {
+  const feedback = useOperationFeedback()
   const [token, setToken] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -25,7 +28,7 @@ export default function ResetPasswordPage() {
     event.preventDefault()
     setError("")
     setMessage("")
-    if (password !== confirmPassword) { setError("Passwords do not match."); return }
+    if (password !== confirmPassword) { setError("Passwords do not match."); feedback.showError("Passwords do not match.", { issues: [{ field: "confirm-password", fieldLabel: "Confirm password", message: "Passwords do not match." }] }); return }
     setLoading(true)
     try {
       const response = await fetch("/api/auth/reset-password", {
@@ -33,13 +36,15 @@ export default function ResetPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password }),
       })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Could not reset password.")
+      const result = await response.json() as { error?: string; issues?: unknown; message: string }
+      if (!response.ok) throw apiOperationError(result.error || "Could not reset password.", { issues: result.issues })
       setMessage(result.message)
       setPassword("")
       setConfirmPassword("")
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not reset password.")
+      feedback.showError(cause, { fallback: "Could not reset password." })
     } finally {
       setLoading(false)
     }

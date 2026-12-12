@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     latePenaltyPercent: z.number().finite().min(0).max(100).default(10),
     maxFileSizeMb: z.number().finite().int().min(1).max(50).default(10),
   }).safeParse(await request.json())
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   if (!(await getCourses()).some((course) => course.id === parsed.data.courseId && course.ownerId === user.id)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   const created = await saveAssignment(parsed.data)
   await triggerDueCourseNotifications(parsed.data.courseId)
@@ -100,7 +100,7 @@ export async function PUT(request: Request) {
     latePenaltyPercent: z.number().finite().min(0).max(100).default(10),
     maxFileSizeMb: z.number().finite().int().min(1).max(50).default(10),
   }).safeParse(await request.json())
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid assignment.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const [courses, assignments] = await Promise.all([getCourses(), getAssignments()])
   const existingAssignment = assignments.assignments.find((item) => item.id === parsed.data.id)
   const canManageCourse = (courseId: string) => courses.some((course) => course.id === courseId && course.ownerId === user.id)

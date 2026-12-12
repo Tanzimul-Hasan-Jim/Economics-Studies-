@@ -11,7 +11,7 @@ import { dispatchCourseNotifications } from "@/lib/course-notifications"
 import { getDeadlineTimestamp } from "@/lib/grading"
 import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/course-schedule"
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
-import { formatLiveClassConflict, hasParseableRoutineTimeRange } from "@/lib/instructor-schedule"
+import { formatLiveClassConflict, normalizeRoutineTimeRange, routineScheduleChanged, shouldValidateRoutineTimeRange } from "@/lib/instructor-schedule"
 import { synchronizeCourseText } from "@/lib/course-text"
 
 export const dynamic = "force-dynamic"
@@ -100,7 +100,7 @@ const courseSchema = z.object({
   instructor: z.string().trim().min(2).max(120),
   duration: z.string().trim().max(80).optional().default(""),
   batch: z.string().trim().max(120).optional().default(""),
-  schedule: z.string().trim().min(1).max(240),
+  schedule: z.string().trim().max(240).optional(),
   supportClassSchedule: z.string().trim().max(240).optional().default(""),
   liveClassDays: z.array(z.number().int().min(0).max(6)).max(7).default([]).refine((days) => new Set(days).size === days.length, "Choose each live class day only once."),
   supportClassDays: z.array(z.number().int().min(0).max(6)).max(7).default([]).refine((days) => new Set(days).size === days.length, "Choose each support class day only once."),
@@ -166,6 +166,16 @@ async function requireAdmin() {
   return null
 }
 
+function invalidLiveScheduleResponse(request: Request) {
+  const isBengali = /(?:^|;\s*)economics-language=bn(?:;|$)/.test(request.headers.get("cookie") ?? "")
+  return NextResponse.json({
+    code: "INVALID_LIVE_CLASS_SCHEDULE",
+    error: isBengali
+      ? "নিয়মিত লাইভ ক্লাসের দিন নির্বাচন করেছেন। রুটিন সংঘর্ষ যাচাই করতে শুরু ও শেষের সময় দিন, যেমন রাত ১০:০০–১১:৩০।"
+      : "You selected recurring live-class days. Enter a valid start and end time, such as 10:00 PM–11:30 PM, so routine conflicts can be checked.",
+  }, { status: 400 })
+}
+
 export async function GET() {
   const denied = await requireAdmin()
   if (denied) return denied
@@ -185,16 +195,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = courseSchema.safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid course data.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const driveFileError = await validateDriveCourseFiles(parsed.data)
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
   const copySource = z.object({ copyAssignmentsFromId: z.string().min(1).optional() }).safeParse(body)
   if (!copySource.success) return NextResponse.json({ error: copySource.error.issues[0]?.message ?? "Invalid source course." }, { status: 400 })
 
-  const input = parsed.data
-  if (input.liveClassDays.length && !hasParseableRoutineTimeRange(input.schedule)) {
-    return NextResponse.json({ error: "Enter a clear live class time range, such as 10:00 PM–11:30 PM, so instructor routines can be checked for conflicts." }, { status: 400 })
-  }
+  const input = { ...parsed.data, schedule: parsed.data.schedule ?? "" }
+  const normalizedSchedule = normalizeRoutineTimeRange(input.schedule)
+  if (shouldValidateRoutineTimeRange(input.liveClassDays, true) && !normalizedSchedule) return invalidLiveScheduleResponse(request)
+  if (normalizedSchedule) input.schedule = normalizedSchedule
   const synchronized = synchronizeCourseText(input)
   const resolvedTitle = synchronized.canonical.title
   const durationWeeks = getCourseDurationWeeksBetween(input.kickoffAt, input.courseEndAt)
@@ -257,7 +267,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const envelope = z.object({ id: z.string().min(1), course: courseSchema }).safeParse(body.value)
-  if (!envelope.success) return NextResponse.json({ error: envelope.error.issues[0]?.message ?? "Invalid course data." }, { status: 400 })
+  if (!envelope.success) return NextResponse.json({ error: envelope.error.issues[0]?.message ?? "Invalid course data.", issues: envelope.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const driveFileError = await validateDriveCourseFiles(envelope.data.course)
   if (driveFileError) return NextResponse.json({ error: driveFileError }, { status: 400 })
 
@@ -265,11 +275,13 @@ export async function PUT(request: Request) {
   const index = allCourses.findIndex((course) => course.id === envelope.data.id && course.ownerId === user.id)
   if (index < 0) return NextResponse.json({ error: "Course not found." }, { status: 404 })
 
-  const input = envelope.data.course
-  if (input.liveClassDays.length && !hasParseableRoutineTimeRange(input.schedule)) {
-    return NextResponse.json({ error: "Enter a clear live class time range, such as 10:00 PM–11:30 PM, so instructor routines can be checked for conflicts." }, { status: 400 })
-  }
   const existing = allCourses[index]
+  const submittedCourse = envelope.data.course
+  const input = { ...submittedCourse, schedule: submittedCourse.schedule ?? existing.schedule ?? "" }
+  const routineChanged = routineScheduleChanged(existing.schedule, submittedCourse.schedule, existing.liveClassDays, input.liveClassDays)
+  const normalizedSchedule = normalizeRoutineTimeRange(input.schedule)
+  if (shouldValidateRoutineTimeRange(input.liveClassDays, false, routineChanged) && !normalizedSchedule) return invalidLiveScheduleResponse(request)
+  if (routineChanged && normalizedSchedule) input.schedule = normalizedSchedule
   const synchronized = synchronizeCourseText(input, existing)
   const resolvedTitle = synchronized.canonical.title
   const durationWeeks = getCourseDurationWeeksBetween(input.kickoffAt, input.courseEndAt)

@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   try { const rate = await consumeRateLimit(`book-order:${user.id}`, 5, 10 * 60_000); if (!rate.allowed) return NextResponse.json({ error: "Too many order attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }) }
   catch (error) { console.error("Book order rate limiter is unavailable.", error); return NextResponse.json({ error: "Book ordering is temporarily unavailable. Please try again shortly." }, { status: 503 }) }
   const body = await readBoundedJson(request, 8 * 1024); if (!body.ok) { const error = boundedJsonError(body); return NextResponse.json({ error: error.message }, { status: error.status }) }
-  const parsed = schema.safeParse(body.value); if (!parsed.success) return NextResponse.json({ error: "Complete all payment fields with valid details." }, { status: 400 })
+  const parsed = schema.safeParse(body.value); if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Complete all payment fields with valid details.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const settings = await getLandingPageSettings(); const book = settings.books.find((item) => item.id === parsed.data.bookId && item.published); if (!book) return NextResponse.json({ error: "Book is not available." }, { status: 404 })
   if (!book.inStock) return NextResponse.json({ error: "This book is currently unavailable to order." }, { status: 409 })
   const ref = `BK-${book.id.slice(0, 8).toUpperCase()}`; if (parsed.data.reference.toUpperCase() !== ref) return NextResponse.json({ error: `Use this payment reference: ${ref}` }, { status: 400 })

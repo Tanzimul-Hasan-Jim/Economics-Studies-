@@ -23,7 +23,7 @@ export async function PATCH(
   if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: "Choose a valid question." }, { status: 400 })
   const parsed = answerSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Write an answer before sending." }, { status: 400 })
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Write an answer before sending.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   }
 
   const now = new Date()

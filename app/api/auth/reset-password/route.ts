@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = schema.safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid reset request." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid reset request.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   try {
     const reset = await consumePasswordReset(parsed.data.token, parsed.data.password)

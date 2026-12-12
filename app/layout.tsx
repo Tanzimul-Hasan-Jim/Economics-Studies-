@@ -11,6 +11,7 @@ import { readableTextColor } from '@/lib/landing-page';
 import type { CSSProperties } from 'react';
 import { cookies, headers } from 'next/headers';
 import { LanguageProvider } from '@/components/language-provider';
+import { OperationFeedbackProvider } from '@/components/operation-feedback';
 import type { Language } from '@/lib/i18n/types';
 
 export const metadata: Metadata = {
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </Script>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="economics-studies-theme" nonce={nonce}>
           <LanguageProvider initialLanguage={initialLanguage}>
+          <OperationFeedbackProvider>
           <div className="relative min-h-screen overflow-x-clip">
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
@@ -84,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <AmbientEffects />
           </div>
           <Toaster position="top-center" richColors closeButton />
+          </OperationFeedbackProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

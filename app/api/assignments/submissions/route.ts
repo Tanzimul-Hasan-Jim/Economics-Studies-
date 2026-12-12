@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = z.object({ assignmentId: z.string().trim().min(1), link: z.string().trim().min(1).max(1000) }).safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: "Choose an assignment and enter its Google Drive sharing link." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: "Choose an assignment and enter its Google Drive sharing link.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const fileId = parseGoogleDriveFileId(parsed.data.link)
   if (!fileId) return NextResponse.json({ error: "Use a Google Drive file sharing link, such as https://drive.google.com/file/d/FILE_ID/view." }, { status: 400 })
   const data = await getAssignments()
@@ -57,7 +57,7 @@ export async function PUT(request: Request) {
     marks: z.number().finite().min(0),
     feedback: z.string().trim().max(5000),
   }).safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid evaluation." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid evaluation.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const data = await getAssignments()
   const submission = data.submissions.find((item) => item.id === parsed.data.submissionId)
   const assignment = submission && data.assignments.find((item) => item.id === submission.assignmentId)

@@ -9,9 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 export default function ForgotPasswordPage() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [email, setEmail] = useState("")
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
@@ -28,11 +31,13 @@ export default function ForgotPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Could not request a password reset.")
+      const result = await response.json() as { error?: string; issues?: unknown; message: string }
+      if (!response.ok) throw apiOperationError(result.error || "Could not request a password reset.", { issues: result.issues })
       setMessage(result.message)
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not request a password reset.")
+      feedback.showError(cause, { fallback: "Could not request a password reset." })
     } finally {
       setLoading(false)
     }

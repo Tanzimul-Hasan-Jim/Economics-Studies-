@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server"
-import { revalidateTag } from "next/cache"
 import { z } from "zod"
 
 import { getCurrentUser, readUsers, verifyPassword } from "@/lib/auth"
@@ -72,7 +71,7 @@ export async function POST(request: Request) {
   if (denied) return denied
   const admin = await getCurrentUser()
   const parsed = z.object({ userId: z.string().min(1), courseId: z.string().min(1) }).safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: "Choose a student and course." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: "Choose a student and course.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   const [users, courses] = await Promise.all([readUsers(), getCourses()])
   const student = users.find((user) => user.id === parsed.data.userId && user.role === "STUDENT")
   if (!student) return NextResponse.json({ error: "Student not found." }, { status: 404 })
@@ -93,7 +92,7 @@ export async function DELETE(request: Request) {
     courseId: z.string().min(1),
     password: z.string().min(1, "Enter your instructor password to remove this student."),
   }).safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter your instructor password to remove this student." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter your instructor password to remove this student.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   const instructor = await prisma.user.findUnique({
     where: { id: admin.id },
@@ -152,7 +151,6 @@ export async function DELETE(request: Request) {
     return true
   })
   if (!removed) return NextResponse.json({ error: "Enrollment not found." }, { status: 404 })
-  revalidateTag("course-enrollment-counts")
   await triggerDueCourseNotifications({ recipientId: student.id })
 
   return NextResponse.json({ success: true, message: removedByMessage })

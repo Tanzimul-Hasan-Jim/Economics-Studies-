@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { LoaderCircle, Send, Star } from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type Review = { id: string; rating: number; comment: string; createdAt: string; user: { name: string } }
 type ReviewResponse = {
@@ -16,6 +18,7 @@ type ReviewResponse = {
 
 export function CourseReviews({ courseId }: { courseId: string }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [reviews, setReviews] = useState<Review[]>([])
   const [canReview, setCanReview] = useState(false)
   const [hasReviewed, setHasReviewed] = useState(false)
@@ -104,8 +107,8 @@ export function CourseReviews({ courseId }: { courseId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rating, comment }),
       })
-      const result = await response.json() as { review?: Review; error?: string }
-      if (!response.ok) throw new Error(t("reviews.reviewError"))
+      const result = await response.json() as { review?: Review; error?: string; issues?: unknown }
+      if (!response.ok) throw apiOperationError(result.error || t("reviews.reviewError"), { issues: result.issues })
       setComment("")
       const postedReview = result.review
       refreshSequence.current += 1
@@ -115,6 +118,7 @@ export function CourseReviews({ courseId }: { courseId: string }) {
         setHasReviewed(true)
       }
       setNotice(t("reviews.submitSuccess"))
+      feedback.showSuccess()
       try {
         await refresh()
       } catch {
@@ -122,6 +126,7 @@ export function CourseReviews({ courseId }: { courseId: string }) {
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("reviews.reviewError"))
+      feedback.showError(cause, { fallback: t("reviews.reviewError") })
     } finally {
       setSaving(false)
     }

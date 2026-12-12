@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     const parsed = registerSchema.safeParse(body)
 
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid registration data." }, { status: 400 })
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid registration data.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
     }
 
     const { name, email, phoneNumber, password } = parsed.data

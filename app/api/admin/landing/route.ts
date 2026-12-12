@@ -28,7 +28,7 @@ export async function PUT(request: Request) {
   const body: unknown = await request.json().catch(() => null)
   const parsed = landingPageSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid landing page settings." }, { status: 400 })
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid landing page settings.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   }
 
   try {

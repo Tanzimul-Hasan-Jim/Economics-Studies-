@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import type { LandingPageSettings } from "@/lib/landing-page"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 const inputClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
 
 async function request<T>(init?: RequestInit): Promise<T> {
   const response = await fetch("/api/admin/landing", init)
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
+  if (!response.ok) throw apiOperationError(result.error || "The request could not be completed.", { issues: result.issues })
   return result as T
 }
 
@@ -23,6 +25,7 @@ function newId() {
 
 export function AdminAboutEditor() {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [settings, setSettings] = useState<LandingPageSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -51,8 +54,10 @@ export function AdminAboutEditor() {
       const saved = await request<LandingPageSettings>({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) })
       setSettings(saved)
       setNotice(t("admin.about.saved"))
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("admin.about.saveError"))
+      feedback.showError(cause, { fallback: t("admin.about.saveError") })
     } finally {
       setSaving(false)
     }

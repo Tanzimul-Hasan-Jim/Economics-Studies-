@@ -10,9 +10,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 export default function LoginPage() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -50,6 +52,7 @@ export default function LoginPage() {
       localStorage.setItem("economics-session-changed", String(Date.now()))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not sign out. Please try again.")
+      feedback.showError(cause)
     } finally {
       setIsSigningOut(false)
     }
@@ -99,6 +102,7 @@ export default function LoginPage() {
       window.location.replace(returnPath)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in. Please try again.")
+      feedback.showError(err, { fallback: "Unable to sign in. Please try again." })
     } finally {
       setIsSubmitting(false)
     }
@@ -112,7 +116,8 @@ export default function LoginPage() {
       if (!response.ok) throw new Error(result.error || "Could not send request.")
       setSuspension((current) => current ? { ...current, pending: true } : current)
       setAppealMessage(result.message || "Your request was sent to the admin.")
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not send request.") }
+      feedback.showSuccess()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not send request."); feedback.showError(cause, { fallback: "Could not send request." }) }
     finally { setAppealSending(false) }
   }
 

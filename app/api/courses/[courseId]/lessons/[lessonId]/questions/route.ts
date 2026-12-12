@@ -83,7 +83,7 @@ export async function POST(
   }
   const parsed = questionSchema.safeParse(body.value)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Write a question before sending." }, { status: 400 })
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Write a question before sending.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   }
 
   const now = new Date()

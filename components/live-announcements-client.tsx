@@ -7,6 +7,7 @@ import { RealtimeProvider, useLiveQuery } from "@neon/realtime-react"
 import type { LiveAnnouncementRow } from "@/lib/realtime"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField } from "@/lib/i18n/types"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 type OptimisticAnnouncement = LiveAnnouncementRow & {
   readonly pending?: boolean
@@ -48,6 +49,7 @@ function LiveAnnouncementsFeed({
   isAdmin,
 }: Omit<Props, "realtimeUrl">) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [query] = useState(sealedQuery)
   const [mutationError, setMutationError] = useState<string>()
 
@@ -99,7 +101,6 @@ function LiveAnnouncementsFeed({
       created_at: new Date(),
     }
 
-    form.reset()
     setMutationError(undefined)
 
     startTransition(async () => {
@@ -125,9 +126,14 @@ function LiveAnnouncementsFeed({
           | { kind: "unchanged" }
         if (result.kind === "committed") {
           await utils.awaitTxId(result.txid, 10_000)
+        } else {
+          throw new Error(t("live.publishFailed"))
         }
-      } catch {
-        setMutationError(t("live.publishFailed"))
+        form.reset()
+        feedback.showSuccess()
+      } catch (cause) {
+        setMutationError(cause instanceof Error ? cause.message : t("live.publishFailed"))
+        feedback.showError(cause, { fallback: t("live.publishFailed") })
       }
     })
   }

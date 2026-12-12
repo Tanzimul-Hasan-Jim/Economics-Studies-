@@ -7,6 +7,8 @@ import { Check, Copy, LoaderCircle, ScanLine, Send, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { ManualPaymentProvider } from "@/lib/course-payment"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type PaymentMethod = { id: ManualPaymentProvider; label: string; number: string; qrUrl: string }
 type PayPath = "manual" | "scan"
@@ -44,6 +46,7 @@ export function PaymentRequestForm({
   smsAssisted?: boolean
 }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [provider, setProvider] = useState<ManualPaymentProvider>(methods[0]?.id ?? "bkash")
   const [payPath, setPayPath] = useState<PayPath>(methods[0]?.qrUrl ? "scan" : "manual")
   const [transactionId, setTransactionId] = useState("")
@@ -91,10 +94,12 @@ export function PaymentRequestForm({
         body: JSON.stringify({ courseId, provider, transactionId, senderNumber, reference }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error || t("payment.submitFailed"))
+      if (!response.ok) throw apiOperationError(result.error || t("payment.submitFailed"), { issues: result.issues })
       setSubmitted(true)
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("payment.submitFailed"))
+      feedback.showError(cause, { fallback: t("payment.submitFailed") })
     } finally {
       setBusy(false)
     }

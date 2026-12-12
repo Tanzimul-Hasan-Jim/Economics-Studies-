@@ -6,6 +6,8 @@ import { BellRing, LoaderCircle, Megaphone, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type CourseOption = { id: string; title: string; students: Array<{ id: string; name: string; email: string }> }
 type NoticeForm = { courseId: string; audience: "course" | "student"; studentId: string; titleEn: string; titleBn: string; messageEn: string; messageBn: string }
@@ -15,6 +17,7 @@ const emptyForm: NoticeForm = { courseId: "", audience: "course", studentId: "",
 
 export function AdminNoticeComposer() {
   const { t, language } = useLanguage()
+  const feedback = useOperationFeedback()
   const [courses, setCourses] = useState<CourseOption[]>([])
   const [form, setForm] = useState<NoticeForm>(emptyForm)
   const [loading, setLoading] = useState(true)
@@ -53,13 +56,15 @@ export function AdminNoticeComposer() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       })
-      const result = await response.json()
-      if (!response.ok) throw new Error(t("admin.notice.sendError"))
+      const result = await response.json() as { error?: string; issues?: unknown; recipients: number; emailSent: number; emailWarning?: string }
+      if (!response.ok) throw apiOperationError(result.error || t("admin.notice.sendError"), { issues: result.issues })
       setSuccess(t("admin.notice.sent", { recipients: result.recipients, emails: result.emailSent }))
       setWarning(result.emailWarning || "")
       setForm((current) => ({ ...current, titleEn: "", titleBn: "", messageEn: "", messageBn: "" }))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.notice.sendError"))
+      feedback.showError(cause, { fallback: t("admin.notice.sendError") })
     } finally {
       setSending(false)
     }

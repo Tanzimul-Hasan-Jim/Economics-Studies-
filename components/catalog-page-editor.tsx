@@ -7,16 +7,19 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import type { LandingPageSettings } from "@/lib/landing-page"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 async function request<T>(init?: RequestInit): Promise<T> {
   const response = await fetch("/api/admin/landing", init)
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
+  if (!response.ok) throw apiOperationError(result.error || "The request could not be completed.", { issues: result.issues })
   return result as T
 }
 
 export function CatalogPageEditor() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [settings, setSettings] = useState<LandingPageSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -64,8 +67,10 @@ export function CatalogPageEditor() {
       })
       setSettings(saved)
       setNotice(t("admin.landingSaved"))
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save landing page settings.")
+      feedback.showError(cause, { fallback: "Unable to save landing page settings." })
     } finally {
       setSaving(false)
     }

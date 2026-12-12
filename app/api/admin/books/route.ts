@@ -28,7 +28,7 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => null) as { books?: unknown } | null
   const current = await getLandingPageSettings()
   const parsed = landingPageSchema.safeParse({ ...current, books: body?.books })
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid book catalog." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid book catalog.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   let saved
   try {
     saved = await saveLandingPageSettings(parsed.data)

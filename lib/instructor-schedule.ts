@@ -36,7 +36,7 @@ function dhakaDateKey(value?: string) {
   return `${date.year}-${date.month}-${date.day}`
 }
 
-function parseRoutineTimeRange(value?: string) {
+export function parseRoutineTimeRange(value?: string) {
   if (!value) return null
   const normalized = value.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit)))
   const match = normalized.match(/(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|\bto\b)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/i)
@@ -73,6 +73,39 @@ function parseRoutineTimeRange(value?: string) {
 
 export function hasParseableRoutineTimeRange(value?: string) {
   return parseRoutineTimeRange(value) !== null
+}
+
+function formatRoutineClockTime(totalMinutes: number) {
+  const hour24 = Math.floor(totalMinutes / 60) % 24
+  const minute = totalMinutes % 60
+  const period = hour24 >= 12 ? "PM" : "AM"
+  const hour12 = hour24 % 12 || 12
+  return `${hour12}:${String(minute).padStart(2, "0")} ${period}`
+}
+
+/** Normalize newly entered ranges; callers should preserve unchanged legacy values. */
+export function normalizeRoutineTimeRange(value?: string) {
+  const parsed = parseRoutineTimeRange(value)
+  if (!parsed) return null
+  const endMinutes = (parsed.startMinutes + parsed.durationMinutes) % (24 * 60)
+  return `${formatRoutineClockTime(parsed.startMinutes)}–${formatRoutineClockTime(endMinutes)}`
+}
+
+export function routineScheduleChanged(
+  existingSchedule: string | undefined,
+  submittedSchedule: string | undefined,
+  existingDays: number[] | undefined,
+  submittedDays: number[],
+) {
+  const scheduleChanged = submittedSchedule !== undefined && submittedSchedule.trim() !== (existingSchedule ?? "").trim()
+  const previousDays = existingDays ?? []
+  const previousSet = new Set(previousDays)
+  const liveDaysChanged = previousSet.size !== new Set(submittedDays).size || submittedDays.some((day) => !previousSet.has(day))
+  return scheduleChanged || liveDaysChanged
+}
+
+export function shouldValidateRoutineTimeRange(liveDays: number[], isCreate: boolean, routineChanged = true) {
+  return liveDays.length > 0 && (isCreate || routineChanged)
 }
 
 function weeklyRoutineSlots(course: CourseSchedule): EventSlot[] {

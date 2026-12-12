@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card"
 import { BookCover } from "@/components/book-cover"
 import { useLanguage } from "@/components/language-provider"
 import { academicLevelLabel, academicLevels, isAcademicLevel } from "@/lib/academic-level"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type Book = { id: string; title: string; author: string; description: string; category: string; level: string; needsAcademicLevelReview?: boolean; edition: string; language: string; format: "Printed" | "Digital" | "Both"; price: number; discount: number; rating: number; reviewCount: number; inStock: boolean; image: string; pdfUrl: string; published: boolean }
 const blank = (): Book => ({ id: crypto.randomUUID(), title: "", author: "", description: "", category: "Economics", level: "", edition: "", language: "বাংলা", format: "Digital", price: 0, discount: 0, rating: 0, reviewCount: 0, inStock: true, image: "", pdfUrl: "", published: false })
@@ -19,6 +21,7 @@ function bookPayload(book: Book) {
 
 export function AdminBooksEditor() {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [books, setBooks] = useState<Book[]>([]); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [message, setMessage] = useState(""); const [error, setError] = useState("")
   useEffect(() => { fetch("/api/admin/books").then(async (r) => { if (!r.ok) throw new Error(t("admin.books.loadError")); setBooks((await r.json() as { books: Book[] }).books) }).catch(() => setError(t("admin.books.loadError"))).finally(() => setLoading(false)) }, [t])
   function update(id: string, patch: Partial<Book>) { setBooks((current) => current.map((b) => b.id === id ? { ...b, ...patch } : b)) }
@@ -29,14 +32,16 @@ export function AdminBooksEditor() {
     setMessage("")
     try {
       const response = await fetch("/api/admin/books", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ books: books.map(bookPayload) }) })
-      const result = await response.json().catch(() => null) as { books?: Book[]; error?: string } | null
-      if (!response.ok) throw new Error(t("admin.books.saveError"))
+      const result = await response.json().catch(() => null) as { books?: Book[]; error?: string; issues?: unknown } | null
+      if (!response.ok) throw apiOperationError(result?.error || t("admin.books.saveError"), { issues: result?.issues })
       if (!result || !Array.isArray(result.books)) throw new Error(t("admin.books.confirmationMissing"))
       setBooks(result.books)
       const unpublishedCount = result.books.filter((book) => !book.published).length
       setMessage(unpublishedCount ? t("admin.books.savedUnpublished", { count: unpublishedCount }) : t("admin.books.saved"))
-    } catch {
-      setError(t("admin.books.saveError"))
+      feedback.showSuccess()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("admin.books.saveError"))
+      feedback.showError(cause, { fallback: t("admin.books.saveError") })
     } finally {
       setSaving(false)
     }

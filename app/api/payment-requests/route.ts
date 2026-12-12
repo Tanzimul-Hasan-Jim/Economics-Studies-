@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = requestSchema.safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Complete all payment fields." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Complete all payment fields.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   const course = (await getPublicCourses()).find((item) => item.id === parsed.data.courseId)
   if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 })

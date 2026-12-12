@@ -9,9 +9,11 @@ import type { LandingPageSettings } from "@/lib/landing-page"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 export function ChannelLogoEditor() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const router = useRouter()
   const [settings, setSettings] = useState<LandingPageSettings | null>(null)
   const [loading, setLoading] = useState(true)
@@ -44,8 +46,10 @@ export function ChannelLogoEditor() {
       if (!response.ok) throw new Error(result.error || t("admin.channelLogo.uploadFailed"))
       setSettings({ ...settings, logoUrl: result.url })
       setNotice(t("admin.channelLogo.uploaded"))
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("admin.channelLogo.uploadFailed"))
+      feedback.showError(cause, { fallback: t("admin.channelLogo.uploadFailed") })
     } finally {
       setBusy(false)
     }
@@ -67,8 +71,10 @@ export function ChannelLogoEditor() {
       setSettings(result as LandingPageSettings)
       setNotice(t("admin.channelLogo.saved"))
       router.refresh()
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("admin.channelLogo.saveFailed"))
+      feedback.showError(cause, { fallback: t("admin.channelLogo.saveFailed") })
     } finally {
       setBusy(false)
     }

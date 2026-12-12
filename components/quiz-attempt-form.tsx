@@ -11,6 +11,7 @@ import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 type PublicQuiz = { title: string; localizedTitle?: LocalizedText; durationMinutes: number; practice: boolean; deadlineAt: string; latePenaltyPercent: number; questions: Array<{ prompt: string; localizedPrompt?: LocalizedText; options: string[]; localizedOptions?: { en?: string[]; bn?: string[] }; stimulusImageUrl?: string }> }
 type QuizReviewQuestion = {
@@ -36,6 +37,7 @@ function translatedQuestion(question: QuizReviewQuestion | PublicQuiz["questions
 
 export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex }: { courseId: string; courseTitle: string; moduleTitle: string; weekIndex: number }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [quiz, setQuiz] = useState<PublicQuiz | null>(null)
   const [attempt, setAttempt] = useState<Attempt | null>(null)
   const [review, setReview] = useState<QuizReviewQuestion[] | null>(null)
@@ -94,6 +96,7 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to start the quiz.")
+      feedback.showError(cause, { fallback: t("quiz.startFailed") })
     } finally {
       setBusy(false)
     }
@@ -126,10 +129,11 @@ export function QuizAttemptForm({ courseId, courseTitle, moduleTitle, weekIndex 
       })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to submit the quiz.")
+      feedback.showError(cause, { fallback: t("quiz.submitFailed") })
     } finally {
       setBusy(false)
     }
-  }, [busy, t, url])
+  }, [busy, feedback, t, url])
 
   useEffect(() => {
     if (!attempt || attempt.submittedAt || remainingMs <= 0) return

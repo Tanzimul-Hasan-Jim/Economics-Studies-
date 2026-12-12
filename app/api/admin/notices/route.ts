@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   const auth = await requireAdmin()
   if (auth.error) return auth.error
   const parsed = createNoticeSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a valid notice." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a valid notice.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   const [courses, users] = await Promise.all([getCourses(), readUsers()])
   const course = courses.find((item) => item.id === parsed.data.courseId && item.ownerId === auth.user.id)

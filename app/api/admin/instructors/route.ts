@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     phoneNumber: z.string().trim().min(7, "Enter a valid mobile number.").max(24).regex(/^[+0-9()\s-]+$/, "Enter a valid mobile number.").refine((value) => { const digits = value.replace(/\D/g, "").length; return digits >= 7 && digits <= 20 }, "Enter a valid mobile number."),
     password: z.string().min(14).max(200),
   }).safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid instructor details." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid instructor details.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   try {
     return NextResponse.json(await createUser({ ...parsed.data, role: "ADMIN", accountStatus: "APPROVED" }), { status: 201 })
   } catch (error) {

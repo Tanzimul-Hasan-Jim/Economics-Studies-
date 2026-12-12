@@ -74,7 +74,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cou
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = reviewSchema.safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a rating and review." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a rating and review.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   const enrollment = await prisma.enrollment.findUnique({ where: { userId_courseId: { userId: user.id, courseId } } })
   if (!enrollment) return NextResponse.json({ error: "Only students enrolled in this course can review it." }, { status: 403 })

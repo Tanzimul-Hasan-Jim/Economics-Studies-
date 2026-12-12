@@ -5,9 +5,11 @@ import { CreditCard, LoaderCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 export function PaymentGatewayCheckout({ courseId, amount }: { courseId: string; amount: number }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [phone, setPhone] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -27,6 +29,7 @@ export function PaymentGatewayCheckout({ courseId, amount }: { courseId: string;
       window.location.assign(result.checkoutUrl)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("payment.startFailed"))
+      feedback.showError(cause, { fallback: t("payment.startFailed") })
       setBusy(false)
     }
   }

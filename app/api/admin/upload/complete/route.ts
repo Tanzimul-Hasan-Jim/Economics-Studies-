@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   const parsed = bodySchema.safeParse(body.value)
-  if (!parsed.success) return NextResponse.json({ error: "Choose a valid pending video upload." }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: "Choose a valid pending video upload.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
 
   const filename = parsed.data.filename
   const pendingStorageKey = `uploads/pending/${filename}`

@@ -12,9 +12,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 export default function SignupPage() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const router = useRouter()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -42,6 +45,7 @@ export default function SignupPage() {
 
     if (password !== confirmPassword) {
       setError(t("auth.passwordsMismatch"))
+      feedback.showError(t("auth.passwordsMismatch"), { issues: [{ field: "confirm-password", fieldLabel: t("auth.confirmPassword"), message: t("auth.passwordsMismatch") }] })
       return
     }
 
@@ -65,9 +69,9 @@ export default function SignupPage() {
         })
       }
 
-      const result = await response.json()
+      const result = await response.json() as { error?: string; issues?: unknown; user: { name: string } }
       if (!response.ok) {
-        throw new Error(result.error || t("auth.signupFailed"))
+        throw apiOperationError(result.error || t("auth.signupFailed"), { issues: result.issues })
       }
 
       toast.success(t("auth.accountCreated").replace("{{name}}", result.user.name), {
@@ -77,6 +81,7 @@ export default function SignupPage() {
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.signupFailed"))
+      feedback.showError(err, { fallback: t("auth.signupFailed") })
     } finally {
       setIsSubmitting(false)
     }

@@ -24,7 +24,9 @@ import { omitKeys } from "@/lib/utils"
 import { formatDhakaDateTime, fromDhakaDateTimeInput, toDhakaDateTimeInput } from "@/lib/grading"
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 import { versionCourseArtworkUrl } from "@/lib/course-artwork-url"
+import { normalizeRoutineTimeRange, parseRoutineTimeRange } from "@/lib/instructor-schedule"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
 import {
   courseWeekdays,
   getCourseCalendarDayGap,
@@ -171,38 +173,94 @@ function shiftCourseContentDates(content: string, dayGap: number) {
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: "no-store" })
   const raw = await response.text()
-  let result: { error?: string } | null = null
+  let result: { error?: string; code?: string; issues?: Array<{ path?: Array<string | number>; field?: string; message?: string }> } | null = null
   if (raw) {
     try {
-      result = JSON.parse(raw) as { error?: string }
+      result = JSON.parse(raw) as { error?: string; code?: string; issues?: Array<{ path?: Array<string | number>; field?: string; message?: string }> }
     } catch {
       result = null
     }
   }
   if (!response.ok) {
-    throw new Error(
+    const requestError = new Error(
       result?.error ||
         (response.status === 413
           ? "The uploaded file is too large for the server limit."
           : `The request could not be completed (${response.status}).`),
-    )
+    ) as Error & { code?: string; issues?: Array<{ path?: Array<string | number>; field?: string; message?: string }> }
+    requestError.code = result?.code
+    requestError.issues = result?.issues
+    throw requestError
   }
   return (result ?? {}) as T
 }
 
+function timeInputValue(totalMinutes: number) {
+  return `${String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`
+}
+
+function timeInputLabel(value: string) {
+  if (!value) return ""
+  const [hourText, minute] = value.split(":")
+  const hour = Number(hourText)
+  return `${hour % 12 || 12}:${minute} ${hour >= 12 ? "PM" : "AM"}`
+}
+
+function RoutineTimeRangeFields({ value, onChange, label, help, startLabel, endLabel, inputRef, error }: {
+  value: string; onChange: (value: string) => void; label: string; help: string; startLabel: string; endLabel: string
+  inputRef: { current: HTMLInputElement | null }; error?: string
+}) {
+  const parsed = parseRoutineTimeRange(value)
+  const initialStart = parsed ? timeInputValue(parsed.startMinutes) : ""
+  const initialEnd = parsed ? timeInputValue((parsed.startMinutes + parsed.durationMinutes) % 1440) : ""
+  const [start, setStart] = useState(initialStart)
+  const [end, setEnd] = useState(initialEnd)
+  const lastEmitted = useRef(value)
+
+  useEffect(() => {
+    if (value === lastEmitted.current) return
+    const next = parseRoutineTimeRange(value)
+    setStart(next ? timeInputValue(next.startMinutes) : "")
+    setEnd(next ? timeInputValue((next.startMinutes + next.durationMinutes) % 1440) : "")
+    lastEmitted.current = value
+  }, [value])
+
+  function updateRange(nextStart: string, nextEnd: string) {
+    setStart(nextStart)
+    setEnd(nextEnd)
+    const next = nextStart && nextEnd ? normalizeRoutineTimeRange(`${timeInputLabel(nextStart)}–${timeInputLabel(nextEnd)}`) ?? "" : ""
+    lastEmitted.current = next
+    onChange(next)
+  }
+
+  return <fieldset className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+    <legend className="px-1 text-sm font-medium text-slate-900 dark:text-slate-100">{label}</legend>
+    <div className="grid grid-cols-2 gap-3">
+      <label className="text-xs font-medium">{startLabel}<input id="schedule" data-field="schedule" ref={inputRef} type="time" className={inputClass} value={start} aria-invalid={Boolean(error)} aria-describedby={error ? "course-live-time-error" : undefined} onChange={(event) => updateRange(event.target.value, end)} /></label>
+      <label className="text-xs font-medium">{endLabel}<input type="time" className={inputClass} value={end} aria-invalid={Boolean(error)} aria-describedby={error ? "course-live-time-error" : undefined} onChange={(event) => updateRange(start, event.target.value)} /></label>
+    </div>
+    <p className="mt-2 text-xs text-slate-500">{help}</p>
+    {error ? <p id="course-live-time-error" role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p> : null}
+  </fieldset>
+}
+
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [courseFormError, setCourseFormError] = useState("")
+  const [scheduleFieldError, setScheduleFieldError] = useState("")
   const [notice, setNotice] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [copyAssignmentsFromId, setCopyAssignmentsFromId] = useState<string | null>(null)
   const [courseEditorOpen, setCourseEditorOpen] = useState(false)
   const dashboardRef = useRef<HTMLDivElement>(null)
   const courseEditorRef = useRef<HTMLDivElement>(null)
+  const scheduleInputRef = useRef<HTMLInputElement>(null)
   const assignmentFormRef = useRef<HTMLDivElement>(null)
   const assignmentTitleRef = useRef<HTMLInputElement>(null)
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse)
@@ -311,9 +369,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   function showError(cause: unknown) {
     setError(cause instanceof Error ? cause.message : "The request could not be completed.")
     setNotice("")
+    feedback.showError(cause)
   }
 
-  async function runAction(action: () => Promise<unknown>, message: string) {
+  async function runAction(action: () => Promise<unknown>, message: string, onError?: (cause: unknown) => void) {
     setBusy(true)
     setError("")
     setNotice("")
@@ -324,8 +383,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         ? result.notificationWarning
         : ""
       setNotice(notificationWarning ? `${message} ${notificationWarning}` : message)
+      feedback.showSuccess()
     } catch (cause) {
-      showError(cause)
+      if (onError) onError(cause)
+      else showError(cause)
     } finally {
       setBusy(false)
     }
@@ -372,6 +433,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   }
 
   function editCourse(course: ManagedCourse) {
+    setCourseFormError("")
+    setScheduleFieldError("")
     const courseEndAt = course.courseEndAt || (course.kickoffAt ? getCourseScheduleEndDay(course.kickoffAt, course.duration) ?? "" : "")
     const durationWeeks = course.kickoffAt && courseEndAt
       ? getCourseDurationWeeksBetween(course.kickoffAt, courseEndAt)
@@ -422,6 +485,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   }
 
   function startCourseCreation() {
+    setCourseFormError("")
+    setScheduleFieldError("")
     setEditingId(null)
     setCopyAssignmentsFromId(null)
     setCourseDraft(emptyCourse)
@@ -490,6 +555,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   async function saveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setCourseFormError("")
+    setScheduleFieldError("")
     let content: unknown
     try {
       content = JSON.parse(courseDraft.content)
@@ -546,7 +613,21 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       setCourseDraft(emptyCourse)
       setCourseEditorOpen(false)
       return saved
-    }, successMessage)
+    }, successMessage, (cause) => {
+      const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined
+      const localizedMessage = code === "INVALID_LIVE_CLASS_SCHEDULE"
+        ? t("admin.invalidLiveSchedule")
+        : cause instanceof Error ? cause.message : t("admin.saveFailed")
+      setCourseFormError(localizedMessage)
+      setScheduleFieldError(code === "INVALID_LIVE_CLASS_SCHEDULE" ? t("admin.invalidLiveSchedule") : "")
+      setError("")
+      setNotice("")
+      feedback.showError(code === "INVALID_LIVE_CLASS_SCHEDULE" ? localizedMessage : cause, code === "INVALID_LIVE_CLASS_SCHEDULE" ? { issues: [{ field: "schedule", message: localizedMessage }] } : undefined)
+      window.requestAnimationFrame(() => {
+        courseEditorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        if (code === "INVALID_LIVE_CLASS_SCHEDULE") scheduleInputRef.current?.focus({ preventScroll: true })
+      })
+    })
   }
 
   async function uploadMaterial(file?: File, rethrow = false, onProgress?: (percent: number) => void) {
@@ -596,8 +677,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       return material
     } catch (cause) {
       if (pendingFilename) await fetch(`/api/admin/upload?filename=${encodeURIComponent(pendingFilename)}`, { method: "DELETE" }).catch(() => undefined)
-      if (rethrow) throw cause
       showError(cause)
+      if (rethrow) throw cause
       return undefined
     } finally {
       setBusy(false)
@@ -728,9 +809,11 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       setRemovingEnrollment(null)
       await load()
       setNotice(`Student removed from course (${result.message}).`)
+      feedback.showSuccess()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not remove this enrollment."
       setRemovingEnrollment((current) => current ? { ...current, error: message } : null)
+      feedback.showError(cause)
     } finally {
       setBusy(false)
     }
@@ -751,8 +834,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
       setDeletingStudent(null)
       await load()
       setNotice("Student account and related records deleted.")
+      feedback.showSuccess()
     } catch (cause) {
       setDeletingStudent((current) => current ? { ...current, error: cause instanceof Error ? cause.message : "Could not delete this student." } : null)
+      feedback.showError(cause)
     } finally {
       setBusy(false)
     }
@@ -816,7 +901,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               <Card className="mx-auto max-w-4xl p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><h2 className="text-xl font-bold">{editingId ? t("admin.editCourse") : t("admin.createCourseTitle")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.courseSaveHelp")}</p></div>
-                  <div className="flex gap-2">{editingId ? <Button asChild type="button" variant="outline"><Link href={`/admin/preview/courses/${encodeURIComponent(editingId)}`}>{t("admin.previewRoutine")}</Link></Button> : null}<Button type="button" variant="outline" onClick={() => { setCourseEditorOpen(false); setEditingId(null); setError(""); setNotice("") }}>{t("admin.close")}</Button></div>
+                  <div className="flex gap-2">{editingId ? <Button asChild type="button" variant="outline"><Link href={`/admin/preview/courses/${encodeURIComponent(editingId)}`}>{t("admin.previewRoutine")}</Link></Button> : null}<Button type="button" variant="outline" onClick={() => { setCourseEditorOpen(false); setEditingId(null); setError(""); setNotice(""); setCourseFormError(""); setScheduleFieldError("") }}>{t("admin.close")}</Button></div>
                 </div>
                 <form className="mt-4 space-y-3" onSubmit={saveCourse}>
                   <nav aria-label="Course editor sections" className="sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
@@ -829,14 +914,14 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       <h3 className="mt-1 text-lg font-bold text-slate-950">{t("admin.courseOverview")}</h3>
                       <p className="mt-1 text-sm text-slate-600">{t("admin.courseSetupHelp")}</p>
                     </div>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.enLabel")}<input required={!courseDraft.localized.title?.bn} maxLength={120} className={inputClass} value={courseDraft.title} onChange={(e) => setCourseDraft((current) => ({ ...current, title: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.bnLabel")}<input required={!courseDraft.title} maxLength={120} className={inputClass} value={courseDraft.localized.title?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, title: { ...current.localized.title, bn: e.target.value } } }))} /></label></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.enLabel")}<input name="title" required={!courseDraft.localized.title?.bn} maxLength={120} className={inputClass} value={courseDraft.title} onChange={(e) => setCourseDraft((current) => ({ ...current, title: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseTitle")} · {t("admin.bnLabel")}<input name="localized.title.bn" required={!courseDraft.title} maxLength={120} className={inputClass} value={courseDraft.localized.title?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, title: { ...current.localized.title, bn: e.target.value } } }))} /></label></div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-medium">{t("admin.studentGroup")}
-                      <input required list="student-level-options" maxLength={80} className={inputClass} value={courseDraft.studentLevel} onChange={(e) => setCourseDraft({ ...courseDraft, studentLevel: e.target.value })} placeholder="SSC, HSC, Honours, Masters..." />
+                      <input name="studentLevel" required list="student-level-options" maxLength={80} className={inputClass} value={courseDraft.studentLevel} onChange={(e) => setCourseDraft({ ...courseDraft, studentLevel: e.target.value })} placeholder="SSC, HSC, Honours, Masters..." />
                       <datalist id="student-level-options">{[...new Set(data.courses.map((course) => course.studentLevel).filter(Boolean))].map((studentLevel) => <option key={studentLevel} value={studentLevel} />)}</datalist>
                       <span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.studentGroupHelp")}</span>
                     </label>
-                    <label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.enLabel")}<input required={!courseDraft.localized.category?.bn} className={inputClass} value={courseDraft.category} onChange={(e) => setCourseDraft((current) => ({ ...current, category: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.bnLabel")}<input required={!courseDraft.category} className={inputClass} value={courseDraft.localized.category?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, category: { ...current.localized.category, bn: e.target.value } } }))} /></label>
+                    <label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.enLabel")}<input name="category" required={!courseDraft.localized.category?.bn} className={inputClass} value={courseDraft.category} onChange={(e) => setCourseDraft((current) => ({ ...current, category: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.courseCategory")} · {t("admin.bnLabel")}<input name="localized.category.bn" required={!courseDraft.category} className={inputClass} value={courseDraft.localized.category?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, category: { ...current.localized.category, bn: e.target.value } } }))} /></label>
                   </div>
                   <label className="block text-sm font-medium">{t("admin.whatsappLink")}<input type="url" maxLength={500} className={inputClass} value={courseDraft.whatsappGroupUrl} onChange={(e) => setCourseDraft({ ...courseDraft, whatsappGroupUrl: e.target.value })} placeholder="https://chat.whatsapp.com/your-group-invite" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.whatsappHelp")}</span></label>
                   {editingId ? <p className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">{t("admin.paymentReference")}: <strong className="font-mono">{getCoursePaymentCode(editingId)}</strong>. {t("admin.paymentReferenceHelp")}</p> : null}
@@ -845,33 +930,42 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                     <label className="block text-sm font-medium">{t("admin.courseFormat")}<select className={inputClass} value={courseDraft.type} onChange={(e) => setCourseDraft({ ...courseDraft, type: e.target.value as CourseDraft["type"] })}><option value="Live">{t("catalog.live")}</option><option value="Hybrid">{t("catalog.hybrid")}</option><option value="Recorded">{t("catalog.recorded")}</option></select></label>
                     <label className="block text-sm font-medium">{t("admin.books.language")}<input required className={inputClass} value={courseDraft.language} onChange={(e) => setCourseDraft({ ...courseDraft, language: e.target.value })} /></label>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.enLabel")}<input required={!courseDraft.localized.shortDescription?.bn} className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft((current) => ({ ...current, shortDescription: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.bnLabel")}<input required={!courseDraft.shortDescription} className={inputClass} value={courseDraft.localized.shortDescription?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, shortDescription: { ...current.localized.shortDescription, bn: e.target.value } } }))} /></label></div>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.enLabel")}<textarea required={!courseDraft.localized.description?.bn} rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft((current) => ({ ...current, description: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.bnLabel")}<textarea required={!courseDraft.description} rows={3} className={inputClass} value={courseDraft.localized.description?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, description: { ...current.localized.description, bn: e.target.value } } }))} /></label></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.enLabel")}<input name="shortDescription" required={!courseDraft.localized.shortDescription?.bn} className={inputClass} value={courseDraft.shortDescription} onChange={(e) => setCourseDraft((current) => ({ ...current, shortDescription: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.shortDescription")} · {t("admin.bnLabel")}<input name="localized.shortDescription.bn" required={!courseDraft.shortDescription} className={inputClass} value={courseDraft.localized.shortDescription?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, shortDescription: { ...current.localized.shortDescription, bn: e.target.value } } }))} /></label></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.enLabel")}<textarea name="description" required={!courseDraft.localized.description?.bn} rows={3} className={inputClass} value={courseDraft.description} onChange={(e) => setCourseDraft((current) => ({ ...current, description: e.target.value }))} /></label><label className="block text-sm font-medium">{t("admin.fullDescription")} · {t("admin.bnLabel")}<textarea name="localized.description.bn" required={!courseDraft.description} rows={3} className={inputClass} value={courseDraft.localized.description?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, description: { ...current.localized.description, bn: e.target.value } } }))} /></label></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">{t("admin.instructor")}<input required className={inputClass} value={courseDraft.instructor} onChange={(e) => setCourseDraft({ ...courseDraft, instructor: e.target.value })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.instructor")}<input name="instructor" required className={inputClass} value={courseDraft.instructor} onChange={(e) => setCourseDraft({ ...courseDraft, instructor: e.target.value })} /></label>
                     <label className="block text-sm font-medium">{t("admin.durationAuto")}<input readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-100 dark:bg-slate-800`} value={courseDraft.duration} placeholder={t("admin.durationHelp")} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.durationHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.enLabel")}<input required={!courseDraft.localized.batchName?.bn} className={inputClass} value={courseDraft.batch} onChange={(e) => setCourseDraft((current) => ({ ...current, batch: e.target.value }))} placeholder="e.g. November 2026 batch" /></label><label className="block text-sm font-medium">{t("admin.batchName")} · {t("admin.bnLabel")}<input required={!courseDraft.batch} className={inputClass} value={courseDraft.localized.batchName?.bn ?? ""} onChange={(e) => setCourseDraft((current) => ({ ...current, localized: { ...current.localized, batchName: { ...current.localized.batchName, bn: e.target.value } } }))} /></label>
-                    <label className="block text-sm font-medium">{t("admin.liveSchedule")}<input required className={inputClass} value={courseDraft.schedule} onChange={(e) => setCourseDraft({ ...courseDraft, schedule: e.target.value })} placeholder="e.g. 10:00–11:30 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.liveTimeHelp")}</span></label>
+                    <RoutineTimeRangeFields
+                      label={t("admin.liveSchedule")}
+                      value={courseDraft.schedule}
+                      startLabel={t("admin.liveTimeStart")}
+                      endLabel={t("admin.liveTimeEnd")}
+                      help={t("admin.liveTimeOptionalHelp")}
+                      inputRef={scheduleInputRef}
+                      error={scheduleFieldError}
+                      onChange={(schedule) => { setScheduleFieldError(""); setCourseDraft((current) => ({ ...current, schedule })) }}
+                    />
                     <label className="block text-sm font-medium">{t("admin.supportSchedule")}<input className={inputClass} value={courseDraft.supportClassSchedule} onChange={(e) => setCourseDraft({ ...courseDraft, supportClassSchedule: e.target.value })} placeholder="e.g. 10:00–11:00 PM" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.liveTimeHelp")}</span></label>
-                    <WeekdayPicker label={t("admin.liveDays")} selectedDays={courseDraft.liveClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, liveClassDays: days }))} />
+                    <WeekdayPicker label={t("admin.liveDays")} selectedDays={courseDraft.liveClassDays} onChange={(days) => { setScheduleFieldError(""); setCourseDraft((current) => ({ ...current, liveClassDays: days })) }} />
                     <WeekdayPicker label={t("admin.supportDays")} selectedDays={courseDraft.supportClassDays} onChange={(days) => setCourseDraft((current) => ({ ...current, supportClassDays: days }))} />
                     <label className="block text-sm font-medium">{t("admin.seatCapacity")}<input type="number" min="0" max="10000" step="1" className={inputClass} value={courseDraft.seatCapacity ?? ""} onChange={(e) => setCourseDraft({ ...courseDraft, seatCapacity: e.target.value === "" ? null : Number(e.target.value) })} placeholder="e.g. 30" /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.seatCapacityHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">{t("admin.batchStart")}<input required type="datetime-local" className={inputClass} value={courseDraft.kickoffAt} onChange={(e) => updateCourseStart(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{copyAssignmentsFromId ? t("admin.scheduleShiftHelp") : t("admin.scheduleDurationHelp")}</span></label>
-                    <label className="block text-sm font-medium">{t("admin.courseEnd")}<input required type="date" min={courseDraft.kickoffAt ? getDhakaDayKey(courseDraft.kickoffAt) : undefined} className={inputClass} value={courseDraft.courseEndAt} onChange={(e) => updateCourseEnd(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.courseEndHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.batchStart")}<input name="kickoffAt" required type="datetime-local" className={inputClass} value={courseDraft.kickoffAt} onChange={(e) => updateCourseStart(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{copyAssignmentsFromId ? t("admin.scheduleShiftHelp") : t("admin.scheduleDurationHelp")}</span></label>
+                    <label className="block text-sm font-medium">{t("admin.courseEnd")}<input name="courseEndAt" required type="date" min={courseDraft.kickoffAt ? getDhakaDayKey(courseDraft.kickoffAt) : undefined} className={inputClass} value={courseDraft.courseEndAt} onChange={(e) => updateCourseEnd(e.target.value)} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.courseEndHelp")}</span></label>
                     <label className="block text-sm font-medium">{t("admin.schedulePublication")}<input type="datetime-local" className={inputClass} value={courseDraft.publishAt} onChange={(e) => setCourseDraft({ ...courseDraft, publishAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.publishImmediatelyHelp")}</span></label>
                     <label className="block text-sm font-medium">{t("admin.reviewOpens")}<input type="datetime-local" className={inputClass} value={courseDraft.reviewOpenAt} onChange={(e) => setCourseDraft({ ...courseDraft, reviewOpenAt: e.target.value })} /><span className="mt-1 block text-xs font-normal text-slate-500">{t("admin.reviewsOpenHelp")}</span></label>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">{t("admin.price")}<input type="number" min="0" required className={inputClass} value={courseDraft.price} onChange={(e) => setCourseDraft({ ...courseDraft, price: Number(e.target.value) })} /></label>
-                    <label className="block text-sm font-medium">{t("admin.discount")}<input type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.price")}<input name="price" type="number" min="0" required className={inputClass} value={courseDraft.price} onChange={(e) => setCourseDraft({ ...courseDraft, price: Number(e.target.value) })} /></label>
+                    <label className="block text-sm font-medium">{t("admin.discount")}<input name="discount" type="number" min="0" max="100" required className={inputClass} value={courseDraft.discount} onChange={(e) => setCourseDraft({ ...courseDraft, discount: Number(e.target.value) })} /></label>
                   </div>
                   <label className="block text-sm font-medium">{t("admin.learningOutcomes")}<textarea rows={3} className={inputClass} value={courseDraft.learningOutcomes} onChange={(e) => setCourseDraft({ ...courseDraft, learningOutcomes: e.target.value })} placeholder={"Build a weekly training plan\nLearn safe lifting technique"} /></label>
                   <div className="space-y-2">
-                    <label className="block text-sm font-medium">{t("admin.thumbnailUrl")}<input type="text" required inputMode="url" autoCapitalize="none" spellCheck={false} className={inputClass} value={courseDraft.image} onChange={(e) => { setThumbnailPreviewVersion(Date.now().toString()); setCourseDraft((current) => ({ ...current, image: e.target.value })) }} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
+                    <label className="block text-sm font-medium">{t("admin.thumbnailUrl")}<input name="image" type="text" required inputMode="url" autoCapitalize="none" spellCheck={false} className={inputClass} value={courseDraft.image} onChange={(e) => { setThumbnailPreviewVersion(Date.now().toString()); setCourseDraft((current) => ({ ...current, image: e.target.value })) }} placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing" /></label>
                     <p className="text-xs text-slate-500">{t("admin.thumbnailUploadHelp")}</p>
                     <label className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-within:ring-2 focus-within:ring-cyan-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 ${busy ? "cursor-not-allowed opacity-60" : ""}`}>
                       <Upload aria-hidden="true" className="h-4 w-4" />{t("admin.thumbnailUploadButton")}
@@ -901,6 +995,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                       }}
                     />
                   </section>
+                  {courseFormError ? <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-semibold text-red-800">{courseFormError}</div> : null}
                   <Button disabled={busy} type="submit" className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200 sm:w-auto">{busy ? t("admin.savingCourse") : editingId ? t("admin.saveCourseChanges") : t("admin.createCourse")}</Button>
                 </form>
               </Card>

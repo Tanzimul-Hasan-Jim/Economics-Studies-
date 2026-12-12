@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type Props = { bookId: string; bookTitle: string; price: number; discount: number; student: { name: string; email: string; phoneNumber?: string | null } | null }
 type State = { order: { status: string; provider: string; transactionId: string; senderNumber?: string | null } | null; paymentNumbers: Record<string, string> }
 
 export function BookPurchase({ bookId, bookTitle, price, discount, student }: Props) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [state, setState] = useState<State | null>(null)
   const [agreed, setAgreed] = useState(false)
   const [provider, setProvider] = useState("bkash")
@@ -34,10 +37,13 @@ export function BookPurchase({ bookId, bookTitle, price, discount, student }: Pr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookId, provider, transactionId, senderNumber, reference }),
       })
-      if (!response.ok) throw new Error(t("bookPurchase.submitError"))
+      const result = await response.json().catch(() => null) as { error?: string; issues?: unknown } | null
+      if (!response.ok) throw apiOperationError(result?.error || t("bookPurchase.submitError"), { issues: result?.issues })
       await refresh()
-    } catch {
-      setError(t("bookPurchase.submitError"))
+      feedback.showSuccess()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("bookPurchase.submitError"))
+      feedback.showError(cause, { fallback: t("bookPurchase.submitError") })
     } finally {
       setBusy(false)
     }

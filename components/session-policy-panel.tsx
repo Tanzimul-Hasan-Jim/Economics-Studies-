@@ -6,12 +6,15 @@ import { Clock3, LoaderCircle, MonitorSmartphone, ShieldAlert, Check, X } from "
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type Policy = { maxDevices: 2; suspensionHours: number }
 type Appeal = { id: string; submittedAt: string; student: { id: string; name: string; email: string; suspendedUntil: string | null } }
 
 export function SessionPolicyPanel() {
   const { t, language } = useLanguage()
+  const feedback = useOperationFeedback()
   const [hours, setHours] = useState("24")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -41,11 +44,12 @@ export function SessionPolicyPanel() {
     setReviewing(id); setError(""); setNotice("")
     try {
       const response = await fetch("/api/admin/suspension-appeals", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision }) })
-      await response.json()
-      if (!response.ok) throw new Error(t("admin.session.reviewError"))
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error || t("admin.session.reviewError"))
       setNotice(decision === "APPROVED" ? t("admin.session.restored") : t("admin.session.declined"))
       await loadAppeals()
-    } catch { setError(t("admin.session.reviewError")) }
+      feedback.showSuccess()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("admin.session.reviewError")); feedback.showError(cause, { fallback: t("admin.session.reviewError") }) }
     finally { setReviewing("") }
   }
 
@@ -60,12 +64,14 @@ export function SessionPolicyPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ suspensionHours: Number(hours) }),
       })
-      const result = await response.json() as Policy & { error?: string }
-      if (!response.ok) throw new Error(t("admin.session.saveError"))
+      const result = await response.json() as Policy & { error?: string; issues?: unknown }
+      if (!response.ok) throw apiOperationError(result.error || t("admin.session.saveError"), { issues: result.issues })
       setHours(String(result.suspensionHours))
       setNotice(t("admin.session.saved"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(t("admin.session.saveError"))
+      feedback.showError(cause, { fallback: t("admin.session.saveError") })
     } finally {
       setSaving(false)
     }

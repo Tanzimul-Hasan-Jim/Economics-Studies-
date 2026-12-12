@@ -6,6 +6,8 @@ import { Clock3, LoaderCircle, MessageCircle, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type PendingLessonQuestion = {
   id: string
@@ -29,6 +31,7 @@ function formatDhakaDate(value: string, language: "bn" | "en") {
 
 export function AdminLessonQuestions() {
   const { t, language } = useLanguage()
+  const feedback = useOperationFeedback()
   const [questions, setQuestions] = useState<PendingLessonQuestion[]>([])
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
@@ -90,17 +93,19 @@ export function AdminLessonQuestions() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ answer }),
       })
-      await response.json()
-      if (!response.ok) throw new Error(t("admin.questions.sendError"))
+      const result = await response.json() as { error?: string; issues?: unknown }
+      if (!response.ok) throw apiOperationError(result.error || t("admin.questions.sendError"), { issues: result.issues })
       setQuestions((current) => current.filter((question) => question.id !== questionId))
       setNotice(t("admin.questions.sent"))
+      feedback.showSuccess()
       setAnswers((current) => {
         const next = { ...current }
         delete next[questionId]
         return next
       })
-    } catch {
-      setError(t("admin.questions.sendError"))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("admin.questions.sendError"))
+      feedback.showError(cause, { fallback: t("admin.questions.sendError") })
     } finally {
       setBusyId("")
     }

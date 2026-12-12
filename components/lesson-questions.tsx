@@ -5,6 +5,8 @@ import { Clock3, LoaderCircle, MessageCircle, Send } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type LessonQuestion = {
   id: string
@@ -25,6 +27,7 @@ function formatDhakaDate(value: string, language: "en" | "bn") {
 
 export function LessonQuestions({ courseId, lessonId }: { courseId: string; lessonId: string }) {
   const { language, t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [questions, setQuestions] = useState<LessonQuestion[]>([])
   const [draft, setDraft] = useState("")
   const [loading, setLoading] = useState(true)
@@ -75,13 +78,15 @@ export function LessonQuestions({ courseId, lessonId }: { courseId: string; less
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: draft }),
       })
-      const result = await response.json() as { error?: string; question: LessonQuestion }
-      if (!response.ok) throw new Error(t("lessonQuestions.errorSend"))
+      const result = await response.json() as { error?: string; question: LessonQuestion; issues?: unknown }
+      if (!response.ok) throw apiOperationError(result.error || t("lessonQuestions.errorSend"), { issues: result.issues })
       setQuestions((current) => [result.question, ...current])
       setDraft("")
       setNotice(t("lessonQuestions.sent"))
-    } catch {
-      setError(t("lessonQuestions.errorSend"))
+      feedback.showSuccess()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("lessonQuestions.errorSend"))
+      feedback.showError(cause, { fallback: t("lessonQuestions.errorSend") })
     } finally {
       setBusy(false)
     }

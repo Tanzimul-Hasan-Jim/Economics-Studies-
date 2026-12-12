@@ -13,6 +13,8 @@ import type { ManagedCourse } from "@/lib/course-store"
 import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
 import { HeroShowcase } from "@/components/hero-showcase"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
+import { apiOperationError } from "@/lib/api-error"
 
 type CourseEnrollment = { courseId: string }
 
@@ -68,13 +70,14 @@ function fromLocalDateTime(value: string) {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || "The request could not be completed.")
+  if (!response.ok) throw apiOperationError(result.error || "The request could not be completed.", { issues: result.issues })
   return result as T
 }
 
 export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCourse[]; enrollments: CourseEnrollment[] }) {
   const router = useRouter()
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const tr = useCallback((key: string, values?: Record<string, string | number>) => t(key as Parameters<typeof t>[0], values), [t])
   const sectionLabels = Object.fromEntries(Object.entries(sectionLabelKeys).map(([id, key]) => [id, tr(key)])) as Record<LandingSectionId, string>
   const showcaseCategoryLabels = Object.fromEntries(Object.entries(showcaseCategoryLabelKeys).map(([category, key]) => [category, tr(key)])) as Record<ShowcaseCategory, string>
@@ -191,8 +194,10 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
       if (!response.ok) throw new Error(result.error || tr("admin.landing.logoUploadFailed"))
       setSettings((current) => current ? { ...current, logoUrl: result.url } : current)
       setNotice(tr("admin.landing.logoUploaded"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(tr("admin.landing.logoUploadFailed"))
+      feedback.showError(cause, { fallback: tr("admin.landing.logoUploadFailed") })
     } finally {
       setLogoUploading(false)
     }
@@ -209,8 +214,10 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
       const result = await request<{ url: string }>("/api/admin/site-images", { method: "POST", body: form })
       updateSettings((current) => ({ ...current, heroShowcase: { ...current.heroShowcase, items: current.heroShowcase.items.map((item) => item.id === itemId ? { ...item, imageUrl: result.url } : item) } }))
       setNotice(tr("admin.landing.showcaseUploaded"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(tr("admin.landing.showcaseUploadFailed"))
+      feedback.showError(cause, { fallback: tr("admin.landing.showcaseUploadFailed") })
     } finally {
       setShowcaseUploadingId("")
     }
@@ -252,8 +259,10 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
       window.dispatchEvent(new Event("whatsapp-support-settings-updated"))
       router.refresh()
       setNotice(tr("admin.landing.saved"))
-    } catch {
+      feedback.showSuccess()
+    } catch (cause) {
       setError(tr("admin.landing.saveFailed"))
+      feedback.showError(cause, { fallback: tr("admin.landing.saveFailed") })
     } finally {
       setSaving(false)
     }

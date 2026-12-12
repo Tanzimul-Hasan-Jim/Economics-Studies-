@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ChannelLogoEditor } from "@/components/channel-logo-editor"
 import { useLanguage } from "@/components/language-provider"
+import { useOperationFeedback } from "@/components/operation-feedback"
 
 type SessionData = { authenticated: boolean; user?: { name: string; email: string; role: "STUDENT" | "ADMIN"; profileImage?: string | null } }
 
 export function ProfileEditor() {
   const { t } = useLanguage()
+  const feedback = useOperationFeedback()
   const [profile, setProfile] = useState<SessionData["user"] | null>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
@@ -36,12 +38,14 @@ export function ProfileEditor() {
       form.set("file", file)
       const response = await fetch("/api/auth/profile", { method: "POST", body: form })
       const result = await response.json()
-      if (!response.ok) throw new Error(t("admin.profile.uploadError"))
+      if (!response.ok) throw new Error(result.error || t("admin.profile.uploadError"))
       setProfile((current) => current ? { ...current, profileImage: result.profileImage } : current)
       window.dispatchEvent(new Event("profile-picture-updated"))
       setNotice(t("admin.profile.uploaded"))
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("admin.profile.uploadError"))
+      feedback.showError(cause, { fallback: t("admin.profile.uploadError") })
     } finally {
       setUploading(false)
     }
@@ -57,8 +61,10 @@ export function ProfileEditor() {
       setProfile((current) => current ? { ...current, profileImage: null } : current)
       window.dispatchEvent(new Event("profile-picture-updated"))
       setNotice(t("admin.profile.removed"))
+      feedback.showSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("admin.profile.removeError"))
+      feedback.showError(cause, { fallback: t("admin.profile.removeError") })
     } finally {
       setUploading(false)
     }
