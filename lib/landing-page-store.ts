@@ -20,7 +20,7 @@ async function loadLandingPageSettings(): Promise<LandingPageSettings> {
   return config ? normalizeKnownBookLevels(landingPageSchema.parse(config.settings)) : defaultLandingPageSettings
 }
 
-const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v2"], {
+const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v3"], {
   revalidate: 60,
   tags: ["landing-settings"],
 })
