@@ -50,5 +50,6 @@ export async function saveYoutubeCommunity(value: YoutubeCommunity): Promise<You
     update: { settings: next as never },
   })
   revalidateTag("landing-settings")
+  revalidateTag("youtube-community-public-sync")
   return youtubeCommunity
 }
