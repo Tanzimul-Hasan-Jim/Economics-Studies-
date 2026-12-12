@@ -306,6 +306,8 @@ export default function CoursesPage() {
         </div>
       </aside> : null}
 
+      <YoutubeCommunitySection />
+
       <section aria-labelledby="quick-select-heading" className="mt-5">
         <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
           <Sparkles aria-hidden="true" className="h-5 w-5 text-amber-500" /> {t("catalog.quickSelect")}
@@ -480,7 +482,6 @@ export default function CoursesPage() {
         </div>
         {books.filter((book) => !selectedClass || matchesTopStudentClass(book.level, selectedClass)).length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">{selectedClass ? language === "bn" ? `${localizedTerm(selectedClass, language, t)}-এর জন্য এখনো কোনো বই নেই।` : `No books are listed for ${localizedTerm(selectedClass, language, t)} yet.` : language === "bn" ? "এখনো কোনো বই প্রকাশিত হয়নি।" : "No books have been published yet."}</p> : null}
       </RevealSection> : null}
-      <YoutubeCommunitySection />
       </div>
     </div>
   )

@@ -53,16 +53,18 @@ export function YoutubeCommunitySection() {
                     </div>
                   </div>
                 </div>
-                <a href={channel.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#D92332] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#b91c2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
-                  <Youtube aria-hidden="true" className="h-4 w-4" />{t("youtube.subscribe")}
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a href={channel.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#D92332] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#b91c2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                    <Youtube aria-hidden="true" className="h-4 w-4" />{t("youtube.subscribe")}
+                  </a>
+                  <a href={videosHref} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full border border-[#D4AF57] bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                    {t("youtube.exploreVideos")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
               {channel.videos.length ? (
                 <div className="p-4 sm:p-5">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h4 className="font-bold text-[#071B36] dark:text-white">{t("youtube.demoLessons")}</h4>
-                    <a href={videosHref} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#8b1d27] hover:underline dark:text-red-300">{t("youtube.exploreVideos")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>
-                  </div>
+                  <h4 className="mb-3 font-bold text-[#071B36] dark:text-white">{t("youtube.demoLessons")}</h4>
                   <div id="youtube-demo-lessons" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {channel.videos.slice(0, 6).map((video) => (
                       <a key={video.videoId} href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border border-slate-200 bg-[#F8F7F4] transition hover:border-[#D4AF57] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] dark:border-slate-700 dark:bg-slate-800">
