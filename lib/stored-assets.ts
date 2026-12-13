@@ -17,13 +17,28 @@ export async function removeStoredAsset(storageKey: string) {
 
 export async function deleteExpiredPendingCourseUploads(now = new Date()) {
   const expiredBefore = new Date(now.getTime() - 24 * 60 * 60_000)
+  const pendingNoticeAssets = await prisma.storedAsset.findMany({
+    where: { purpose: "general-notice-pending", uploadedAt: { lt: expiredBefore } },
+    select: { id: true, storageKey: true },
+    take: 100,
+    orderBy: { uploadedAt: "asc" },
+  })
+  let deleted = 0
+  for (const asset of pendingNoticeAssets) {
+    try {
+      await deleteStoredObject(asset.storageKey)
+      const result = await prisma.storedAsset.deleteMany({ where: { id: asset.id, purpose: "general-notice-pending" } })
+      deleted += result.count
+    } catch (error) {
+      console.error("[admin/general-notices] Could not clean up an uncommitted notice file:", error)
+    }
+  }
   const pending = await prisma.storedAsset.findMany({
     where: { purpose: "pending-course-material", uploadedAt: { lt: expiredBefore } },
     select: { id: true, storageKey: true },
     take: 100,
     orderBy: { uploadedAt: "asc" },
   })
-  let deleted = 0
   for (const asset of pending) {
     try {
       await deleteStoredObject(asset.storageKey)

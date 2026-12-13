@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, Megaphone, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
+import { BellRing, BookOpen, Check, CheckCircle, ClipboardList, Copy, CreditCard, GraduationCap, LayoutDashboard, LoaderCircle, Megaphone, MessageCircle, Plus, ShieldAlert, ShieldCheck, Trash2, Upload, UserRound, Users, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -18,6 +18,7 @@ import { PaymentAdminPanel } from "@/components/payment-admin-panel"
 import { SessionPolicyPanel } from "@/components/session-policy-panel"
 import { AdminLessonQuestions } from "@/components/admin-lesson-questions"
 import { AdminNoticeComposer } from "@/components/admin-notice-composer"
+import { AdminGeneralNoticeBoard } from "@/components/admin-general-notice-board"
 import type { LocalizedCourseContent, ManagedCourse, ManagedLesson, ManagedModule } from "@/lib/course-store"
 import { getCoursePaymentCode } from "@/lib/course-payment"
 import { omitKeys } from "@/lib/utils"
@@ -248,7 +249,7 @@ function RoutineTimeRangeFields({ value, onChange, label, help, startLabel, endL
 export function AdminDashboard({ adminName }: { adminName: string }) {
   const { language, t } = useLanguage()
   const feedback = useOperationFeedback()
-  const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "profile">("courses")
+  const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "generalNotices" | "profile">("courses")
   const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -279,7 +280,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "about" || requestedTab === "security" || requestedTab === "notices") setTab(requestedTab)
+    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "about" || requestedTab === "security" || requestedTab === "notices" || requestedTab === "generalNotices") setTab(requestedTab)
   }, [])
 
   const load = useCallback(async () => {
@@ -874,6 +875,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
     { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
     { id: "notices" as const, label: t("admin.tab.notices"), icon: Megaphone },
+    { id: "generalNotices" as const, label: t("admin.tab.generalNoticeBoard"), icon: BellRing },
     { id: "profile" as const, label: t("admin.tab.profile"), icon: UserRound },
   ]
 
@@ -1199,6 +1201,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "questions" ? <AdminLessonQuestions /> : null}
           {tab === "security" ? <SessionPolicyPanel /> : null}
           {tab === "notices" ? <AdminNoticeComposer /> : null}
+          {tab === "generalNotices" ? <AdminGeneralNoticeBoard /> : null}
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
           {tab === "showcase" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}

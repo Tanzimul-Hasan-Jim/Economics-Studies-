@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { AboutPageView } from "@/components/about-page-view"
 
 import { getLandingPageSettings } from "@/lib/landing-page-store"
+import { getHomeNoticeBoard } from "@/lib/general-notice-store"
 
 export const metadata: Metadata = {
   title: "About Us",
@@ -11,6 +12,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function AboutPage() {
-  const about = (await getLandingPageSettings()).about
-  return <AboutPageView about={about} />
+  const [landing, noticeBoard] = await Promise.all([getLandingPageSettings(), getHomeNoticeBoard()])
+  return <AboutPageView about={landing.about} noticeBoard={noticeBoard} />
 }

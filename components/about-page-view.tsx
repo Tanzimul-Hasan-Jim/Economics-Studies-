@@ -7,8 +7,9 @@ import { RevealSection } from "@/components/reveal-section"
 import { YoutubeCommunitySection } from "@/components/youtube-community-section"
 import { useLanguage } from "@/components/language-provider"
 import type { LandingPageSettings } from "@/lib/landing-page"
+import { GeneralNoticeBoardSection, type NoticeCardData } from "@/components/general-notice-board-section"
 
-export function AboutPageView({ about }: { about: LandingPageSettings["about"] }) {
+export function AboutPageView({ about, noticeBoard }: { about: LandingPageSettings["about"]; noticeBoard: { items: NoticeCardData[]; newIndicatorDays: number } | null }) {
   const { language } = useLanguage()
   const bn = language === "bn"
   const posts = about.posts.filter((post) => post.published)
@@ -60,6 +61,7 @@ export function AboutPageView({ about }: { about: LandingPageSettings["about"] }
           </div>
         </div>
       </RevealSection>
+      {noticeBoard ? <GeneralNoticeBoardSection items={noticeBoard.items} newIndicatorDays={noticeBoard.newIndicatorDays} /> : null}
       <YoutubeCommunitySection />
       <section className="about-reveal grid gap-4 md:grid-cols-2">
         <article className="about-card rounded-3xl border border-cyan-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">

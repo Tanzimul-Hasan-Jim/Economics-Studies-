@@ -17,6 +17,17 @@ enum AccountStatus {
   REJECTED
 }
 
+enum GeneralNoticeStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum GeneralNoticeAttachmentKind {
+  IMAGE
+  PDF
+}
+
 model User {
   id             String        @id @db.Uuid
   name           String        @db.VarChar(120)
@@ -40,6 +51,7 @@ model User {
   courseReviews  CourseReview[]
   suspensionAppeals SuspensionAppeal[]
   lessonQuestions LessonQuestion[]
+  createdGeneralNotices GeneralNotice[] @relation("GeneralNoticeCreator")
   ownedCourses   Course[]       @relation("CourseOwner")
 
   @@index([role, accountStatus])
@@ -412,4 +424,77 @@ model LiveAnnouncement {
 
   @@index([createdAt])
   @@map("live_announcements")
+}
+
+model GeneralNoticeCategory {
+  slug      String          @id @db.VarChar(80)
+  nameEn    String          @map("name_en") @db.VarChar(80)
+  nameBn    String          @map("name_bn") @db.VarChar(80)
+  isSystem  Boolean         @default(false) @map("is_system")
+  isActive  Boolean         @default(true) @map("is_active")
+  sortOrder Int             @default(0) @map("sort_order")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  notices   GeneralNotice[]
+
+  @@index([isActive, sortOrder])
+  @@map("general_notice_categories")
+}
+
+model GeneralNotice {
+  id            String                    @id @default(uuid()) @db.Uuid
+  slug          String                    @unique @db.VarChar(180)
+  categorySlug  String                    @map("category_slug") @db.VarChar(80)
+  titleEn       String                    @map("title_en") @db.VarChar(200)
+  titleBn       String?                   @map("title_bn") @db.VarChar(200)
+  summaryEn     String                    @map("summary_en") @db.VarChar(320)
+  summaryBn     String?                   @map("summary_bn") @db.VarChar(320)
+  bodyEn        String                    @map("body_en") @db.Text
+  bodyBn        String?                   @map("body_bn") @db.Text
+  externalLinks Json                      @default("[]") @map("external_links") @db.JsonB
+  isPinned      Boolean                   @default(false) @map("is_pinned")
+  status        GeneralNoticeStatus       @default(DRAFT)
+  scheduledAt   DateTime?                 @map("scheduled_at") @db.Timestamptz(3)
+  publishedAt   DateTime?                 @map("published_at") @db.Timestamptz(3)
+  expiresAt     DateTime?                 @map("expires_at") @db.Timestamptz(3)
+  createdById   String                    @map("created_by_id") @db.Uuid
+  createdAt     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  category      GeneralNoticeCategory     @relation(fields: [categorySlug], references: [slug], onUpdate: Cascade, onDelete: Restrict)
+  createdBy     User                      @relation("GeneralNoticeCreator", fields: [createdById], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  attachments   GeneralNoticeAttachment[]
+
+  @@index([status, scheduledAt, expiresAt, isPinned, publishedAt])
+  @@index([categorySlug, status, publishedAt])
+  @@index([createdAt])
+  @@map("general_notices")
+}
+
+model GeneralNoticeAttachment {
+  id         String                      @id @default(uuid()) @db.Uuid
+  noticeId   String                      @map("notice_id") @db.Uuid
+  kind       GeneralNoticeAttachmentKind
+  url        String                      @db.VarChar(500)
+  nameEn     String                      @map("name_en") @db.VarChar(160)
+  nameBn     String?                     @map("name_bn") @db.VarChar(160)
+  storageKey String?                     @map("storage_key") @db.VarChar(255)
+  mimeType   String?                     @map("mime_type") @db.VarChar(120)
+  sizeBytes  Int?                        @map("size_bytes")
+  sortOrder  Int                         @default(0) @map("sort_order")
+  createdAt  DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  notice     GeneralNotice               @relation(fields: [noticeId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+  @@index([noticeId, sortOrder])
+  @@index([storageKey])
+  @@map("general_notice_attachments")
+}
+
+model GeneralNoticeBoardSettings {
+  id               Int      @id @default(1)
+  enabled          Boolean  @default(true)
+  initialCount     Int      @default(4) @map("initial_count")
+  newIndicatorDays Int      @default(7) @map("new_indicator_days")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("general_notice_board_settings")
 }
