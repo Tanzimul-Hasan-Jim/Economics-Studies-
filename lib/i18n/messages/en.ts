@@ -1435,6 +1435,7 @@ const en = {
   "youtube.communityTitle": "Learn with Economics Studies",
   "youtube.communityDescription": "Explore free lessons and learning videos from our official channel.",
   "youtube.subscribers": "subscribers",
+  "youtube.registeredStudents": "registered students",
   "youtube.videoCount": "videos",
   "youtube.subscribe": "Subscribe on YouTube",
   "youtube.demoLessons": "Free demo lessons",

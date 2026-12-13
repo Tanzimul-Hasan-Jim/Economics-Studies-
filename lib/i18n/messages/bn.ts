@@ -1437,6 +1437,7 @@ const bn: Record<keyof typeof en, string> = {
   "youtube.communityTitle": "Economics Studies-এর সঙ্গে শিখুন",
   "youtube.communityDescription": "আমাদের অফিসিয়াল চ্যানেলের বিনামূল্যের পাঠ ও শেখার ভিডিও দেখুন।",
   "youtube.subscribers": "সাবস্ক্রাইবার",
+  "youtube.registeredStudents": "নিবন্ধিত শিক্ষার্থী",
   "youtube.videoCount": "টি ভিডিও",
   "youtube.subscribe": "YouTube-এ Subscribe করুন",
   "youtube.demoLessons": "বিনামূল্যের ডেমো পাঠ",

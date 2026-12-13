@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { useEffect, useState } from "react"
-import { ExternalLink, Play, Youtube } from "lucide-react"
+import { ExternalLink, Play, UsersRound, Youtube } from "lucide-react"
 
 import { useLanguage } from "@/components/language-provider"
 
@@ -12,13 +12,17 @@ type Channel = { id: string; url: string; channelId: string | null; name: string
 export function YoutubeCommunitySection() {
   const { language, t } = useLanguage()
   const [channels, setChannels] = useState<Channel[]>([])
+  const [studentCount, setStudentCount] = useState<number | null>(null)
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     fetch("/api/youtube-community", { signal: controller.signal })
-      .then(async (response) => response.ok ? await response.json() as { channels?: Channel[] } : null)
-      .then((data) => setChannels(data?.channels ?? []))
+      .then(async (response) => response.ok ? await response.json() as { channels?: Channel[]; studentCount?: number } : null)
+      .then((data) => {
+        setChannels(data?.channels ?? [])
+        setStudentCount(typeof data?.studentCount === "number" ? data.studentCount : null)
+      })
       .catch(() => { if (!controller.signal.aborted) setChannels([]) })
       .finally(() => { if (!controller.signal.aborted) setLoaded(true) })
     return () => controller.abort()
@@ -37,7 +41,7 @@ export function YoutubeCommunitySection() {
         </div>
       </div>
       <div className={channels.length === 1 ? "space-y-5" : "grid gap-5 md:grid-cols-2 xl:grid-cols-3"}>
-        {channels.map((channel) => {
+        {channels.map((channel, channelIndex) => {
           const videosHref = channel.handle ? `https://www.youtube.com/${channel.handle}/videos` : `${channel.url.replace(/\/$/, "")}/videos`
           return (
             <article key={channel.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -47,8 +51,9 @@ export function YoutubeCommunitySection() {
                   <div className="min-w-0">
                     <h3 className="truncate text-lg font-bold">{channel.name}</h3>
                     <p className="truncate text-sm text-slate-300">{channel.handle || channel.url}</p>
-                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-300">
-                      {channel.subscriberCount !== null ? <span>{number(channel.subscriberCount)} {t("youtube.subscribers")}</span> : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                      {channel.subscriberCount !== null ? <span className="inline-flex items-center gap-1.5"><Youtube aria-hidden="true" className="h-3.5 w-3.5 text-red-400" /><span className="font-semibold tabular-nums text-white">{number(channel.subscriberCount)}</span> {t("youtube.subscribers")}</span> : null}
+                      {channelIndex === 0 && studentCount !== null ? <span className="inline-flex items-center gap-1.5"><UsersRound aria-hidden="true" className="h-3.5 w-3.5 text-[#D4AF57]" /><span className="font-semibold tabular-nums text-white">{number(studentCount)}</span> {t("youtube.registeredStudents")}</span> : null}
                       {channel.videoCount !== null ? <span>{number(channel.videoCount)} {t("youtube.videoCount")}</span> : null}
                     </div>
                   </div>
