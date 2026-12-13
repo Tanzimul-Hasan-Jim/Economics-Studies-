@@ -248,7 +248,7 @@ async function loadPublicCourses() {
   return orderCoursesByFeaturedPosition(ratedCourses)
 }
 
-const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v1"], {
+const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v2"], {
   revalidate: 30 * 24 * 60 * 60,
   tags: ["public-courses"],
 })
