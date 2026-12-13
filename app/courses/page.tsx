@@ -16,7 +16,6 @@ import { RevealSection } from "@/components/reveal-section"
 import { useLanguage } from "@/components/language-provider"
 import { resolveLocalizedField, type LocalizedText } from "@/lib/i18n/types"
 import { defaultLandingPageSettings, getVisibleShowcaseItems, type HeroShowcaseItem } from "@/lib/landing-page"
-import { YoutubeCommunitySection } from "@/components/youtube-community-section"
 const levels = ["All", "Beginner", "Intermediate", "Advanced"]
 type CourseSort = "recommended" | "popular" | "rating" | "price-low"
 type TopClass = TopStudentClass
@@ -305,8 +304,6 @@ export default function CoursesPage() {
           <span className="block break-words text-xs text-slate-600 dark:text-slate-300 sm:inline sm:text-sm">{importantUpdate.description[language]}</span>
         </div>
       </aside> : null}
-
-      <YoutubeCommunitySection />
 
       <section aria-labelledby="quick-select-heading" className="mt-5">
         <h2 id="quick-select-heading" className="mb-3 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">

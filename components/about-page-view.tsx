@@ -4,6 +4,7 @@ import Image from "next/image"
 import { ArrowRight, BookOpenCheck, Lightbulb, Target, UsersRound } from "lucide-react"
 
 import { RevealSection } from "@/components/reveal-section"
+import { YoutubeCommunitySection } from "@/components/youtube-community-section"
 import { useLanguage } from "@/components/language-provider"
 import type { LandingPageSettings } from "@/lib/landing-page"
 
@@ -59,6 +60,7 @@ export function AboutPageView({ about }: { about: LandingPageSettings["about"] }
           </div>
         </div>
       </RevealSection>
+      <YoutubeCommunitySection />
       <section className="about-reveal grid gap-4 md:grid-cols-2">
         <article className="about-card rounded-3xl border border-cyan-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200"><Target className="h-5 w-5" /></span>
