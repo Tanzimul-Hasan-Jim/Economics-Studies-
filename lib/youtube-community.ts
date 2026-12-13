@@ -113,6 +113,14 @@ export const defaultYoutubeCommunity: YoutubeCommunity = {
   }],
 }
 
+export function normalizeYoutubeCommunitySettings(value?: YoutubeCommunity): YoutubeCommunity {
+  if (!value) return defaultYoutubeCommunity
+  if (value.enabled && value.channels.length === 0) {
+    return { ...value, channels: defaultYoutubeCommunity.channels }
+  }
+  return value
+}
+
 export function youtubeChannelIdentity(urlValue: string) {
   const url = new URL(channelUrlSchema.parse(urlValue))
   const idMatch = url.pathname.match(/^\/channel\/(UC[\w-]{22})\/?$/)

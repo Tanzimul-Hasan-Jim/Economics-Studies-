@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
 import { defaultShowcaseItems, heroShowcaseSchema } from "@/lib/hero-showcase-data"
-import { defaultYoutubeCommunity, youtubeCommunitySchema } from "@/lib/youtube-community"
+import { defaultYoutubeCommunity, normalizeYoutubeCommunitySettings, youtubeCommunitySchema } from "@/lib/youtube-community"
 export { getDistinctShowcaseItems, getVisibleShowcaseItems, showcaseCategories } from "@/lib/hero-showcase-data"
 export type { HeroShowcaseItem, ShowcaseCategory, ShowcasePanel } from "@/lib/hero-showcase-data"
 
@@ -95,7 +95,7 @@ export const landingPageSchema = z.object({
     pdfUrl: z.string().trim().min(1).max(500).refine((value) => /^https:\/\/drive\.google\.com\/(?:file\/d\/[A-Za-z0-9_-]{10,110}(?:\/view)?|open\?id=[A-Za-z0-9_-]{10,110}|uc\?id=[A-Za-z0-9_-]{10,110})/.test(value), "Provide a Google Drive sharing link for the book PDF."),
     published: z.boolean().default(false),
   }).strict()).max(200).default([]),
-  youtubeCommunity: youtubeCommunitySchema.optional().transform((value) => value ?? defaultYoutubeCommunity),
+  youtubeCommunity: youtubeCommunitySchema.optional().transform(normalizeYoutubeCommunitySettings),
   heroShowcase: heroShowcaseSchema,
   localizedContent: z.record(
     z.string().trim().min(1).max(120),
