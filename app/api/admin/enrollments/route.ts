@@ -7,6 +7,7 @@ import { getCourses } from "@/lib/course-store"
 import { enrollUser, getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { calculateCourseProgress } from "@/lib/course-progress"
 import { prisma } from "@/lib/prisma"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 export const dynamic = "force-dynamic"
 
@@ -151,6 +152,7 @@ export async function DELETE(request: Request) {
     return true
   })
   if (!removed) return NextResponse.json({ error: "Enrollment not found." }, { status: 404 })
+  revalidateYoutubeCommunityStatistics()
   await triggerDueCourseNotifications({ recipientId: student.id })
 
   return NextResponse.json({ success: true, message: removedByMessage })

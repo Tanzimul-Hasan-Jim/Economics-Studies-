@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getCurrentUser } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 export const dynamic = "force-dynamic"
 
@@ -39,5 +40,6 @@ export async function PUT(request: Request) {
     return true
   })
   if (!result) return NextResponse.json({ error: "This request was already reviewed." }, { status: 409 })
+  if (parsed.data.decision === "APPROVED") revalidateYoutubeCommunityStatistics()
   return NextResponse.json({ success: true })
 }

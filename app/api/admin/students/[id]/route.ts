@@ -9,6 +9,7 @@ import { deleteStudentPaymentRequests } from "@/lib/payment-store"
 import { deleteSiteImage, saveSiteImage, SiteImageValidationError, siteImageFilename } from "@/lib/site-image-store"
 import { prisma } from "@/lib/prisma"
 import { getCourses } from "@/lib/course-store"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const current = await getCurrentUser()
@@ -59,6 +60,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const previousFilename = siteImageFilename(student.profileImage)
     if (previousFilename) await deleteSiteImage(previousFilename)
   }
+  if (parsed.data.accountStatus) revalidateYoutubeCommunityStatistics()
   return NextResponse.json({ success: true, accountStatus: updatedStudent.accountStatus, profileImage: updatedStudent.profileImage })
 }
 
@@ -104,6 +106,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   for (const enrollment of enrollments) await removeUserEnrollment(id, enrollment.courseId)
   await deleteStudentPaymentRequests(id)
   await prisma.user.delete({ where: { id } })
+  revalidateYoutubeCommunityStatistics()
   const profileImageFilename = student.profileImage ? siteImageFilename(student.profileImage) : undefined
   if (profileImageFilename) await deleteSiteImage(profileImageFilename)
   return NextResponse.json({ success: true })

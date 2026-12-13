@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { revalidateTag, unstable_cache } from "next/cache"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 import { getCourses } from "@/lib/course-store"
 import type { CourseMaterial } from "@/lib/course-store"
@@ -148,7 +149,10 @@ function isFuture(value?: string) {
 
 export async function removeUserEnrollment(userId: string, courseId: string) {
   const result = await prisma.enrollment.deleteMany({ where: { userId, courseId } })
-  if (result.count) revalidateTag("course-enrollment-counts")
+  if (result.count) {
+    revalidateTag("course-enrollment-counts")
+    revalidateYoutubeCommunityStatistics()
+  }
 }
 
 async function loadCourseEnrollmentCounts(courseIds?: string[]): Promise<Array<[string, number]>> {
@@ -185,6 +189,7 @@ export async function getCourseEnrollments(courseId: string) {
 export async function enrollUser(userId: string, courseId: string) {
   const enrollment = await prisma.enrollment.upsert({ where: { userId_courseId: { userId, courseId } }, create: { userId, courseId }, update: {} })
   revalidateTag("course-enrollment-counts")
+  revalidateYoutubeCommunityStatistics()
   return { ...enrollment, createdAt: enrollment.createdAt.toISOString(), completedAt: enrollment.completedAt?.toISOString() }
 }
 

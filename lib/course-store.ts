@@ -9,6 +9,7 @@ import type { LocalizedText } from "@/lib/i18n/types"
 import { findLiveClassConflict } from "@/lib/instructor-schedule"
 import { hasChangedAttemptedQuiz } from "@/lib/course-curriculum-integrity"
 import { allowDemoContentFallback } from "@/lib/runtime-safety"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 export type LocalizedCourseContent = {
   version: 1
@@ -293,6 +294,7 @@ export async function saveCourses(courses: ManagedCourse[], assignmentCopy?: { s
     return copiedAssignmentCount
   })
   revalidateTag("public-courses")
+  revalidateYoutubeCommunityStatistics()
   return copiedAssignmentCount
 }
 
@@ -366,7 +368,10 @@ export async function saveOwnedCourse(
     }
     return { notOwner: false as const, copiedAssignmentCount, conflict: null }
   })
-  if (!result.notOwner && !result.conflict && !result.quizAttemptConflict) revalidateTag("public-courses")
+  if (!result.notOwner && !result.conflict && !result.quizAttemptConflict) {
+    revalidateTag("public-courses")
+    revalidateYoutubeCommunityStatistics()
+  }
   return result
 }
 
@@ -384,6 +389,9 @@ export async function deleteOwnedCourse(courseId: string, ownerId: string) {
     await tx.deletedCourse.upsert({ where: { courseId }, create: { courseId }, update: {} })
     return true
   })
-  if (deleted) revalidateTag("public-courses")
+  if (deleted) {
+    revalidateTag("public-courses")
+    revalidateYoutubeCommunityStatistics()
+  }
   return deleted
 }

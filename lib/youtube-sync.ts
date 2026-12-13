@@ -22,9 +22,12 @@ type YouTubeResponse = {
 type Fetcher = typeof fetch
 
 export class YoutubeSyncError extends Error {
-  constructor(message: string, readonly code: "missing_api_key" | "provider_unavailable" | "channel_not_found" | "no_channels") {
+  readonly code: "missing_api_key" | "provider_unavailable" | "channel_not_found" | "no_channels"
+
+  constructor(message: string, code: "missing_api_key" | "provider_unavailable" | "channel_not_found" | "no_channels") {
     super(message)
     this.name = "YoutubeSyncError"
+    this.code = code
   }
 }
 
@@ -133,38 +136,56 @@ export async function syncYoutubeCommunity(options: { force?: boolean; now?: Dat
 
   const now = options.now ?? new Date()
   const failures: Array<{ channelId: string; reason: string }> = []
+  const statsUnavailable: Array<{ channelId: string; reason: string }> = []
   const syncedById = new Map<string, YoutubeChannel>()
   let dueChannels = 0
   for (const original of activeChannels) {
     let current = original
-    let changed = false
+    let successfulParts = 0
+    const channelFailures: string[] = []
     const { statsDue, videosDue } = getYoutubeSyncPlan(original, now, options.force)
     if (!statsDue && !videosDue) continue
     dueChannels += 1
 
-    if (statsDue && apiKey) {
+    if (statsDue && !apiKey) {
+      statsUnavailable.push({ channelId: original.channelId ?? original.id, reason: "Configure YOUTUBE_API_KEY to retrieve verified subscriber and channel statistics." })
+    } else if (statsDue) {
       try {
         current = await syncYoutubeChannelStatistics(current, apiKey, options.fetcher, now)
-        changed = true
+        successfulParts += 1
       } catch (error) {
-        failures.push({ channelId: original.channelId ?? original.id, reason: error instanceof YoutubeSyncError ? error.message : "Channel statistics could not be synchronized." })
+        channelFailures.push(error instanceof YoutubeSyncError ? error.message : "Channel statistics could not be synchronized.")
       }
     }
     if (videosDue) {
       try {
         current = await syncYoutubeChannelVideos(current, options.fetcher, now)
-        changed = true
+        successfulParts += 1
       } catch (error) {
-        failures.push({ channelId: original.channelId ?? original.id, reason: error instanceof YoutubeSyncError ? error.message : "Channel videos could not be synchronized." })
+        channelFailures.push(error instanceof YoutubeSyncError ? error.message : "Channel videos could not be synchronized.")
       }
     }
-    if (changed) syncedById.set(original.id, current)
+    if (channelFailures.length) {
+      failures.push({ channelId: original.channelId ?? original.id, reason: channelFailures.join(" ").slice(0, 240) })
+    }
+    const hasUnavailablePart = statsDue && !apiKey
+    const lastSyncedAt = successfulParts ? now.toISOString() : original.lastSyncedAt
+    if (successfulParts || channelFailures.length) {
+      syncedById.set(original.id, {
+        ...current,
+        lastSyncedAt,
+        lastSyncAttemptAt: now.toISOString(),
+        lastSyncStatus: successfulParts === 0 ? "error" : (channelFailures.length || hasUnavailablePart ? "partial" : "success"),
+        lastSyncError: channelFailures.length ? channelFailures.join(" ").slice(0, 240) : hasUnavailablePart ? "Configure YOUTUBE_API_KEY to retrieve verified subscriber and channel statistics." : null,
+      })
+    }
   }
 
   if (syncedById.size) {
     await saveYoutubeCommunity({
+      ...settings.youtubeCommunity,
       channels: settings.youtubeCommunity.channels.map((channel) => syncedById.get(channel.id) ?? channel),
     })
   }
-  return { synced: syncedById.size, skipped: activeChannels.length - dueChannels, failed: failures }
+  return { synced: [...syncedById.values()].filter((channel) => channel.lastSyncStatus === "success").length, partial: [...syncedById.values()].filter((channel) => channel.lastSyncStatus === "partial").length, skipped: activeChannels.length - dueChannels, failed: failures, statsUnavailable }
 }

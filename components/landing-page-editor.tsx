@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card"
 import { sortStudentLevels } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import type { YoutubeChannel } from "@/lib/youtube-community"
+import { YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS, YOUTUBE_CHANNEL_VIDEOS_SYNC_INTERVAL_MS } from "@/lib/youtube-sync-policy"
 import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
 import { HeroShowcase } from "@/components/hero-showcase"
 import { useLanguage } from "@/components/language-provider"
@@ -68,6 +69,16 @@ function fromLocalDateTime(value: string) {
   return value ? new Date(value).toISOString() : null
 }
 
+function nextYoutubeSyncDate(channel: YoutubeChannel, language: string, translate: (key: string) => string) {
+  const now = Date.now()
+  const nextRuns = [
+    channel.statsSyncedAt ? Date.parse(channel.statsSyncedAt) + YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS : now,
+    channel.videosSyncedAt ? Date.parse(channel.videosSyncedAt) + YOUTUBE_CHANNEL_VIDEOS_SYNC_INTERVAL_MS : now,
+  ].filter(Number.isFinite)
+  const next = nextRuns.length ? Math.min(...nextRuns) : now
+  return `${new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" }).format(new Date(Math.max(next, now)))} · ${translate("admin.youtube.dailyCheck")}`
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   const result = await response.json()
@@ -88,13 +99,17 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
   const [logoUploading, setLogoUploading] = useState(false)
   const [showcaseUploadingId, setShowcaseUploadingId] = useState("")
   const [syncingYoutube, setSyncingYoutube] = useState(false)
+  const [youtubeSummary, setYoutubeSummary] = useState<{ studentCount: number; courseCount: number } | null>(null)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [draggedCourseId, setDraggedCourseId] = useState<string | null>(null)
 
   useEffect(() => {
-    request<LandingPageSettings>("/api/admin/landing")
-      .then(setSettings)
+    Promise.all([
+      request<LandingPageSettings>("/api/admin/landing"),
+      request<{ studentCount: number; courseCount: number }>("/api/youtube-community"),
+    ])
+      .then(([saved, summary]) => { setSettings(saved); setYoutubeSummary(summary) })
       .catch(() => setError(tr("admin.landing.loadFailed")))
       .finally(() => setLoading(false))
   }, [tr])
@@ -122,8 +137,23 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
     }))
   }
 
+  function updateYoutubeCommunity(update: (current: LandingPageSettings["youtubeCommunity"]) => LandingPageSettings["youtubeCommunity"]) {
+    updateSettings((current) => ({ ...current, youtubeCommunity: update(current.youtubeCommunity) }))
+  }
+
+  function moveYoutubeChannel(id: string, direction: -1 | 1) {
+    updateYoutubeCommunity((community) => {
+      const channels = [...community.channels]
+      const index = channels.findIndex((channel) => channel.id === id)
+      const nextIndex = index + direction
+      if (index < 0 || nextIndex < 0 || nextIndex >= channels.length) return community
+      ;[channels[index], channels[nextIndex]] = [channels[nextIndex], channels[index]]
+      return { ...community, channels }
+    })
+  }
+
   function addYoutubeChannel() {
-    const channel: YoutubeChannel = { id: `youtube-${crypto.randomUUID()}`, url: "", channelId: null, name: "", handle: "", description: "", avatarUrl: null, subscriberCount: null, videoCount: null, videos: [], enabled: true, lastSyncedAt: null, statsSyncedAt: null, videosSyncedAt: null }
+    const channel: YoutubeChannel = { id: `youtube-${crypto.randomUUID()}`, url: "", channelId: null, name: "", handle: "", description: "", avatarUrl: null, subscriberCount: null, videoCount: null, videos: [], enabled: true, lastSyncedAt: null, statsSyncedAt: null, videosSyncedAt: null, lastSyncStatus: null, lastSyncError: null, lastSyncAttemptAt: null }
     updateSettings((current) => ({ ...current, youtubeCommunity: { ...current.youtubeCommunity, channels: [...current.youtubeCommunity.channels, channel] } }))
   }
 
@@ -131,11 +161,15 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
     setSyncingYoutube(true)
     setError("")
     try {
-      const result = await request<{ synced: number; skipped: number; failed: Array<{ channelId: string; reason: string }> }>("/api/admin/youtube-community/sync", { method: "POST" })
+      const result = await request<{ synced: number; partial?: number; skipped: number; failed: Array<{ channelId: string; reason: string }>; statsUnavailable?: Array<{ channelId: string; reason: string }> }>("/api/admin/youtube-community/sync", { method: "POST" })
       const saved = await request<LandingPageSettings>("/api/admin/landing")
       setSettings(saved)
-      if (result.failed.length) {
-        const message = result.failed.map((item) => item.reason).join(" ")
+      const summary = await request<{ studentCount: number; courseCount: number }>("/api/youtube-community")
+      setYoutubeSummary(summary)
+      if (result.failed.length || result.statsUnavailable?.length) {
+        const message = result.failed.length
+          ? `${tr("admin.youtube.syncFailed")} ${result.failed.map((item) => item.reason).join(" ")}`
+          : tr("admin.youtube.syncPartial")
         setError(message)
         feedback.showError(message)
       } else {
@@ -509,18 +543,55 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
             </Button>
           </div>
         </div>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-slate-800">
+          <input type="checkbox" checked={settings.youtubeCommunity.enabled} onChange={(event) => updateYoutubeCommunity((current) => ({ ...current, enabled: event.target.checked }))} className="h-4 w-4 accent-red-600" />
+          {tr("admin.youtube.sectionEnabled")}
+        </label>
+        <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900 sm:grid-cols-2">
+          <p className="text-sm text-slate-700 dark:text-slate-200">{tr("admin.youtube.currentEnrollmentCount")}: <strong className="tabular-nums">{youtubeSummary?.studentCount ?? "—"}</strong></p>
+          <p className="text-sm text-slate-700 dark:text-slate-200">{tr("admin.youtube.currentCourseCount")}: <strong className="tabular-nums">{youtubeSummary?.courseCount ?? "—"}</strong></p>
+        </div>
+        <div className="grid gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+          <label className="text-sm font-medium text-slate-700 dark:text-slate-200">{tr("admin.youtube.historicalReach")}
+            <input type="number" min={0} max={100000000} step={1} className={inputClass} value={settings.youtubeCommunity.historicalStudentReach ?? ""} onChange={(event) => updateYoutubeCommunity((current) => ({ ...current, historicalStudentReach: event.target.value === "" ? null : Number(event.target.value), historicalStudentReachVerifiedAt: event.target.value === "" ? null : current.historicalStudentReachVerifiedAt }))} />
+          </label>
+          <p className="self-center text-xs leading-5 text-slate-500 dark:text-slate-400">{tr("admin.youtube.historicalReachHelp")}</p>
+          {settings.youtubeCommunity.historicalStudentReach !== null ? <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 sm:col-span-2">
+            <input type="checkbox" checked={Boolean(settings.youtubeCommunity.historicalStudentReachVerifiedAt)} onChange={(event) => updateYoutubeCommunity((current) => ({ ...current, historicalStudentReachVerifiedAt: event.target.checked ? new Date().toISOString() : null }))} className="h-4 w-4 accent-amber-600" />
+            {tr("admin.youtube.historicalReachVerified")}
+          </label> : null}
+          {settings.youtubeCommunity.historicalStudentReach !== null ? <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 sm:col-span-2">{tr("admin.youtube.historicalReachAdmin")}: <span className="tabular-nums">{settings.youtubeCommunity.historicalStudentReach.toLocaleString(language === "bn" ? "bn-BD" : "en-BD")}</span></p> : null}
+        </div>
+        <fieldset className="grid gap-2 sm:grid-cols-2">
+          {(["students", "subscribers", "courses", "videos"] as const).map((key) => {
+            const labelKey = ({ students: "admin.youtube.showStudents", subscribers: "admin.youtube.showSubscribers", courses: "admin.youtube.showCourses", videos: "admin.youtube.showVideos" })[key]
+            return <label key={key} className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={settings.youtubeCommunity.statisticsVisibility[key]} onChange={(event) => updateYoutubeCommunity((current) => ({ ...current, statisticsVisibility: { ...current.statisticsVisibility, [key]: event.target.checked } }))} className="h-4 w-4 accent-amber-600" />
+              {tr(labelKey)}
+            </label>
+          })}
+        </fieldset>
         {settings.youtubeCommunity.channels.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">{tr("admin.youtube.noChannels")}</p> : null}
         <div className="space-y-3">
           {settings.youtubeCommunity.channels.map((channel, index) => <fieldset key={channel.id} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
             <legend className="px-1 text-xs font-bold text-slate-600">{tr("admin.youtube.channelNumber", { number: index + 1 })}</legend>
+            <div className="flex gap-2 sm:col-span-2">
+              <Button type="button" variant="outline" aria-label={tr("admin.youtube.channelMoveUp")} title={tr("admin.youtube.channelMoveUp")} onClick={() => moveYoutubeChannel(channel.id, -1)} disabled={index === 0}><ArrowUp aria-hidden="true" className="h-4 w-4" /></Button>
+              <Button type="button" variant="outline" aria-label={tr("admin.youtube.channelMoveDown")} title={tr("admin.youtube.channelMoveDown")} onClick={() => moveYoutubeChannel(channel.id, 1)} disabled={index === settings.youtubeCommunity.channels.length - 1}><ArrowDown aria-hidden="true" className="h-4 w-4" /></Button>
+            </div>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium text-slate-700 sm:col-span-2">{tr("admin.youtube.channelUrl")}
-                <input type="url" required maxLength={300} className={inputClass} value={channel.url} onChange={(event) => updateYoutubeChannel(channel.id, (item) => ({ ...item, url: event.target.value, channelId: null, videos: [], avatarUrl: null, subscriberCount: null, videoCount: null, lastSyncedAt: null }))} placeholder="https://www.youtube.com/@channelname" />
+                <input type="url" required maxLength={300} className={inputClass} value={channel.url} onChange={(event) => updateYoutubeChannel(channel.id, (item) => ({ ...item, url: event.target.value, channelId: null, videos: [], avatarUrl: null, subscriberCount: null, videoCount: null, lastSyncedAt: null, statsSyncedAt: null, videosSyncedAt: null, lastSyncStatus: null, lastSyncError: null, lastSyncAttemptAt: null }))} placeholder="https://www.youtube.com/@channelname" />
               </label>
               <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input type="checkbox" checked={channel.enabled} onChange={(event) => updateYoutubeChannel(channel.id, (item) => ({ ...item, enabled: event.target.checked }))} className="h-4 w-4 accent-red-600" />{tr("admin.youtube.enabled")}
               </label>
-              <p className="self-center text-xs text-slate-500">{channel.name || tr("admin.youtube.notSynced")}{channel.lastSyncedAt ? ` · ${tr("admin.youtube.lastSynced", { date: new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" }).format(new Date(channel.lastSyncedAt)) })}` : ""}</p>
+              <div className="space-y-1 self-center text-xs text-slate-500">
+                <p>{channel.name || tr("admin.youtube.notSynced")}</p>
+                <p>{tr(channel.lastSyncStatus === "success" ? "admin.youtube.syncStatusSuccess" : channel.lastSyncStatus === "partial" ? "admin.youtube.syncStatusPartial" : channel.lastSyncStatus === "error" ? "admin.youtube.syncStatusError" : "admin.youtube.syncStatusNever")}</p>
+                <p>{tr("admin.youtube.lastSynced", { date: channel.lastSyncedAt ? new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" }).format(new Date(channel.lastSyncedAt)) : tr("admin.youtube.notSynced") })}</p>
+                <p>{tr("admin.youtube.nextSync", { date: nextYoutubeSyncDate(channel, language, tr) })}</p>
+              </div>
             </div>
             <Button type="button" variant="outline" className="min-h-11 self-end text-red-700" onClick={() => updateSettings((current) => ({ ...current, youtubeCommunity: { ...current.youtubeCommunity, channels: current.youtubeCommunity.channels.filter((item) => item.id !== channel.id) } }))}>
               <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{tr("admin.youtube.removeChannel")}

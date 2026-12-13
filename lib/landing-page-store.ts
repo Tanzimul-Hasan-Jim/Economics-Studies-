@@ -4,6 +4,7 @@ import { youtubeCommunitySchema, type YoutubeCommunity } from "@/lib/youtube-com
 import { assertBookAcademicLevels } from "@/lib/book-academic-level-policy"
 import { prisma } from "@/lib/prisma"
 import { revalidateTag, unstable_cache } from "next/cache"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSettings {
   return {
@@ -36,6 +37,7 @@ export async function saveLandingPageSettings(settings: LandingPageSettings): Pr
 
   await prisma.landingPageConfiguration.upsert({ where: { id: 1 }, create: { id: 1, settings: settings as never }, update: { settings: settings as never } })
   revalidateTag("landing-settings")
+  revalidateYoutubeCommunityStatistics()
   return getLandingPageSettings()
 }
 
@@ -51,5 +53,6 @@ export async function saveYoutubeCommunity(value: YoutubeCommunity): Promise<You
   })
   revalidateTag("landing-settings")
   revalidateTag("youtube-community-public-sync")
+  revalidateYoutubeCommunityStatistics()
   return youtubeCommunity
 }

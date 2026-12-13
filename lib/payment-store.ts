@@ -6,6 +6,7 @@ import type { ManualPaymentProvider, PaymentProvider } from "@/lib/course-paymen
 import { deleteStoredObject, putStoredObject, readStoredObject } from "@/lib/object-storage"
 import { registerStoredAsset, removeStoredAsset } from "@/lib/stored-assets"
 import { omitKeys } from "@/lib/utils"
+import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 
 export type PaymentMethodSettings = { number: string; qrKey: string; qrMimeType: string }
 export type PaymentSettings = Record<ManualPaymentProvider, PaymentMethodSettings>
@@ -236,7 +237,10 @@ export function reviewPaymentRequest(id: string, decision: "approved" | "rejecte
     const updated = await tx.paymentRequest.update({ where: { id }, data: { status: decision, reviewedAt: new Date(), reviewedBy: adminId } })
     return { request: fromRequest(updated) }
   }).then((result) => {
-    if (decision === "approved" && "request" in result) revalidateTag("course-enrollment-counts")
+    if (decision === "approved" && "request" in result) {
+      revalidateTag("course-enrollment-counts")
+      revalidateYoutubeCommunityStatistics()
+    }
     return result
   })
 }

@@ -54,11 +54,30 @@ export const youtubeChannelSchema = z.object({
   lastSyncedAt: z.string().datetime().nullable().default(null),
   statsSyncedAt: z.string().datetime().nullable().default(null),
   videosSyncedAt: z.string().datetime().nullable().default(null),
+  lastSyncStatus: z.enum(["success", "partial", "error"]).nullable().default(null),
+  lastSyncError: z.string().trim().max(240).nullable().default(null),
+  lastSyncAttemptAt: z.string().datetime().nullable().default(null),
 }).strict()
 
 export const youtubeCommunitySchema = z.object({
+  enabled: z.boolean().default(true),
+  /** Historical reach is stored separately until its overlap with current enrollments can be proven. */
+  historicalStudentReach: z.number().int().min(0).max(100_000_000).nullable().default(null),
+  historicalStudentReachVerifiedAt: z.string().datetime().nullable().default(null),
+  statisticsVisibility: z.object({
+    students: z.boolean().default(true),
+    subscribers: z.boolean().default(true),
+    courses: z.boolean().default(true),
+    videos: z.boolean().default(true),
+  }).default({ students: true, subscribers: true, courses: true, videos: true }),
   channels: z.array(youtubeChannelSchema).max(YOUTUBE_CHANNEL_LIMIT).default([]),
-}).default({ channels: [] }).refine((value) => {
+}).default({
+  enabled: true,
+  historicalStudentReach: null,
+  historicalStudentReachVerifiedAt: null,
+  statisticsVisibility: { students: true, subscribers: true, courses: true, videos: true },
+  channels: [],
+}).refine((value) => {
   const urls = value.channels.map((channel) => channel.url.toLocaleLowerCase())
   const ids = value.channels.map((channel) => channel.channelId).filter((id): id is string => Boolean(id))
   return new Set(urls).size === urls.length && new Set(ids).size === ids.length
@@ -69,6 +88,10 @@ export type YoutubeChannel = z.infer<typeof youtubeChannelSchema>
 export type YoutubeCommunity = z.infer<typeof youtubeCommunitySchema>
 
 export const defaultYoutubeCommunity: YoutubeCommunity = {
+  enabled: true,
+  historicalStudentReach: null,
+  historicalStudentReachVerifiedAt: null,
+  statisticsVisibility: { students: true, subscribers: true, courses: true, videos: true },
   channels: [{
     id: "economics-studies-official",
     url: "https://www.youtube.com/@economicsstudies2046",
@@ -84,6 +107,9 @@ export const defaultYoutubeCommunity: YoutubeCommunity = {
     lastSyncedAt: null,
     statsSyncedAt: null,
     videosSyncedAt: null,
+    lastSyncStatus: null,
+    lastSyncError: null,
+    lastSyncAttemptAt: null,
   }],
 }
 
