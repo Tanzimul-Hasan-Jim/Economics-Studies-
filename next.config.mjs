@@ -16,6 +16,9 @@ const nextConfig = {
       { protocol: "https", hostname: "*.googleusercontent.com" },
     ],
   },
+  async redirects() {
+    return [{ source: '/', destination: '/courses', permanent: true }]
+  },
   async headers() {
     return [{
       source: "/:path*",

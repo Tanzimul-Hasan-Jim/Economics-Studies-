@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test"
 
 test("the root opens Courses while Home remains a separate desktop and mobile destination", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
+  const rootResponse = await page.request.get("/", { maxRedirects: 0 })
+  expect(rootResponse.status()).toBe(308)
+  expect(rootResponse.headers()["location"]).toMatch(/\/courses$/)
   await page.goto("/", { waitUntil: "domcontentloaded" })
   await expect(page).toHaveURL(/\/courses$/)
   await expect(page.getByRole("heading", { name: "Find the right course for your class" })).toBeVisible()
