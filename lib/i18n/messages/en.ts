@@ -1,4 +1,5 @@
 const en = {
+  "brand.tagline": "Learn Economics • Think Beyond",
   "admin.channelLogo.loadFailed": "Channel logo settings could not be loaded.",
   "admin.channelLogo.uploadFailed": "The channel logo could not be uploaded.",
   "admin.channelLogo.saveFailed": "The channel logo could not be saved.",

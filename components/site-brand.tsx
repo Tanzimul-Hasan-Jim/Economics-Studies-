@@ -29,7 +29,7 @@ export function SiteBrand({ logoUrl = "", variant = "header", showTagline = true
       </span>
       <span className="site-brand__copy">
         <span className="site-brand__name">{brandName}</span>
-        {showTagline ? <span className="site-brand__tagline"><span className="site-brand__tagline-text">Learn Economics • Think Beyond</span></span> : null}
+        {showTagline ? <span className="site-brand__tagline"><span className="site-brand__tagline-text">{t("brand.tagline")}</span></span> : null}
       </span>
     </Link>
   )

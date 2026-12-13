@@ -1,6 +1,7 @@
 import type en from "./en"
 
 const bn: Record<keyof typeof en, string> = {
+  "brand.tagline": "অর্থনীতি শিখুন • চিন্তার দিগন্ত ছাড়িয়ে ভাবুন",
   "admin.channelLogo.loadFailed": "চ্যানেল লোগোর সেটিংস লোড করা যায়নি।",
   "admin.channelLogo.uploadFailed": "চ্যানেল লোগো আপলোড করা যায়নি।",
   "admin.channelLogo.saveFailed": "চ্যানেল লোগো সংরক্ষণ করা যায়নি।",
