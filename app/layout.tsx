@@ -12,24 +12,25 @@ import { cookies, headers } from 'next/headers';
 import { LanguageProvider } from '@/components/language-provider';
 import { OperationFeedbackProvider } from '@/components/operation-feedback';
 import type { Language } from '@/lib/i18n/types';
+import { publicSiteUrl } from '@/lib/public-site-url';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Economics Studies',
-    template: '%s | Economics Studies',
+    default: 'BD Economics',
+    template: '%s | BD Economics',
   },
   description: 'Build practical skills in economics, policy, research, and analytics with expert-led learning.',
-  metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(publicSiteUrl()),
   icons: {
     icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
     apple: '/apple-icon.png',
   },
   openGraph: {
     type: 'website',
-    siteName: 'Economics Studies',
-    title: 'Economics Studies — Learn Economics • Think Beyond',
+    siteName: 'BD Economics',
+    title: 'BD Economics — Learn Economics • Think Beyond',
     description: 'Learn economics with clear, structured courses and academic resources.',
-    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'Economics Studies — Learn Economics • Think Beyond' }],
+    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics — Learn Economics • Think Beyond' }],
   },
   twitter: {
     card: 'summary_large_image',
