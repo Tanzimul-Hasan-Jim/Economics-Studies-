@@ -8,6 +8,7 @@ import { courses as catalogCourses } from "@/lib/site-data"
 import type { LocalizedText } from "@/lib/i18n/types"
 import { findLiveClassConflict } from "@/lib/instructor-schedule"
 import { hasChangedAttemptedQuiz } from "@/lib/course-curriculum-integrity"
+import { allowDemoContentFallback } from "@/lib/runtime-safety"
 
 export type LocalizedCourseContent = {
   version: 1
@@ -163,6 +164,7 @@ export function isWhatsAppGroupInviteUrl(value: string) {
 }
 
 export async function getCourses(): Promise<ManagedCourse[]> {
+  const allowDemoFallback = allowDemoContentFallback()
   const [rows, deletedRows] = await Promise.all([
     prisma.course.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.deletedCourse.findMany({ select: { courseId: true } }),
@@ -180,7 +182,7 @@ export async function getCourses(): Promise<ManagedCourse[]> {
         ...(Array.isArray(data.content) ? { content: data.content.map(sanitizeModuleTranslations) } : {}),
       }
     })
-    : catalogCourses.map((course) => ({ ...course, studentLevel: "Honours" }))
+    : allowDemoFallback ? catalogCourses.map((course) => ({ ...course, studentLevel: "Honours" })) : []
   const normalizedCourses = savedCourses.map((course) => {
     const isTemporaryScheduleDemo = course.id === "demo-hsc-second-paper"
     return {
@@ -198,7 +200,9 @@ export async function getCourses(): Promise<ManagedCourse[]> {
     }
   })
   const savedIds = new Set(normalizedCourses.map((course) => course.id))
-  const all = [...normalizedCourses, ...demoCourses.filter((course) => !savedIds.has(course.id))]
+  const all = allowDemoFallback
+    ? [...normalizedCourses, ...demoCourses.filter((course) => !savedIds.has(course.id))]
+    : normalizedCourses
   return all.filter((course) => !deletedIds.has(course.id))
 }
 

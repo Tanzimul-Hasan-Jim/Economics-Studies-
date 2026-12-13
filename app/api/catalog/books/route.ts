@@ -4,6 +4,7 @@ import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { normalizeAcademicLevel } from "@/lib/academic-level"
 import { getCatalogPage, parseCatalogPage } from "@/lib/catalog-pagination"
 import { demoBooks } from "@/lib/demo-books"
+import { allowDemoContentFallback } from "@/lib/runtime-safety"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   const sort = ["recommended", "price-low", "price-high", "title"].includes(requestedSort) ? requestedSort : "recommended"
 
   const settings = await getLandingPageSettings()
-  const isDemo = settings.books.length === 0
+  const isDemo = allowDemoContentFallback() && settings.books.length === 0
   const source = isDemo ? demoBooks : settings.books.filter((book) => book.published)
   const filtered = source.filter((book) => {
     if (requestedLevel && (!normalizedLevel || normalizeAcademicLevel(book.level) !== normalizedLevel)) return false

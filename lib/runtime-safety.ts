@@ -19,6 +19,11 @@ export function remoteObjectStorageAllowed(env: NodeJS.ProcessEnv = process.env,
   return configured && externalSideEffectsAllowed(env)
 }
 
+export function allowDemoContentFallback(env: NodeJS.ProcessEnv = process.env) {
+  const mode = getRuntimeMode(env)
+  return mode === "development" || mode === "test"
+}
+
 export async function runExternalSideEffect<T>(action: () => Promise<T>, env: NodeJS.ProcessEnv = process.env) {
   if (!externalSideEffectsAllowed(env)) return { allowed: false as const }
   return { allowed: true as const, value: await action() }
