@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { useLanguage } from "@/components/language-provider"
 import { useOperationFeedback } from "@/components/operation-feedback"
 import { apiOperationError } from "@/lib/api-error"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 
 type PendingLessonQuestion = {
   id: string
@@ -61,22 +62,29 @@ export function AdminLessonQuestions() {
 
   useEffect(() => {
     let active = true
+    let checking = false
     const update = () => {
+      if (!active || checking || document.visibilityState !== "visible" || !navigator.onLine) return
+      checking = true
       void loadQuestions()
         .catch(() => {
           if (active) setError(t("admin.questions.loadError"))
         })
         .finally(() => {
+          checking = false
           if (active) setLoading(false)
         })
     }
     update()
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") update()
-    }, 15_000)
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible" && navigator.onLine) update() }
+    const interval = window.setInterval(refreshWhenAvailable, POLLING_INTERVAL_MS.adminLessonQuestions)
+    document.addEventListener("visibilitychange", refreshWhenAvailable)
+    window.addEventListener("online", refreshWhenAvailable)
     return () => {
       active = false
       window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", refreshWhenAvailable)
+      window.removeEventListener("online", refreshWhenAvailable)
     }
   }, [loadQuestions, t])
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { toast } from "sonner"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 
 type PendingLessonQuestion = {
   id: string
@@ -23,7 +24,7 @@ export function AdminLessonQuestionNotifier() {
     }
 
     async function checkForQuestions() {
-      if (!active || checking) return
+      if (!active || checking || document.visibilityState !== "visible" || !navigator.onLine) return
       checking = true
       try {
         const response = await fetch("/api/admin/lesson-questions", { cache: "no-store" })
@@ -58,10 +59,15 @@ export function AdminLessonQuestionNotifier() {
     }
 
     void checkForQuestions()
-    const interval = window.setInterval(() => void checkForQuestions(), 15_000)
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible" && navigator.onLine) void checkForQuestions() }
+    const interval = window.setInterval(() => void checkForQuestions(), POLLING_INTERVAL_MS.adminLessonQuestions)
+    document.addEventListener("visibilitychange", refreshWhenAvailable)
+    window.addEventListener("online", refreshWhenAvailable)
     return () => {
       active = false
       window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", refreshWhenAvailable)
+      window.removeEventListener("online", refreshWhenAvailable)
     }
   }, [])
 

@@ -30,26 +30,32 @@ export function CourseReviews({ courseId }: { courseId: string }) {
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const refreshSequence = useRef(0)
+  const refreshInFlight = useRef<Promise<void> | null>(null)
 
   const refresh = useCallback(async () => {
+    if (refreshInFlight.current) return refreshInFlight.current
     const sequence = ++refreshSequence.current
-    const response = await fetch(`/api/courses/${encodeURIComponent(courseId)}/reviews`, { cache: "no-store" })
-    const result = await response.json() as ReviewResponse & { error?: string }
-    if (sequence !== refreshSequence.current) return
-    if (!response.ok) throw new Error(t("reviews.loadError"))
-    setReviews(result.reviews)
-    setCanReview(result.canReview)
-    setHasReviewed(result.hasReviewed)
-    setReviewOpensAt(result.reviewOpensAt ?? null)
-    window.dispatchEvent(new CustomEvent("course-review-summary-updated", {
-      detail: {
-        courseId,
-        ratingAverage: result.ratingAverage,
-        reviewCount: result.reviewCount,
-        latestReviewComment: result.reviews[0]?.comment ?? "",
-      },
-    }))
-    setError("")
+    const request = (async () => {
+      const response = await fetch(`/api/courses/${encodeURIComponent(courseId)}/reviews`, { cache: "no-store" })
+      const result = await response.json() as ReviewResponse & { error?: string }
+      if (sequence !== refreshSequence.current) return
+      if (!response.ok) throw new Error(t("reviews.loadError"))
+      setReviews(result.reviews)
+      setCanReview(result.canReview)
+      setHasReviewed(result.hasReviewed)
+      setReviewOpensAt(result.reviewOpensAt ?? null)
+      window.dispatchEvent(new CustomEvent("course-review-summary-updated", {
+        detail: {
+          courseId,
+          ratingAverage: result.ratingAverage,
+          reviewCount: result.reviewCount,
+          latestReviewComment: result.reviews[0]?.comment ?? "",
+        },
+      }))
+      setError("")
+    })()
+    refreshInFlight.current = request
+    try { await request } finally { if (refreshInFlight.current === request) refreshInFlight.current = null }
   }, [courseId, t])
 
   useEffect(() => {
@@ -67,19 +73,18 @@ export function CourseReviews({ courseId }: { courseId: string }) {
       if (!detail?.courseId || detail.courseId === courseId) update()
     }
     const onFocus = () => update()
+    const onOnline = () => { if (document.visibilityState === "visible") update() }
     update()
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") update()
-    }, 15_000)
     document.addEventListener("visibilitychange", onVisibilityChange)
     window.addEventListener("course-progress-updated", onProgressUpdate)
     window.addEventListener("focus", onFocus)
+    window.addEventListener("online", onOnline)
     return () => {
       active = false
-      window.clearInterval(interval)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       window.removeEventListener("course-progress-updated", onProgressUpdate)
       window.removeEventListener("focus", onFocus)
+      window.removeEventListener("online", onOnline)
     }
   }, [courseId, refresh, t])
 

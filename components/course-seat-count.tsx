@@ -20,17 +20,22 @@ export function CourseSeatCount({ courseId, seatCapacity, enrolledCount }: { cou
         // Keep showing the last known count if a refresh fails.
       }
     }
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh()
-    }, 15_000)
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refresh()
+    let checking = false
+    const refreshIfReady = async () => {
+      if (checking || document.visibilityState !== "visible" || !navigator.onLine) return
+      checking = true
+      try { await refresh() } finally { checking = false }
     }
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") void refreshIfReady() }
+    const onFocus = () => { void refreshIfReady() }
     document.addEventListener("visibilitychange", onVisibilityChange)
+    window.addEventListener("focus", onFocus)
+    window.addEventListener("online", onFocus)
     return () => {
       active = false
-      window.clearInterval(interval)
       document.removeEventListener("visibilitychange", onVisibilityChange)
+      window.removeEventListener("focus", onFocus)
+      window.removeEventListener("online", onFocus)
     }
   }, [courseId, seatCapacity])
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { toast } from "sonner"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 
 type NewPaymentRequest = { id: string; studentName: string; courseTitle: string; amount: number }
 type NewBookOrder = { id: string; studentName: string; bookTitle: string; amount: number }
@@ -19,7 +20,7 @@ export function AdminPaymentRequestNotifier() {
     }
 
     async function checkForRequests() {
-      if (!active || checking) return
+      if (!active || checking || document.visibilityState !== "visible" || !navigator.onLine) return
       checking = true
       try {
         const response = await fetch("/api/admin/payment-requests/notifications", { cache: "no-store" })
@@ -69,10 +70,15 @@ export function AdminPaymentRequestNotifier() {
     }
 
     void checkForRequests()
-    const interval = window.setInterval(() => void checkForRequests(), 5_000)
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible" && navigator.onLine) void checkForRequests() }
+    const interval = window.setInterval(() => void checkForRequests(), POLLING_INTERVAL_MS.adminPaymentRequests)
+    document.addEventListener("visibilitychange", refreshWhenAvailable)
+    window.addEventListener("online", refreshWhenAvailable)
     return () => {
       active = false
       window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", refreshWhenAvailable)
+      window.removeEventListener("online", refreshWhenAvailable)
     }
   }, [])
 

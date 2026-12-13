@@ -203,10 +203,10 @@ export async function getCourses(): Promise<ManagedCourse[]> {
 }
 
 async function loadPublicCourses() {
-  const now = Date.now()
-  const publicCourses = (await getCourses()).filter((course) =>
-    course.published !== false && (!course.publishAt || new Date(course.publishAt).getTime() <= now),
-  )
+  // Cache the published catalog independent of the current clock. Release-time
+  // visibility is applied after the cache read so future-published courses do
+  // not remain hidden until the long-lived catalog cache expires.
+  const publicCourses = (await getCourses()).filter((course) => course.published !== false)
   if (!publicCourses.length) return []
 
   const reviewSummaries = await prisma.courseReview.groupBy({
@@ -245,12 +245,15 @@ async function loadPublicCourses() {
 }
 
 const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v1"], {
-  revalidate: 60,
+  revalidate: 30 * 24 * 60 * 60,
   tags: ["public-courses"],
 })
 
 export async function getPublicCourses() {
-  return getCachedPublicCourses()
+  const now = Date.now()
+  return (await getCachedPublicCourses()).filter((course) =>
+    !course.publishAt || new Date(course.publishAt).getTime() <= now,
+  )
 }
 
 export async function getCourseEnrollmentCount(courseId: string) {

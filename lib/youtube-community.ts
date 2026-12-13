@@ -1,6 +1,9 @@
 import { z } from "zod"
+import { YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS } from "./youtube-sync-policy.ts"
 
-export const YOUTUBE_CHANNEL_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
+export { YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS, YOUTUBE_CHANNEL_VIDEOS_SYNC_INTERVAL_MS } from "./youtube-sync-policy.ts"
+/** Backward-compatible alias for callers referring to the channel-stat refresh interval. */
+export const YOUTUBE_CHANNEL_SYNC_INTERVAL_MS = YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS
 export const YOUTUBE_CHANNEL_VIDEO_LIMIT = 12
 export const YOUTUBE_CHANNEL_LIMIT = 12
 
@@ -49,6 +52,8 @@ export const youtubeChannelSchema = z.object({
   videos: z.array(youtubeVideoSchema).max(YOUTUBE_CHANNEL_VIDEO_LIMIT).default([]),
   enabled: z.boolean().default(true),
   lastSyncedAt: z.string().datetime().nullable().default(null),
+  statsSyncedAt: z.string().datetime().nullable().default(null),
+  videosSyncedAt: z.string().datetime().nullable().default(null),
 }).strict()
 
 export const youtubeCommunitySchema = z.object({
@@ -77,6 +82,8 @@ export const defaultYoutubeCommunity: YoutubeCommunity = {
     videos: [],
     enabled: true,
     lastSyncedAt: null,
+    statsSyncedAt: null,
+    videosSyncedAt: null,
   }],
 }
 

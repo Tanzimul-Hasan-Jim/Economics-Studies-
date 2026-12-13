@@ -27,6 +27,7 @@ import { versionCourseArtworkUrl } from "@/lib/course-artwork-url"
 import { normalizeRoutineTimeRange, parseRoutineTimeRange } from "@/lib/instructor-schedule"
 import { useLanguage } from "@/components/language-provider"
 import { useOperationFeedback } from "@/components/operation-feedback"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 import {
   courseWeekdays,
   getCourseCalendarDayGap,
@@ -306,7 +307,10 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     let active = true
+    let checking = false
     const refresh = async () => {
+      if (!active || checking || document.visibilityState !== "visible" || !navigator.onLine) return
+      checking = true
       try {
         const [result, pendingPayments] = await Promise.all([
           api<{ notifications: Array<{ kind: string; isRead?: boolean }> }>("/api/student/notifications"),
@@ -325,11 +329,16 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         setPendingWork(counts)
       } catch {
         // Notification status is supplemental; keep the dashboard usable if this poll fails.
+      } finally {
+        checking = false
       }
     }
     void refresh()
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh() }, 15_000)
-    return () => { active = false; window.clearInterval(timer) }
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void refresh() }
+    const timer = window.setInterval(() => void refresh(), POLLING_INTERVAL_MS.adminDashboard)
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+    window.addEventListener("online", refreshWhenVisible)
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshWhenVisible); window.removeEventListener("online", refreshWhenVisible) }
   }, [])
 
   useEffect(() => {

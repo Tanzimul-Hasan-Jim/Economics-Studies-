@@ -9,6 +9,7 @@ import { toast } from "sonner"
 
 import type { LearningNotification, NotificationKind } from "@/lib/course-notifications"
 import { useLanguage } from "@/components/language-provider"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 import { resolveLocalizedField } from "@/lib/i18n/types"
 
 type NotificationsResponse = {
@@ -348,25 +349,32 @@ export function NotificationBell() {
 
   useEffect(() => {
     let active = true
+    let refreshing = false
     const update = () => {
-      if (active) void refresh().catch(() => {
+      if (!active || refreshing || document.visibilityState !== "visible" || !navigator.onLine) return
+      refreshing = true
+      void refresh().catch(() => {
         if (active) setError(t("notifications.loadError"))
       }).finally(() => {
+        refreshing = false
         if (active) setLoading(false)
       })
     }
     update()
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") update()
-    }, 20_000)
+      if (document.visibilityState === "visible" && navigator.onLine) update()
+    }, POLLING_INTERVAL_MS.studentNotifications)
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") update()
+      if (document.visibilityState === "visible" && navigator.onLine) update()
     }
+    const onOnline = () => { if (document.visibilityState === "visible") update() }
     document.addEventListener("visibilitychange", onVisibilityChange)
+    window.addEventListener("online", onOnline)
     return () => {
       active = false
       window.clearInterval(interval)
       document.removeEventListener("visibilitychange", onVisibilityChange)
+      window.removeEventListener("online", onOnline)
     }
   }, [pathname, refresh, t])
 

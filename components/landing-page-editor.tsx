@@ -123,7 +123,7 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
   }
 
   function addYoutubeChannel() {
-    const channel: YoutubeChannel = { id: `youtube-${crypto.randomUUID()}`, url: "", channelId: null, name: "", handle: "", description: "", avatarUrl: null, subscriberCount: null, videoCount: null, videos: [], enabled: true, lastSyncedAt: null }
+    const channel: YoutubeChannel = { id: `youtube-${crypto.randomUUID()}`, url: "", channelId: null, name: "", handle: "", description: "", avatarUrl: null, subscriberCount: null, videoCount: null, videos: [], enabled: true, lastSyncedAt: null, statsSyncedAt: null, videosSyncedAt: null }
     updateSettings((current) => ({ ...current, youtubeCommunity: { ...current.youtubeCommunity, channels: [...current.youtubeCommunity.channels, channel] } }))
   }
 

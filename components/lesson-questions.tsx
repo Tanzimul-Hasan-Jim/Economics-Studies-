@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
 import { useOperationFeedback } from "@/components/operation-feedback"
 import { apiOperationError } from "@/lib/api-error"
+import { POLLING_INTERVAL_MS } from "@/lib/polling-policy"
 
 type LessonQuestion = {
   id: string
@@ -45,24 +46,31 @@ export function LessonQuestions({ courseId, lessonId }: { courseId: string; less
 
   useEffect(() => {
     let active = true
+    let checking = false
     setLoading(true)
     setError("")
     const update = () => {
+      if (!active || checking || document.visibilityState !== "visible" || !navigator.onLine) return
+      checking = true
       void loadQuestions()
         .catch(() => {
           if (active) setError(t("lessonQuestions.errorLoad"))
         })
         .finally(() => {
+          checking = false
           if (active) setLoading(false)
         })
     }
     update()
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") update()
-    }, 15_000)
+    const refreshWhenAvailable = () => { if (document.visibilityState === "visible" && navigator.onLine) update() }
+    const interval = window.setInterval(refreshWhenAvailable, POLLING_INTERVAL_MS.lessonQuestions)
+    document.addEventListener("visibilitychange", refreshWhenAvailable)
+    window.addEventListener("online", refreshWhenAvailable)
     return () => {
       active = false
       window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", refreshWhenAvailable)
+      window.removeEventListener("online", refreshWhenAvailable)
     }
   }, [loadQuestions, t])
 
