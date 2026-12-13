@@ -2,8 +2,10 @@ import { PrismaNeon } from "@prisma/adapter-neon"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "@prisma/client"
 import { assertSafeLocalDatabaseTarget } from "@/lib/runtime-safety"
+import { createLazyClient } from "@/lib/lazy-client"
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
+let processPrismaClient = globalForPrisma.prisma
 
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL
@@ -21,5 +23,15 @@ function createPrismaClient() {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient()
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma
+function getPrismaClient() {
+  if (processPrismaClient) return processPrismaClient
+  const client = createPrismaClient()
+  processPrismaClient = client
+  if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = client
+  return client
+}
+
+// Importing modules that reference `prisma` during Next.js build analysis must
+// not initialize a database connection. The first actual DB operation still
+// requires and validates DATABASE_URL through createPrismaClient().
+export const prisma = createLazyClient<PrismaClient>(getPrismaClient)
