@@ -5,8 +5,6 @@ import { PersonalAssistant } from "@/components/personal-assistant"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
-import { getLandingPageSettings } from "@/lib/landing-page-store"
-import { buildSocialPreview } from "@/lib/social-share"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -15,8 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "বাংলাদেশের SSC, HSC, অনার্স ও মাস্টার্স শিক্ষার্থীদের জন্য বাংলায় বা ইংরেজিতে অর্থনীতি ব্যাখ্যা, পড়ার পরিকল্পনা ও অনুশীলনে সহায়তা নিন।"
     : "Get Bengali or English explanations, study plans and practice support for SSC, HSC, Honours and Masters economics from BD Economics."
   const url = `${publicSiteUrl()}/assistant`
-  const social = buildSocialPreview(await getLandingPageSettings(), language, { title, description, url })
-  return { title: { absolute: social.title }, description: social.description, alternates: { canonical: url }, openGraph: social.openGraph, twitter: social.twitter }
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [{ url: `${publicSiteUrl()}/social-share.png`, alt: "BD Economics" }] }, twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] } }
 }
 
 export const dynamic = "force-dynamic"

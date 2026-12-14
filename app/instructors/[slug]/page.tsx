@@ -9,7 +9,12 @@ import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { getPublicCourses } from "@/lib/course-store"
 import { instructorFreePreviewCourses, instructorPublishedBooks, instructorPublishedCourses, publicInstructorProfiles } from "@/lib/public-community"
 import { publicSiteUrl } from "@/lib/public-site-url"
-import { buildSocialPreview } from "@/lib/social-share"
+
+async function findProfile(slug: string) {
+  const settings = await getLandingPageSettings()
+  if (!settings.instructorsEnabled) return null
+  return publicInstructorProfiles(settings.instructors).find((profile) => profile.slug === slug) ?? null
+}
 
 function localized(primary: string, secondary: string, language: "en" | "bn") {
   return language === "bn" ? secondary || primary : primary || secondary
@@ -21,8 +26,7 @@ function listLines(value: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const settings = await getLandingPageSettings()
-  const profile = settings.instructorsEnabled ? publicInstructorProfiles(settings.instructors).find((entry) => entry.slug === slug) ?? null : null
+  const profile = await findProfile(slug)
   if (!profile) notFound()
   const bn = (await cookies()).get("economics-language")?.value === "bn"
   const name = bn ? profile.nameBn || profile.nameEn : profile.nameEn
@@ -32,12 +36,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${name}${role ? ` — ${role}` : ""} | BD Economics`
   const description = (biography || statement || role || (bn ? `BD Economics-এর শিক্ষক ${name}-এর পেশাগত পরিচিতি।` : `Professional profile of ${name}, an instructor at BD Economics.`)).slice(0, 300)
   const canonical = `${publicSiteUrl()}/instructors/${encodeURIComponent(profile.slug)}`
-  const social = buildSocialPreview(settings, bn ? "bn" : "en", { title, description, url: canonical, image: profile.imageUrl, imageAlt: name, type: "profile" })
+  const image = profile.imageUrl ? (/^https:\/\//i.test(profile.imageUrl) ? profile.imageUrl : `${publicSiteUrl()}${profile.imageUrl}`) : undefined
   return {
-    title: { absolute: social.title }, description: social.description,
+    title: { absolute: title }, description,
     alternates: { canonical },
-    openGraph: social.openGraph,
-    twitter: social.twitter,
+    openGraph: { type: "profile", title, description, url: canonical, siteName: "BD Economics", ...(image ? { images: [{ url: image, alt: name }] } : {}) },
+    twitter: { card: "summary_large_image", title, description, ...(image ? { images: [image] } : {}) },
     robots: { index: true, follow: true },
   }
 }

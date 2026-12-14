@@ -26,8 +26,6 @@ import { absolutePublicUrl, breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
 import { demoCourses } from "@/lib/demo-courses"
 import { isKnownSyntheticCourse } from "@/lib/sitemap-policy"
-import { getLandingPageSettings } from "@/lib/landing-page-store"
-import { buildSocialPreview } from "@/lib/social-share"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -42,13 +40,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const title = resolveLocalizedField(course.localized?.title, language, course.title, "Economics course")
   const description = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription || course.description, "")
   const url = `${publicSiteUrl()}/courses/${encodeURIComponent(course.id)}`
-  const social = buildSocialPreview(await getLandingPageSettings(), language, { title: `${title} | BD Economics`, description, url, image: course.image, imageAlt: title })
+  const image = absolutePublicUrl(course.image, publicSiteUrl())
   return {
-    title: { absolute: social.title },
-    description: social.description,
+    title,
+    description,
     alternates: { canonical: url },
-    openGraph: social.openGraph,
-    twitter: social.twitter,
+    openGraph: { type: "website", title: `${title} | BD Economics`, description, url, siteName: "BD Economics", images: image ? [{ url: image, alt: title }] : [`${publicSiteUrl()}/social-share.png`] },
+    twitter: { card: "summary_large_image", title: `${title} | BD Economics`, description, images: image ? [image] : [`${publicSiteUrl()}/social-share.png`] },
   }
 }
 

@@ -1612,20 +1612,6 @@ const en = {
   "noticeAdmin.confirmDeleteCategory": "Delete this category? Categories used by notices cannot be deleted.",
   "noticeAdmin.categoryDeleted": "Category deleted.",
   "noticeAdmin.uploadSuccess": "Notice file uploaded. Save the notice to attach it.",
-  "admin.socialShare.title": "Social share preview defaults",
-  "admin.socialShare.help": "Set the fallback title, description and image used when a public page has no specific preview. Published courses, books, instructor profiles and notices keep their own details and images when available.",
-  "admin.socialShare.titleEn": "Default share title (English)",
-  "admin.socialShare.titleBn": "Default share title (Bengali)",
-  "admin.socialShare.descriptionEn": "Default share description (English)",
-  "admin.socialShare.descriptionBn": "Default share description (Bengali)",
-  "admin.socialShare.previewAlt": "Social share image preview",
-  "admin.socialShare.defaultPreview": "Current default preview image will be used",
-  "admin.socialShare.replaceImage": "Replace image",
-  "admin.socialShare.uploadImage": "Upload image",
-  "admin.socialShare.resetDefaults": "Reset defaults",
-  "admin.socialShare.imageGuidance": "Recommended image size: 1200 × 630 pixels. Use a clear, public image. Uploaded JPG, PNG and WebP files can be up to 5 MB; metadata publishes an absolute HTTPS image URL.",
-  "admin.socialShare.uploadFailed": "The social preview image could not be uploaded.",
-  "admin.socialShare.uploadedSaveToPublish": "Image uploaded. Save settings to publish the social preview.",
 } as const
 
 export default en

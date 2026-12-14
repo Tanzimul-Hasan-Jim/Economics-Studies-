@@ -44,12 +44,6 @@ export async function PUT(request: Request) {
   revalidatePath("/courses")
   revalidatePath("/books")
   revalidatePath("/books/[id]", "page")
-  revalidatePath("/courses/[id]", "page")
-  revalidatePath("/instructors/[slug]", "page")
-  revalidatePath("/notices/[slug]", "page")
-  revalidatePath("/about")
-  revalidatePath("/assistant")
-  revalidatePath("/notices")
   revalidatePath("/api/catalog-settings")
   const next = parsed.data
   const urls = new Set<string>()

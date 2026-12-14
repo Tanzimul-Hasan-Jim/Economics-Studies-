@@ -1614,22 +1614,7 @@ const bn: Record<keyof typeof en, string> = {
   "noticeAdmin.confirmDeleteCategory": "বিভাগটি মুছবেন? নোটিশে ব্যবহৃত বিভাগ মুছতে পারবেন না।",
   "noticeAdmin.categoryDeleted": "বিভাগ মুছে ফেলা হয়েছে।",
   "noticeAdmin.uploadSuccess": "নোটিশ ফাইল আপলোড হয়েছে। সংযুক্ত করতে নোটিশটি সংরক্ষণ করুন।",
-
-  "admin.socialShare.title": "সোশ্যাল শেয়ার প্রিভিউর ডিফল্ট",
-  "admin.socialShare.help": "কোনো পাবলিক পেজে নিজস্ব প্রিভিউ তথ্য না থাকলে এই শিরোনাম, বিবরণ ও ছবি ব্যবহার হবে। প্রকাশিত কোর্স, বই, শিক্ষকের প্রোফাইল ও নোটিশে নিজস্ব তথ্য ও ছবি থাকলে সেগুলোই দেখানো হবে।",
-  "admin.socialShare.titleEn": "ডিফল্ট শেয়ার শিরোনাম (ইংরেজি)",
-  "admin.socialShare.titleBn": "ডিফল্ট শেয়ার শিরোনাম (বাংলা)",
-  "admin.socialShare.descriptionEn": "ডিফল্ট শেয়ার বিবরণ (ইংরেজি)",
-  "admin.socialShare.descriptionBn": "ডিফল্ট শেয়ার বিবরণ (বাংলা)",
-  "admin.socialShare.previewAlt": "সোশ্যাল শেয়ার ছবির প্রিভিউ",
-  "admin.socialShare.defaultPreview": "বর্তমান ডিফল্ট প্রিভিউ ছবি ব্যবহার হবে",
-  "admin.socialShare.replaceImage": "ছবি পরিবর্তন করুন",
-  "admin.socialShare.uploadImage": "ছবি আপলোড করুন",
-  "admin.socialShare.resetDefaults": "ডিফল্টে ফিরুন",
-  "admin.socialShare.imageGuidance": "প্রস্তাবিত ছবির মাপ: ১২০০ × ৬৩০ পিক্সেল। পরিষ্কার ও পাবলিক ছবি ব্যবহার করুন। JPG, PNG ও WebP ছবি সর্বোচ্চ ৫ MB হতে পারে; মেটাডেটায় সম্পূর্ণ HTTPS ছবির URL প্রকাশিত হবে।",
-  "admin.socialShare.uploadFailed": "সোশ্যাল প্রিভিউ ছবি আপলোড করা যায়নি।",
-  "admin.socialShare.uploadedSaveToPublish": "ছবি আপলোড হয়েছে। প্রিভিউ প্রকাশ করতে সেটিংস সংরক্ষণ করুন।",
-} as const
+}
 
 export default bn
 

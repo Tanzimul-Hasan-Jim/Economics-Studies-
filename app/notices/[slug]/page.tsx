@@ -12,8 +12,6 @@ import type { Language } from "@/lib/i18n/types"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
-import { getLandingPageSettings } from "@/lib/landing-page-store"
-import { buildSocialPreview } from "@/lib/social-share"
 
 type Params = { params: Promise<{ slug: string }> }
 async function resolveLanguage(): Promise<Language> { return (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en" }
@@ -30,13 +28,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description = (language === "bn" ? notice.summaryBn || notice.summaryEn : notice.summaryEn || notice.summaryBn) ?? ""
   const url = `${publicSiteUrl()}/notices/${notice.slug}`
   const image = notice.attachments.find((attachment) => attachment.kind === "IMAGE")?.url
-  const social = buildSocialPreview(await getLandingPageSettings(), language, { title, description, url, image, type: "article" })
   return {
-    title: { absolute: social.title },
-    description: social.description,
+    title,
+    description,
     alternates: { canonical: url },
-    openGraph: { ...social.openGraph, type: "article", publishedTime: isoDate(notice.publishedAt ?? notice.createdAt), modifiedTime: isoDate(notice.updatedAt) },
-    twitter: social.twitter,
+    openGraph: { type: "article", title, description, url, siteName: "BD Economics", publishedTime: isoDate(notice.publishedAt ?? notice.createdAt), modifiedTime: isoDate(notice.updatedAt), images: [image || `${publicSiteUrl()}/social-share.png`] },
+    twitter: { card: "summary_large_image", title, description, images: [image || `${publicSiteUrl()}/social-share.png`] },
   }
 }
 
