@@ -35,3 +35,5 @@ Updated: 2026-12-14 (Asia/Dhaka)
 3. Push/merge under the existing owner authorization; wait for Vercel Production Ready.
 4. Smoke-test `https://bdeconomics.com/about`, `/sitemap.xml`, `/instructors/nonexistent-test-profile` (expected 404), and existing AI Tutor responses. Do not create production instructor/community entries.
 5. Report deployment results and all blockers above; do not claim Gemini quota enforcement, Meta API sync, capacity certification, or commercial GO.
+
+- Removed the two empty global/course loading boundaries to prevent early HTTP 200 commits; production build and 114 unit tests passed. Verify dynamic unknown-detail HTTP status live. This may defer first-byte response until the server render completes; no visual loader was removed because both boundaries rendered null.
