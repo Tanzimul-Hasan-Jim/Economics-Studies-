@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = language === "bn"
     ? "বাংলাদেশের শিক্ষার্থীদের জন্য এইচএসসি, এসএসসি, অনার্স ও মাস্টার্স পর্যায়ের অর্থনীতি কোর্স, MCQ অনুশীলন এবং ভিডিও পাঠ খুঁজুন।"
     : "Explore economics courses for HSC, SSC, Honours and Masters learners in Bangladesh, with MCQ practice and video lessons."
-  const url = `${publicSiteUrl()}/courses`
+  const url = publicSiteUrl()
   return {
     title: { absolute: title },
     description,
