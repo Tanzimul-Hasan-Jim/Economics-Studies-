@@ -13,9 +13,6 @@ import { LanguageProvider } from '@/components/language-provider';
 import { OperationFeedbackProvider } from '@/components/operation-feedback';
 import type { Language } from '@/lib/i18n/types';
 import { publicSiteUrl } from '@/lib/public-site-url';
-import { buildSiteIdentityJsonLd } from '@/lib/site-identity-schema';
-import { publicFacebookCommunity } from '@/lib/public-community';
-import { serializeJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: {
@@ -48,15 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const requestCsp = (await headers()).get('Content-Security-Policy') ?? '';
   const nonce = requestCsp.match(/'nonce-([^']+)'/)?.[1];
   const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
-  const settings = await getLandingPageSettings();
-  const { colors, logoUrl, footer } = settings;
-  const youtubeCommunity = settings.youtubeCommunity;
-  const siteIdentity = buildSiteIdentityJsonLd({
-    siteUrl: publicSiteUrl(),
-    logoUrl: logoUrl || '/icon.svg',
-    youtubeUrls: youtubeCommunity?.enabled ? youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
-    facebookUrls: publicFacebookCommunity(settings.facebookCommunity).map((entry) => entry.url),
-  });
+  const { colors, logoUrl, footer } = await getLandingPageSettings();
   const themeStyle = {
     '--site-primary': colors.primary,
     '--site-primary-soft': `color-mix(in srgb, ${colors.primary} 10%, white)`,
@@ -93,7 +82,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <LanguageProvider initialLanguage={initialLanguage}>
           <OperationFeedbackProvider>
           <div className="relative min-h-screen overflow-x-clip">
-            <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteIdentity) }} />
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
             <main>{children}</main>

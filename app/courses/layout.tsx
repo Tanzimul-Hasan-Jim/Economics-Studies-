@@ -3,12 +3,15 @@ import { cookies } from "next/headers"
 
 import { StructuredData } from "@/components/structured-data"
 import { getPublicCourses } from "@/lib/course-store"
+import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { resolveLocalizedField } from "@/lib/i18n/types"
 import { absolutePublicUrl } from "@/lib/seo"
 import { getCourseCatalogMetadata } from "@/lib/public-catalog-seo"
 import { demoCourses } from "@/lib/demo-courses"
 import { selectIndexableCourses } from "@/lib/sitemap-policy"
+import { buildSiteIdentityJsonLd } from "@/lib/site-identity-schema"
+import { publicFacebookCommunity } from "@/lib/public-community"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -26,10 +29,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CoursesSeoLayout({ children }: { children: React.ReactNode }) {
-  const [courses, cookieStore] = await Promise.all([getPublicCourses(), cookies()])
+  const [courses, settings, cookieStore] = await Promise.all([getPublicCourses(), getLandingPageSettings(), cookies()])
   const language = cookieStore.get("economics-language")?.value === "bn" ? "bn" : "en"
   const indexableCourses = selectIndexableCourses(courses, demoCourses)
   const siteUrl = publicSiteUrl()
+  const siteIdentity = buildSiteIdentityJsonLd({
+    siteUrl,
+    logoUrl: settings.logoUrl || "/icon.svg",
+    youtubeUrls: settings.youtubeCommunity?.enabled ? settings.youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
+    facebookUrls: publicFacebookCommunity(settings.facebookCommunity).map((entry) => entry.url),
+  })
   const orgId = `${siteUrl}/#organization`
   const courseItems = indexableCourses.slice(0, 20)
   const courseList = {
@@ -50,7 +59,7 @@ export default async function CoursesSeoLayout({ children }: { children: React.R
     })),
   }
   return <>
-    <StructuredData data={courseList} />
+    <StructuredData data={[...siteIdentity, courseList]} />
     <noscript>
       <section className="mx-auto max-w-6xl px-4 py-6" aria-label={language === "bn" ? "প্রকাশিত কোর্স" : "Published courses"}>
         <h1>{language === "bn" ? "বাংলাদেশে অর্থনীতি শেখার কোর্স" : "Economics courses for learners in Bangladesh"}</h1>
