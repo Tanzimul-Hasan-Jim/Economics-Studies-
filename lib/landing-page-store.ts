@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { revalidateTag, unstable_cache } from "next/cache"
 import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
 import { normalizeLandingPageCommunityFields } from "@/lib/landing-page-community-normalization"
+import { normalizeSocialShareSettings } from "@/lib/social-share-settings"
 
 function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSettings {
   return {
@@ -31,7 +32,11 @@ const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-la
 
 export async function getLandingPageSettings(): Promise<LandingPageSettings> {
   const settings = (await getCachedLandingPageData()).settings
-  return { ...settings, ...normalizeLandingPageCommunityFields(settings) }
+  return {
+    ...settings,
+    socialShare: normalizeSocialShareSettings((settings as { socialShare?: unknown }).socialShare),
+    ...normalizeLandingPageCommunityFields(settings),
+  }
 }
 
 /** Cached settings and their database row timestamp for accurate sitemap lastmod. */

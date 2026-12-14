@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import type { LandingPageSettings } from "@/lib/landing-page"
 import type { Language } from "@/lib/i18n/types"
 import { googleDriveImageUrlFromShareLink } from "./google-drive.ts"
+import { normalizeSocialShareSettings } from "./social-share-settings.ts"
 
 type SocialPreviewInput = {
   title?: string | null
@@ -15,7 +16,7 @@ type SocialPreviewInput = {
 
 /** Page-specific public information wins; admin-configured share defaults fill missing fields. */
 export function buildSocialPreview(settings: LandingPageSettings, language: Language, input: SocialPreviewInput, siteUrl = "https://bdeconomics.com") {
-  const defaults = settings.socialShare
+  const defaults = normalizeSocialShareSettings(settings.socialShare)
   const title = input.title?.trim() || (language === "bn" ? defaults.titleBn : defaults.titleEn)
   const description = input.description?.trim() || (language === "bn" ? defaults.descriptionBn : defaults.descriptionEn)
   const candidate = input.image || defaults.imageUrl || "/social-share.png"
