@@ -13,7 +13,7 @@ import bn from "@/lib/i18n/messages/bn"
 
 export default async function AdminPage() {
   const user = await getCurrentUser()
-  if (!user) redirect("/login?role=ADMIN")
+  if (!user) redirect("/login?next=%2Fadmin")
   if (user.role !== "ADMIN") redirect("/dashboard")
   const language = (await cookies()).get("economics-language")?.value === "bn" ? bn : en
 

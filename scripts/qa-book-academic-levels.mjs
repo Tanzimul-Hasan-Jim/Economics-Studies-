@@ -306,7 +306,7 @@ try {
   assert.equal(await page.locator("h1").textContent(), "এগিয়ে চলার পথে আপনার সঙ্গী", "language switch immediately translates the Books heading")
   assert.equal(await page.getByRole("link", { name: "কোর্সে ফিরে যান" }).count(), 1, "Books navigation label switches to Bengali")
   assert.equal(await page.getByRole("link", { name: "শিক্ষার্থী ড্যাশবোর্ড" }).count(), 1, "shared footer dashboard link switches to Bengali")
-  assert.equal(await page.getByRole("link", { name: "অ্যাডমিন লগইন" }).count(), 2, "both shared footer admin sign-in links switch to Bengali")
+  assert.equal(await page.locator('footer a[href="/login"]').count(), 1, "shared footer exposes one unified sign-in link")
   await page.getByRole("button", { name: "EN" }).click()
   assert.equal(await page.locator("h1").textContent(), "Books to help you move forward.", "Books page switches back to English without a reload")
   const longBengaliCard = page.locator('a[href="/books/qa-created-honours"]')

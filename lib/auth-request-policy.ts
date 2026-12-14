@@ -45,6 +45,7 @@ export function getLoginDestination(role: LoginAccount["role"], requestedNext: s
   try {
     const destination = new URL(requestedNext, origin)
     if (destination.origin !== origin) return dashboard
+    if (role === "STUDENT" && destination.pathname.startsWith("/admin")) return dashboard
     return `${destination.pathname}${destination.search}${destination.hash}`
   } catch {
     return dashboard

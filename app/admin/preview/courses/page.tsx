@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic"
 
 export default async function CoursePreviewPickerPage() {
   const admin = await getCurrentUser()
-  if (!admin) redirect("/login?role=ADMIN")
+  if (!admin) redirect("/login?next=%2Fadmin%2Fpreview%2Fcourses")
   if (admin.role !== "ADMIN") redirect("/dashboard")
 
   const messages = (await cookies()).get("economics-language")?.value === "bn" ? bn : en

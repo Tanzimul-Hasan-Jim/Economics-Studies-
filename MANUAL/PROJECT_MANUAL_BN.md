@@ -1536,7 +1536,7 @@ npm run dev
 
 ### 10.4 First administrator
 
-`ADMIN_SETUP.md` অনুযায়ী `.env.local`-এ bootstrap email/password দিন; local server চালিয়ে `/login?role=ADMIN` খুলুন, Admin role নিন ও sign in করুন। Bootstrap values শুধু তখনই ব্যবহৃত হয় যখন admin account নেই। Public signup Admin account তৈরি করে না। First login-এর পর unique password দিন/securely manage করুন; deploy-এ example value ব্যবহার করবেন না।
+`ADMIN_SETUP.md` অনুযায়ী `.env.local`-এ bootstrap email/password দিন; local server চালিয়ে `/login` খুলে sign in করুন। Server database-এর role দেখে অনুমোদিত admin-কে `/admin`-এ পাঠায়। Bootstrap values শুধু তখনই ব্যবহৃত হয় যখন admin account নেই। Public signup সবসময় Student account তৈরি করে। First login-এর পর unique password দিন/securely manage করুন; deploy-এ example value ব্যবহার করবেন না।
 
 ### 10.5 Useful commands
 

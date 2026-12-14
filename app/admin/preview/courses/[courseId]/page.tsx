@@ -10,11 +10,11 @@ import type { WeeklyCourseSchedule } from "@/lib/course-schedule"
 export const dynamic = "force-dynamic"
 
 export default async function CourseStudentPreviewPage({ params }: { params: Promise<{ courseId: string }> }) {
+  const { courseId } = await params
   const admin = await getCurrentUser()
-  if (!admin) redirect("/login?role=ADMIN")
+  if (!admin) redirect(`/login?next=${encodeURIComponent(`/admin/preview/courses/${courseId}`)}`)
   if (admin.role !== "ADMIN") redirect("/dashboard")
 
-  const { courseId } = await params
   const course = (await getCourses()).find((item) => item.id === courseId && (!item.ownerId || item.ownerId === admin.id))
   if (!course) notFound()
 

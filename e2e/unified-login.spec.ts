@@ -22,8 +22,11 @@ test.describe("unified public sign-in", () => {
     await expect(page.locator('input[type="email"]')).toBeVisible()
     await expect(page.locator('input[type="password"]')).toBeVisible()
     await expect(page.getByRole("button", { name: /^(Student|Admin|শিক্ষার্থী|অ্যাডমিন)$/ })).toHaveCount(0)
+    await expect(page.getByText(/Student sign in|Admin sign in|শিক্ষার্থী লগইন|অ্যাডমিন লগইন/)).toHaveCount(0)
     await expect(page.getByRole("link", { name: /Forgot password|পাসওয়ার্ড ভুলে গেছেন/ })).toHaveAttribute("href", "/forgot-password")
     await expect(page.getByRole("link", { name: /Create account|অ্যাকাউন্ট তৈরি করুন/ })).toHaveAttribute("href", "/signup")
+    await expect(page.locator('footer a[href="/login"]')).toHaveCount(1)
+    await expect(page.locator('footer a[href="/login?role=ADMIN"]')).toHaveCount(0)
 
     const showPassword = page.getByRole("button", { name: /Show password|পাসওয়ার্ড দেখান/ })
     await showPassword.click()
@@ -82,7 +85,7 @@ test.describe("unified public sign-in", () => {
     }))
     await page.getByRole("button", { name: /Sign in|লগইন/ }).click()
     await expect(page.getByText(/Invalid email or password|ইমেইল বা পাসওয়ার্ড সঠিক নয়/)).toBeVisible()
-    await expect(page.getByText(/administrator|student|অ্যাডমিন|শিক্ষার্থী/i)).toHaveCount(0)
+    await expect(page.getByText(/account is not currently approved|অ্যাকাউন্টটি.*অনুমোদিত নয়/i)).toHaveCount(0)
   })
 
   test("keeps password recovery available", async ({ page }) => {

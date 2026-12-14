@@ -12,8 +12,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 const footerLinks = [
   ["footer.courses", "/courses"],
   ["footer.students", "/dashboard"],
-  ["footer.adminSignIn", "/admin"],
-  ["footer.studentSignIn", "/login"],
 ]
 
 const developerEmail = "mdtanzimulhasan100@gmail.com"
@@ -73,9 +71,8 @@ export function SiteFooter({ logoUrl = "", showDeveloperCredit = true }: { logoU
         <div>
           <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{t("footer.account")}</h3>
           <ul className="space-y-2 text-xs text-slate-300">
-            <li><Link href="/login" className="transition hover:text-white">{t("footer.studentSignIn")}</Link></li>
+            <li><Link href="/login" className="transition hover:text-white">{t("footer.signIn")}</Link></li>
             <li><Link href="/signup" className="transition hover:text-white">{t("footer.createAccount")}</Link></li>
-            <li><Link href="/login?role=ADMIN" className="transition hover:text-white">{t("footer.adminSignIn")}</Link></li>
           </ul>
         </div>
       </div>

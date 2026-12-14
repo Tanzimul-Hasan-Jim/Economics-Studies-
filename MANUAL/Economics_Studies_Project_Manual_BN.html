@@ -2157,7 +2157,7 @@ npm run dev
 </tbody>
 </table>
 <h3 id="104-first-administrator">10.4 First administrator</h3>
-<p><code>ADMIN_SETUP.md</code> অনুযায়ী <code>.env.local</code>-এ bootstrap email/password দিন; local server চালিয়ে <code>/login?role=ADMIN</code> খুলুন, Admin role নিন ও sign in করুন। Bootstrap values শুধু তখনই ব্যবহৃত হয় যখন admin account নেই। Public signup Admin account তৈরি করে না। First login-এর পর unique password দিন/securely manage করুন; deploy-এ example value ব্যবহার করবেন না।</p>
+<p><code>ADMIN_SETUP.md</code> অনুযায়ী <code>.env.local</code>-এ bootstrap email/password দিন; local server চালিয়ে <code>/login</code> খুলে sign in করুন। Server database-এর role দেখে অনুমোদিত admin-কে <code>/admin</code>-এ পাঠায়। Bootstrap values শুধু admin account না থাকলে ব্যবহৃত হয়। Public signup সবসময় Student account তৈরি করে। Deploy-এ example credentials ব্যবহার করবেন না।</p>
 <h3 id="105-useful-commands">10.5 Useful commands</h3>
 <table>
 <thead>
