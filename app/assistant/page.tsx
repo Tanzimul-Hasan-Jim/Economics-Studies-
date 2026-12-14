@@ -8,7 +8,7 @@ import { StructuredData } from "@/components/structured-data"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
-  const title = language === "bn" ? "অর্থনীতি AI Tutor | BD Economics" : "Economics AI Tutor | BD Economics"
+  const title = "BD Economics AI Tutor"
   const description = language === "bn"
     ? "বাংলাদেশের SSC, HSC, অনার্স ও মাস্টার্স শিক্ষার্থীদের জন্য বাংলায় বা ইংরেজিতে অর্থনীতি ব্যাখ্যা, পড়ার পরিকল্পনা ও অনুশীলনে সহায়তা নিন।"
     : "Get Bengali or English explanations, study plans and practice support for SSC, HSC, Honours and Masters economics from BD Economics."

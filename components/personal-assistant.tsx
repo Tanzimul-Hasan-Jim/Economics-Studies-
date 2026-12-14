@@ -1,10 +1,22 @@
 "use client"
 
 import { FormEvent, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { Bot, BookOpen, CalendarDays, GraduationCap, LoaderCircle, MessageCircle, RotateCcw, Send, ShieldCheck, Sparkles, UserRound } from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
+import { parseAssistantMessageLinks } from "@/lib/assistant-links"
 
 type ChatMessage = { role: "user" | "assistant"; content: string }
+
+function AssistantMessage({ content }: { content: string }) {
+  return <p className="whitespace-pre-wrap">{parseAssistantMessageLinks(content).map((part, index) => {
+    if (part.type === "text") return <span key={index}>{part.value}</span>
+    const className = "font-semibold text-[#9a6b08] underline decoration-[#d4af57]/60 underline-offset-2 hover:text-[#765000] dark:text-[#f2cb68] dark:hover:text-[#ffe39a]"
+    return part.external
+      ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className={className}>{part.label}</a>
+      : <Link key={index} href={part.href} className={className}>{part.label}</Link>
+  })}</p>
+}
 
 export function PersonalAssistant() {
   const { language, t } = useLanguage()
@@ -46,7 +58,7 @@ export function PersonalAssistant() {
   async function sendMessage(event?: FormEvent<HTMLFormElement>, suggestedMessage?: string) {
     event?.preventDefault()
     const content = (suggestedMessage ?? draft).trim()
-    if (!content || busy || availability !== "ready") return
+    if (!content || busy) return
 
     const nextMessages = [...messages, { role: "user" as const, content }]
     setMessages(nextMessages)
@@ -133,7 +145,7 @@ export function PersonalAssistant() {
                 <div key={`${index}-${message.role}`} className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                   {message.role === "assistant" ? <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"><Bot className="h-4 w-4" /></span> : null}
                   <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-[#253d75] text-white dark:bg-[#4169e1]" : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-[#202c40] dark:text-slate-100"}`}>
-                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    {message.role === "assistant" ? <AssistantMessage content={message.content} /> : <p className="whitespace-pre-wrap">{message.content}</p>}
                   </div>
                   {message.role === "user" ? <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600 dark:bg-[#34425d] dark:text-slate-200"><UserRound className="h-4 w-4" /></span> : null}
                 </div>
@@ -166,7 +178,7 @@ export function PersonalAssistant() {
                   className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
                   disabled={busy}
                 />
-                <button type="submit" disabled={busy || availability !== "ready" || !draft.trim()} aria-label={t("assistant.send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-700 dark:disabled:to-slate-600">
+                <button type="submit" disabled={busy || !draft.trim()} aria-label={t("assistant.send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4169e1] to-[#8064e8] text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-700 dark:disabled:to-slate-600">
                   {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </button>
               </div>
