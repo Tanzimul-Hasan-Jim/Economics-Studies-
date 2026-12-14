@@ -30,7 +30,7 @@ type Params = { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params
   const course = (await getPublicCourses()).find((item) => item.id === id)
-  if (!course) notFound()
+  if (!course) return { title: "Course not found", robots: { index: false, follow: false } }
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
   const title = resolveLocalizedField(course.localized?.title, language, course.title, "Economics course")
   const description = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription || course.description, "")

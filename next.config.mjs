@@ -1,9 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  // Resolve `notFound()` metadata before response streaming so missing records
-  // receive a real 404 instead of a streamed 200 from the App Router.
-  htmlLimitedBots: /.*/,
   // Keep dev access available from the local network without baking a DHCP IP
   // into the production configuration.
   allowedDevOrigins: process.env.NODE_ENV === "development"
