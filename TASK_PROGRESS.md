@@ -13,8 +13,8 @@ Updated: 2026-12-14 (Asia/Dhaka)
 - Added backward-compatible instructor and Facebook Page/Group settings to the existing `LandingPageConfiguration` JSON document. No table/schema migration is required; missing fields in legacy settings default to empty arrays.
 - Added Admin management controls, uploaded-image support through the existing authenticated site-image endpoint (without changing the admin account profile), bilingual fields, per-section visibility, featured/order controls, explicit instructor contact consent, private-group suppression, and manually verified statistics.
 - Added consent-filtered public instructor/community sections to About, SEO-friendly instructor profile pages with Person/ProfilePage structured data, sitemap inclusion, and safe instructor/community context for relevant AI Tutor questions.
-- All stats are hidden until an admin marks them verified. No scraping, Facebook SDK, visitor API calls, dummy community data, or fake instructor entries are introduced.
-- Focused tests, full unit suite (113), TypeScript, targeted ESLint, `git diff --check`, and production build passed after the final code changes. Build used a loopback-only non-credential placeholder URL; no DB connection was made.
+- All stats are hidden until an admin marks them verified. No scraping, Facebook SDK, visitor API calls, dummy community data, or fake instructor entries are introduced.\n- After the first deployment, the live unknown instructor slug returned a soft-404 body with HTTP 200 because of Next streaming. `generateMetadata` now calls `notFound()` before page rendering when no consented profile exists. TypeScript, targeted ESLint, and diff checks passed; verify the resulting live HTTP status after the next deployment.
+- Focused tests, full unit suite (114), TypeScript, targeted ESLint, `git diff --check`, and production build passed after the final code changes. Build used a loopback-only non-credential placeholder URL; no DB connection was made.
 
 ## Still blocked / not verified
 

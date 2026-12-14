@@ -17,7 +17,7 @@ async function findProfile(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const profile = await findProfile(slug)
-  if (!profile) return { title: "Instructor not found | BD Economics", robots: { index: false, follow: false } }
+  if (!profile) notFound()
   const title = `${profile.nameEn} | BD Economics`
   const description = profile.statementEn || profile.designationEn || `Instructor profile for ${profile.nameEn} at BD Economics.`
   const canonical = `${publicSiteUrl()}/instructors/${encodeURIComponent(profile.slug)}`
