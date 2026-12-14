@@ -29,6 +29,20 @@ export const instructorProfileSchema = z.object({
   designationBn: z.string().trim().max(160).default(""),
   statementEn: z.string().trim().max(500).default(""),
   statementBn: z.string().trim().max(500).default(""),
+  qualificationsEn: z.string().trim().max(1200).default(""),
+  qualificationsBn: z.string().trim().max(1200).default(""),
+  institutionsEn: z.string().trim().max(1200).default(""),
+  institutionsBn: z.string().trim().max(1200).default(""),
+  experienceEn: z.string().trim().max(1200).default(""),
+  experienceBn: z.string().trim().max(1200).default(""),
+  expertiseEn: z.string().trim().max(1200).default(""),
+  expertiseBn: z.string().trim().max(1200).default(""),
+  biographyEn: z.string().trim().max(5000).default(""),
+  biographyBn: z.string().trim().max(5000).default(""),
+  achievementsEn: z.string().trim().max(2000).default(""),
+  achievementsBn: z.string().trim().max(2000).default(""),
+  courseIds: z.array(z.string().trim().min(1).max(100)).max(100).default([]),
+  bookIds: z.array(z.string().trim().min(1).max(100)).max(200).default([]),
   imageUrl: publicImage,
   facebookUrl: z.string().trim().max(500).default("").refine((value) => !value || facebookUrl.safeParse(value).success),
   email: z.string().trim().max(254).default("").refine((value) => !value || z.string().email().safeParse(value).success),
@@ -80,7 +94,29 @@ export type InstructorProfile = z.infer<typeof instructorProfileSchema>
 export type FacebookCommunityEntry = z.infer<typeof facebookCommunityEntrySchema>
 
 export function publicInstructorProfiles(profiles: InstructorProfile[]) {
-  return profiles.filter((profile) => profile.published && profile.contactConsent).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order)
+  return profiles.filter((profile) => profile.published).map((profile) => profile.contactConsent ? profile : {
+    ...profile,
+    facebookUrl: "",
+    email: "",
+    whatsappUrl: "",
+  }).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order)
+}
+
+type AssociatedCourse = { id: string; published?: boolean; content?: { lessons?: { isPreview?: boolean; videoUrl?: string }[] }[] }
+type AssociatedBook = { id: string; published: boolean }
+
+export function instructorPublishedCourses<T extends AssociatedCourse>(profile: InstructorProfile, courses: T[]) {
+  return courses.filter((course) => profile.courseIds.includes(course.id) && course.published !== false)
+}
+
+export function instructorPublishedBooks<T extends AssociatedBook>(profile: InstructorProfile, books: T[]) {
+  return books.filter((book) => profile.bookIds.includes(book.id) && book.published)
+}
+
+export function instructorFreePreviewCourses<T extends AssociatedCourse>(courses: T[]) {
+  return courses.filter((course) => (course.content ?? []).some((module) =>
+    (module.lessons ?? []).some((lesson) => lesson.isPreview && Boolean(lesson.videoUrl)),
+  ))
 }
 
 export function publicFacebookCommunity(entries: FacebookCommunityEntry[]) {

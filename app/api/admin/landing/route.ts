@@ -53,7 +53,11 @@ export async function PUT(request: Request) {
     .filter((slug) => JSON.stringify(oldInstructors.get(slug)) !== JSON.stringify(nextInstructors.get(slug)))
   if (changedInstructorSlugs.length) {
     urls.add("/about")
-    for (const slug of changedInstructorSlugs) urls.add(`/instructors/${encodeURIComponent(slug)}`)
+    for (const slug of changedInstructorSlugs) {
+      const path = `/instructors/${encodeURIComponent(slug)}`
+      urls.add(path)
+      revalidatePath(path)
+    }
   }
   if (JSON.stringify(current.about) !== JSON.stringify(next.about)
     || current.instructorsEnabled !== next.instructorsEnabled

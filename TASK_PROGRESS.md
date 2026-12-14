@@ -4,10 +4,10 @@ Updated: 2026-12-14 (Asia/Dhaka)
 
 ## Current verified production state
 
-- Latest Production commit: `b2a2b16dcdd04e2ecbda49cdcd94468aa33f2b31` (`Improve AI crawler discovery and add public llms index`), deployment `dpl_62itxGBzLkDGZ2TpsZLiPLbGLz4v`, Ready, serving `https://bdeconomics.com`. It includes the runtime normalization/scheduler fix from `3a0f4cb85f7823af8b2d8e35b2f37bd6344a7c32`.
+- Latest Production commit: `57a3a74208e054f4279daaa478031c4d850cec71` (`Exclude explicit unfinished courses from SEO indexes`), deployment `dpl_4uCx2rsp7WgFRRppMrf5eNfdXRk2`, Ready, serving `https://bdeconomics.com`. It includes the runtime normalization/scheduler fix from `3a0f4cb85f7823af8b2d8e35b2f37bd6344a7c32` and GEO/AEO changes from `b2a2b16`.
 - No production database writes, migrations, data imports, settings edits, DNS changes, purchases, or billing changes were made during the recovery verification.
 - No production database writes, migrations, data imports, settings edits, DNS changes, purchases, or billing changes were made during the recovery work.
-- Production browser check with Chromium on 2026-12-14: `/`, `/courses`, `/about`, `/books`, `/assistant`, `/login` each returned HTTP 200, rendered the expected page content, and had no browser exceptions. `/` and `/courses` both render the course catalog. Read-only catalog API returned six courses (HSC 2, Honours 4) in this check. `/sitemap.xml` and `/robots.txt` returned HTTP 200.
+- Production browser check with Chromium on 2026-12-14: `/` and `/courses` each returned HTTP 200, rendered the existing course catalog and expected title, with no browser exceptions or application error. Earlier checks of `/about`, `/books`, `/assistant`, `/login`, `/sitemap.xml`, and `/robots.txt` also passed. Read-only catalog API returned six courses (HSC 2, Honours 4); no records were changed.
 - Do not infer a commercial launch GO from site recovery. Hosting/provider terms and other owner-dependent release checks remain open below.
 
 ## Production incident: digest 3012843507
@@ -20,7 +20,7 @@ Updated: 2026-12-14 (Asia/Dhaka)
 ## Production incident: digest 2560895736
 
 - No separate runtime-log record for this digest was available. Git/source history indicates the earlier failure path used the same public community formatter with legacy settings. The matching exact argument is verified for digest 3012843507 only; do not state the 2560895736 mapping as proven by its own stack trace.
-- Authenticated Vercel CLI confirms the current Production deployment is Ready. Hobby runtime log retention does not allow retrieving the historical digest logs now; the last 30-minute query returned zero runtime records. The old digest-specific logs therefore cannot be independently re-read.
+- Authenticated Vercel CLI confirms the current Production deployment is Ready. Historical digest logs are outside Hobby runtime-log retention; the latest deployment runtime-log query returned zero records, with no matches for either digest or the old scheduler message. Old digest-specific records cannot be independently re-read.
 
 ## Scheduled learning maintenance log
 
@@ -36,7 +36,7 @@ Updated: 2026-12-14 (Asia/Dhaka)
 - `npm run lint`: passed.
 - `npm run build`: passed with isolated local QA configuration; no Production database connection or migration was made.
 - `git diff --check`: passed.
-- Live read-only Chromium: six application routes rendered successfully; sitemap and robots were HTTP 200. The live check proves rendering after deployment propagation; no direct Vercel dashboard Ready-state query was available in this environment.
+- Live read-only Chromium: public application routes rendered successfully; sitemap and robots were HTTP 200. Authenticated Vercel CLI independently confirmed Ready state and the live production alias.
 
 ## Competitor and HSC SEO work still pending
 
@@ -63,15 +63,24 @@ Updated: 2026-12-14 (Asia/Dhaka)
 - Existing authoritative data integration was retained: dynamic sitemap and course/book/instructor public content continue to use published database-backed records and existing caches; existing Organization/WebSite, Course, Person/ProfilePage and article schema remains in place.
 - Live verification after deployment: `/robots.txt` returns 200 with the new rules, `/llms.txt` returns 200 with text/plain content, and Chromium renders `/`, `/courses`, `/about`, `/books`, `/assistant` with their page headings and no browser exceptions. Root also returns the catalog in server HTML. Direct requests using OAI-SearchBot, GPTBot, Googlebot, Bingbot, PerplexityBot, Claude-SearchBot and ClaudeBot UAs returned HTTP 200. These spoofable UA smoke requests do not prove provider-owned crawler IPs pass Vercel WAF.
 - Tests after this change: full unit suite 123/123; `npx tsc --noEmit`; `npm run lint`; isolated `next build` with a loopback-only QA DB URL and sanitized provider credentials (no DB connection); `git diff --check`. Build lists `/llms.txt` as static.
-- Commit `b2a2b16dcdd04e2ecbda49cdcd94468aa33f2b31` is pushed to `origin/main`; live content confirms Production is serving this change. Vercel dashboard Ready/build logs were not directly available. No Search Console/Bing access, Vercel WAF inspection, index status, actual AI answer citations or performance metrics were available. Do not claim crawler visits, rankings or AI answers until owner tools/logs confirm them.
+- Commit `b2a2b16dcdd04e2ecbda49cdcd94468aa33f2b31` is pushed to `origin/main`; live content confirms Production is serving this change. No Search Console/Bing access, Vercel WAF inspection, index status, actual AI answer citations or performance metrics were available. Do not claim crawler visits, rankings or AI answers until owner tools/logs confirm them.
 
 ## HSC SEO content safety review — targeted follow-up
 
 - Live public catalog and course-detail browser checks found two records (`demo-ssc-crash`, `demo-hsc-first-paper`) whose published descriptions explicitly tell the admin to confirm instructor, price and batch before publishing; one is titled as an Honours statistics course while its description advertises HSC Economics. These pages are currently in the sitemap. This is verified live content evidence, not a guess from the `demo-` IDs.
-- Production records, students and payments were not changed. Local code now recognizes the exact explicit draft instruction as unindexable, so the sitemap, Course list JSON-LD and detail-page robots metadata exclude these records without changing the database or removing their underlying URLs/data. A normal genuine free-demo lesson remains indexable.
-- The changed `lib/sitemap-policy.test.mjs` had not been included in the package test command; it is now registered. Current full suite: 127/127 passed. TypeScript, ESLint and isolated production build passed after the policy change; the build uses only a loopback QA URL and did not connect to a database.
-- The latest code follow-up is not yet committed/deployed at this checkpoint. Verify the diff, push to main, then confirm the two placeholder URLs are omitted from live sitemap and emit `noindex`, while confirmed HSC course URLs remain in the sitemap. Do not alter production records without the content owner's confirmation.
+- Production records, students and payments were not changed. Deployed code recognizes the exact explicit draft instruction as unindexable, so the sitemap, Course list JSON-LD and detail-page robots metadata exclude those records without changing the database or removing their URLs/data. A genuine free-demo lesson remains indexable.
+- The `lib/sitemap-policy.test.mjs` test is registered in the package suite. Current full suite: 127/127 passed. TypeScript, ESLint and `git diff --check` passed. The GitHub-triggered production build reached Vercel Ready; no database migration or write was made.
+- Live verification: sitemap HTTP 200 with 11 URLs, canonical root included and `/courses` omitted; `demo-ssc-crash` and `demo-hsc-first-paper` are absent; genuine `demo-ssc-creative` remains. The two retained detail pages return HTTP 200 with `noindex,follow`; the genuine demo page is indexable. Do not edit production records without owner/content confirmation.
 
 ## Exact next action
 
-Commit and deploy the narrowly scoped HSC placeholder-indexing correction, then verify live sitemap and `noindex` behavior. After that, continue course SEO only with content-owner-verified syllabus, schedules, instructor and price details. Obtain connected owner-console access for Search Console, Bing Webmaster Tools, Gemini quota and WAF before claiming indexing, crawler-IP access, search performance or AI limits; resume other queued tasks without repeating completed checks.
+Continue queued work from the blockers above, starting with owner-console verification for Search Console/Bing, Gemini quotas and WAF, and content-owner confirmation before correcting course details. Keep provider-capacity metrics unset until measured; do not edit production data or repeat completed release checks.
+
+## Instructor and Facebook community completion — 2026-12-15
+
+- Completed the existing Home/About instructor and Facebook Page/Group workflow without a schema migration: instructor records now support bilingual qualifications, institutions, teaching experience, expertise, full biographies and achievements, plus selected course/book IDs. Legacy settings receive safe empty defaults.
+- Public instructor profiles are visible when published. Facebook/email/WhatsApp contact fields are removed from public output unless explicit contact consent is enabled. No instructor information or statistics were added to Production.
+- Admin editor supports the expanded professional fields and links only currently published courses/books. Generated instructor slugs are unique by default. Existing community controls continue to support Page/Group ID, URL, images, description, verified manual counts, private-group exclusion, enable/publish, featured and ordering.
+- Profile pages are bilingual and now show full professional details, only associated currently published courses/books, and free-demo links only where those courses actually contain a preview video. Metadata, canonical URL, Open Graph/Twitter, image alt text and Person/ProfilePage structured data include verified profile information and real course/book relationships. Existing sitemap inclusion and landing-settings cache invalidation are retained; changed profile paths are revalidated directly.
+- Verification: full unit suite 129/129 passed; TypeScript, ESLint and isolated production build passed. Focused Playwright admin-to-public workflow was added, but could not run because this worktree has no loopback QA DATABASE_URL and the WSL Docker daemon is stopped. The available ignored `.env.local` resolves to Neon, so it was deliberately not used. No production DB writes, migration, deployment or synthetic production content occurred.
+- Next action before release: run `e2e/instructor-community.spec.ts` against the approved isolated local QA database, confirm restore in `finally`, then commit/push and deploy. Current local WSL Docker startup requires a Linux sudo password, so owner must start the existing QA database or provide its isolated local connection configuration. Existing site production remains untouched.

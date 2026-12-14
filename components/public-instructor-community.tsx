@@ -25,10 +25,19 @@ export function PublicInstructorCommunity({ instructors, entries }: { instructor
       <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">{bn ? "আমাদের শিক্ষক" : "Our educators"}</p><h2 id="instructors-title" className="mt-1 text-2xl font-black text-slate-950 dark:text-white sm:text-3xl">{bn ? "শিক্ষক পরিচিতি" : "Meet Our Instructors"}</h2></div>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{instructors.map((person) => {
         const name = bn && person.nameBn ? person.nameBn : person.nameEn
+        const qualifications = bn ? person.qualificationsBn || person.qualificationsEn : person.qualificationsEn || person.qualificationsBn
+        const experience = bn ? person.experienceBn || person.experienceEn : person.experienceEn || person.experienceBn
+        const expertise = (bn ? person.expertiseBn || person.expertiseEn : person.expertiseEn || person.expertiseBn).split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 3)
         return <article key={person.id} className="overflow-hidden rounded-3xl border border-amber-200/70 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <Link href={`/instructors/${encodeURIComponent(person.slug)}`} className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
-            <div className="relative aspect-[4/3] overflow-hidden bg-slate-900"><SafeImage src={person.imageUrl} alt={name} className="object-cover transition duration-500 group-hover:scale-[1.02]" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent p-4 pt-12"><h3 className="text-xl font-bold text-white">{name}</h3><p className="mt-1 text-sm text-amber-200">{bn && person.designationBn ? person.designationBn : person.designationEn}</p></div></div>
+            <div className="relative aspect-[4/3] overflow-hidden bg-slate-900"><SafeImage src={person.imageUrl} alt={`${name}${person.designationEn ? ` — ${person.designationEn}` : ""}`} className="object-cover transition duration-500 group-hover:scale-[1.02]" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent p-4 pt-12"><h3 className="text-xl font-bold text-white">{name}</h3><p className="mt-1 text-sm text-amber-200">{bn && person.designationBn ? person.designationBn : person.designationEn}</p></div></div>
             <p className="min-h-20 p-4 text-sm leading-6 text-slate-600 dark:text-slate-300">{bn && person.statementBn ? person.statementBn : person.statementEn}</p>
+            {qualifications || experience || expertise.length ? <div className="space-y-1 px-4 pb-3 text-xs text-slate-600 dark:text-slate-300">
+              {qualifications ? <p><span className="font-semibold">{bn ? "যোগ্যতা" : "Qualifications"}:</span> {qualifications}</p> : null}
+              {experience ? <p><span className="font-semibold">{bn ? "অভিজ্ঞতা" : "Experience"}:</span> {experience}</p> : null}
+              {expertise.length ? <p><span className="font-semibold">{bn ? "দক্ষতা" : "Expertise"}:</span> {expertise.join(" · ")}</p> : null}
+            </div> : null}
+            <span className="mx-4 mb-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0b1929] px-4 text-sm font-bold text-amber-200">{bn ? "পূর্ণ পরিচিতি দেখুন" : "View Profile"}</span>
           </Link>
           <div className="flex flex-wrap gap-2 border-t border-slate-100 p-3 dark:border-slate-800">
             {person.facebookUrl ? <a aria-label={`${name} Facebook`} className="rounded-full p-2 text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-blue-300 dark:hover:bg-slate-800" href={person.facebookUrl} target="_blank" rel="noopener noreferrer"><Facebook className="h-5 w-5" /></a> : null}
