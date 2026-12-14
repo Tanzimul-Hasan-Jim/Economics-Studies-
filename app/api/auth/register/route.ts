@@ -1,20 +1,10 @@
 import { NextResponse } from "next/server"
-import { z } from "zod"
 
 import { createUser } from "@/lib/auth"
+import { publicRegistrationSchema } from "@/lib/auth-request-policy"
 import { deleteSiteImage, saveSiteImage, SiteImageValidationError, siteImageFilename } from "@/lib/site-image-store"
 import { boundedJsonError, readBoundedJson, requestBodyTooLarge } from "@/lib/request-guards"
 import { consumeRateLimit, getRequestClientKey } from "@/lib/shared-rate-limit"
-
-const registerSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters long."),
-  email: z.string().trim().email("Please provide a valid email address."),
-  phoneNumber: z.string().trim().min(7, "Enter a valid mobile number.").max(24).regex(/^[+0-9()\s-]+$/, "Enter a valid mobile number.").refine((value) => {
-    const digitCount = value.replace(/\D/g, "").length
-    return digitCount >= 7 && digitCount <= 20
-  }, "Enter a valid mobile number."),
-  password: z.string().min(10, "Password must be at least 10 characters long.").max(128),
-})
 
 export async function POST(request: Request) {
   try {
@@ -32,7 +22,7 @@ export async function POST(request: Request) {
       }
       body = json.value
     }
-    const parsed = registerSchema.safeParse(body)
+    const parsed = publicRegistrationSchema.safeParse(body)
 
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid registration data.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
@@ -56,7 +46,7 @@ export async function POST(request: Request) {
     }
     let user: Awaited<ReturnType<typeof createUser>>
     try {
-      user = await createUser({ name, email, password, phoneNumber, profileImage: profileImage || undefined })
+      user = await createUser({ name, email, password, phoneNumber, profileImage: profileImage || undefined, role: "STUDENT" })
     } catch (error) {
       if (profileImage) await deleteSiteImage(siteImageFilename(profileImage) ?? "")
       throw error

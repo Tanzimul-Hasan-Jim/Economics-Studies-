@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { FormEvent, useEffect, useState } from "react"
-import { ArrowRight, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, ShieldCheck } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
-  const [role, setRole] = useState<"STUDENT" | "ADMIN">("STUDENT")
   const [error, setError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [activeSession, setActiveSession] = useState<{ name: string; role: "STUDENT" | "ADMIN" } | null>(null)
@@ -30,7 +29,6 @@ export default function LoginPage() {
   const [appealMessage, setAppealMessage] = useState("")
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("role") === "ADMIN") setRole("ADMIN")
     let active = true
     fetch("/api/auth/session", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : { authenticated: false })
@@ -69,10 +67,13 @@ export default function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      const response = await fetch("/api/auth/login", {
+      const loginUrl = new URL("/api/auth/login", window.location.origin)
+      const requestedNext = new URLSearchParams(window.location.search).get("next")
+      if (requestedNext) loginUrl.searchParams.set("next", requestedNext)
+      const response = await fetch(loginUrl.pathname + loginUrl.search, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, role }),
+        body: JSON.stringify({ email, password }),
       })
 
       const result = await response.json()
@@ -84,19 +85,19 @@ export default function LoginPage() {
           setError("")
           return
         }
-        throw new Error(result.error || "Unable to sign in. Please try again.")
+        const translatedErrors: Record<string, string> = {
+          INVALID_CREDENTIALS: t("auth.invalidCredentials"),
+          RATE_LIMITED: t("auth.signInRateLimited"),
+          SIGN_IN_UNAVAILABLE: t("auth.signInUnavailable"),
+        }
+        throw new Error(translatedErrors[result.errorCode] || result.error || t("auth.couldNotSignIn"))
       }
 
-      toast.success(t("auth.welcome").replace("{{name}}", result.user.name), {
-        description: role === "ADMIN" ? t("auth.adminReady") : t("auth.continueJourney"),
-      })
+      toast.success(t("auth.welcome").replace("{{name}}", result.user.name), { description: t("auth.signInSuccess") })
       localStorage.setItem("economics-session-changed", String(Date.now()))
-      const next = new URLSearchParams(window.location.search).get("next")
-      const destination = next ? new URL(next, window.location.origin) : null
-      const authenticatedRole = result.user.role as "STUDENT" | "ADMIN"
-      const returnPath = destination?.origin === window.location.origin && authenticatedRole === "STUDENT"
-        ? `${destination.pathname}${destination.search}${destination.hash}`
-        : authenticatedRole === "ADMIN" ? "/admin" : "/dashboard"
+      const returnPath = typeof result.redirectTo === "string" && result.redirectTo.startsWith("/") && !result.redirectTo.startsWith("//")
+        ? result.redirectTo
+        : "/"
       // Use the newly set HttpOnly session cookie for a fresh protected-page
       // request instead of reusing a prefetched route from a previous account.
       window.location.replace(returnPath)
@@ -128,25 +129,17 @@ export default function LoginPage() {
           <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-cyan-100 text-cyan-800">
             <LockKeyhole className="h-5 w-5" />
           </div>
-          <CardTitle className="text-2xl font-bold">{role === "ADMIN" ? t("auth.adminSignIn") : t("auth.studentSignIn")}</CardTitle>
-          <CardDescription>{t("auth.signInToAccess").replace("{{area}}", t(role === "ADMIN" ? "auth.courseWorkspace" : "auth.learningDashboard"))}</CardDescription>
+          <CardTitle className="text-2xl font-bold">{t("auth.welcomeBack")}</CardTitle>
+          <CardDescription>{t("auth.signInToPlatform")}</CardDescription>
         </CardHeader>
         <CardContent>
           {!checkingSession && activeSession ? <div className="mb-5 rounded-xl border border-cyan-200 bg-cyan-50 p-4">
-            <p className="text-sm font-bold text-cyan-950">{t("auth.alreadySignedIn").replace("{{name}}", activeSession.name).replace("{{role}}", t(activeSession.role === "ADMIN" ? "auth.admin" : "auth.student"))}</p>
+            <p className="text-sm font-bold text-cyan-950">{t("auth.alreadySignedIn").replace("{{name}}", activeSession.name)}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" onClick={continueExistingSession} className="rounded-full bg-cyan-800 text-white hover:bg-cyan-700">{t(activeSession.role === "ADMIN" ? "auth.continueAsAdmin" : "auth.continueAsStudent")}</Button>
+              <Button type="button" onClick={continueExistingSession} className="rounded-full bg-cyan-800 text-white hover:bg-cyan-700">{t("auth.continueToDashboard")}</Button>
               <Button type="button" variant="outline" disabled={isSigningOut} onClick={signOutExistingSession} className="rounded-full">{isSigningOut ? t("auth.signingOut") : t("auth.signOutSwitch")}</Button>
             </div>
           </div> : null}
-          <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" aria-label={t("auth.chooseType")}>
-            {([["STUDENT", t("auth.student"), GraduationCap], ["ADMIN", t("auth.admin"), ShieldCheck]] as const).map(([value, label, Icon]) => (
-              <button key={value} type="button" onClick={() => { setRole(value); setError("") }} aria-pressed={role === value}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${role === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>
-                <Icon className="h-4 w-4" /> {label}
-              </button>
-            ))}
-          </div>
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <Label htmlFor="email">{t("auth.email")}</Label>
@@ -185,7 +178,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword")}
                   aria-pressed={showPassword}
                   className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600"
                 >
@@ -195,7 +188,7 @@ export default function LoginPage() {
             </div>
 
             {error ? (
-              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
             ) : null}
 
             <Button type="submit" className="w-full rounded-full bg-cyan-300 text-slate-950 hover:bg-cyan-200" disabled={isSubmitting}>
@@ -204,7 +197,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {suspension && role === "STUDENT" ? <div className="mt-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
+          {suspension ? <div className="mt-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
             <p className="font-semibold">{t("auth.accountSuspended")}</p>
             <p className="text-sm">{t("auth.suspendedUntil")} {new Date(suspension.until).toLocaleString()}</p>
             {suspension.pending ? <p role="status" className="text-sm font-medium text-emerald-800">{t("auth.appealPending")}</p> : <>
@@ -214,10 +207,10 @@ export default function LoginPage() {
             {appealMessage ? <p role="status" className="text-sm text-emerald-800">{appealMessage}</p> : null}
           </div> : null}
 
-          {role === "STUDENT" ? <p className="mt-6 text-center text-sm text-slate-600">
+          <p className="mt-6 text-center text-sm text-slate-600">
             {t("auth.noAccount")} {" "}
             <Link href="/signup" className="font-semibold text-slate-900 hover:underline">{t("auth.createOne")}</Link>
-          </p> : <p className="mt-6 text-center text-xs leading-5 text-slate-500">{t("auth.adminProvisioned")} If you are setting up this site, configure <code className="rounded bg-slate-100 px-1">ADMIN_EMAIL</code> and <code className="rounded bg-slate-100 px-1">ADMIN_PASSWORD</code> in the server environment first.</p>}
+          </p>
         </CardContent>
       </Card>
     </div>
