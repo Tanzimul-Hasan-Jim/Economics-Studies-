@@ -15,7 +15,7 @@ import type { Language } from '@/lib/i18n/types';
 import { publicSiteUrl } from '@/lib/public-site-url';
 import { buildSiteIdentityJsonLd } from '@/lib/site-identity-schema';
 import { publicFacebookCommunity } from '@/lib/public-community';
-import { StructuredData } from '@/components/structured-data';
+import { serializeJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: {
@@ -93,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <LanguageProvider initialLanguage={initialLanguage}>
           <OperationFeedbackProvider>
           <div className="relative min-h-screen overflow-x-clip">
-            <StructuredData data={siteIdentity} />
+            <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteIdentity) }} />
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
             <main>{children}</main>
