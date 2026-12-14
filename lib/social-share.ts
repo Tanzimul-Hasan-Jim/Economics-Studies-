@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 
 import type { LandingPageSettings } from "@/lib/landing-page"
 import type { Language } from "@/lib/i18n/types"
+import { googleDriveImageUrlFromShareLink } from "./google-drive.ts"
 
 type SocialPreviewInput = {
   title?: string | null
@@ -18,12 +19,15 @@ export function buildSocialPreview(settings: LandingPageSettings, language: Lang
   const title = input.title?.trim() || (language === "bn" ? defaults.titleBn : defaults.titleEn)
   const description = input.description?.trim() || (language === "bn" ? defaults.descriptionBn : defaults.descriptionEn)
   const candidate = input.image || defaults.imageUrl || "/social-share.png"
-  let image: string
-  try {
-    const parsed = new URL(candidate, siteUrl)
-    image = parsed.protocol === "https:" && !parsed.username && !parsed.password ? parsed.href : `${siteUrl}/social-share.png`
-  } catch {
-    image = `${siteUrl}/social-share.png`
+  const driveImage = googleDriveImageUrlFromShareLink(candidate)
+  let image = driveImage || `${siteUrl}/social-share.png`
+  if (!driveImage) {
+    try {
+      const parsed = new URL(candidate, siteUrl)
+      image = parsed.protocol === "https:" && !parsed.username && !parsed.password ? parsed.href : `${siteUrl}/social-share.png`
+    } catch {
+      image = `${siteUrl}/social-share.png`
+    }
   }
   const alt = input.imageAlt || title
   const openGraph: NonNullable<Metadata["openGraph"]> = {
