@@ -47,7 +47,7 @@ Economics Studies হলো economics course discovery, online learning ও cour
 4. Route handler session/role/ownership যাচাই করে এবং Zod দিয়ে input validate করে।
 5. Domain/store helper business rule চালায়; Prisma PostgreSQL/Neon-এ row ও JSONB data রাখে।
 6. File upload S3-compatible object storage-এ থাকে; local development-এ কিছু path filesystem-backed হতে পারে। Protected learning material authorization পার হয়ে stream হয়।
-7. Scheduled learning notifications server worker অথবা secured cron endpoint-এ process হয়।
+7. Scheduled learning notification-গুলো request-triggered action এবং authenticated cron endpoint-এ process হয়; Vercel-এ persistent in-process timer চালু থাকে না।
 
 ### 1.3 Route map
 
@@ -1571,7 +1571,7 @@ npm run dev
 
 ### 11.2 Notification scheduling
 
-`vercel.json` বর্তমানে `/api/cron/notifications`-এর জন্য দৈনিক `0 0 * * *` schedule দিয়েছে। কিন্তু `ADMIN_SETUP.md`-এর operational notes বলে production delivery-এর জন্য worker-কে প্রতি মিনিটে বা তার চেয়ে ঘন ঘন চালানো প্রয়োজন; in-process notification scheduler continuously running Node server চায়। তাই Vercel daily declaration-কে পূর্ণ notification cadence ধরে নেবেন না। Hosting plan সমর্থন করলে external scheduler দিয়ে `GET /api/cron/notifications`-এ `Authorization: Bearer <CRON_SECRET>` পাঠান, অথবা worker-enabled persistent Node host ব্যবহার করুন। Scheduler interval ও provider plan বাস্তব deploy-এ যাচাই করুন।
+`vercel.json`-এ `/api/cron/notifications` দৈনিক চলে। Endpoint-টি `CRON_SECRET` দিয়ে সুরক্ষিত; request-triggered operation-ও প্রাসঙ্গিক notification পাঠায়। Vercel serverless-এ নির্ভরযোগ্য নয় বলে ৩০-সেকেন্ড in-process timer সরানো হয়েছে। তাই শুধু cron-নির্ভর scheduled email দৈনিক cadence-এ চলবে। আরও ঘন cadence দরকার হলে অনুমোদিত ও plan-compatible scheduler আলাদাভাবে কনফিগার ও যাচাই করতে হবে; কোনো external scheduler বা paid plan এখানে চালু করা হয়নি।
 
 ### 11.3 Backup ও restore
 

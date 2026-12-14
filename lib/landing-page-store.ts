@@ -5,6 +5,7 @@ import { assertBookAcademicLevels } from "@/lib/book-academic-level-policy"
 import { prisma } from "@/lib/prisma"
 import { revalidateTag, unstable_cache } from "next/cache"
 import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
+import { normalizeLandingPageCommunityFields } from "@/lib/landing-page-community-normalization"
 
 function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSettings {
   return {
@@ -23,13 +24,14 @@ async function loadLandingPageData(): Promise<{ settings: LandingPageSettings; u
     : { settings: defaultLandingPageSettings, updatedAt: null }
 }
 
-const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-landing-settings-v5"], {
+const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-landing-settings-v6"], {
   revalidate: 30 * 24 * 60 * 60,
   tags: ["landing-settings"],
 })
 
 export async function getLandingPageSettings(): Promise<LandingPageSettings> {
-  return (await getCachedLandingPageData()).settings
+  const settings = (await getCachedLandingPageData()).settings
+  return { ...settings, ...normalizeLandingPageCommunityFields(settings) }
 }
 
 /** Cached settings and their database row timestamp for accurate sitemap lastmod. */
