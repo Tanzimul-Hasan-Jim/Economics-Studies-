@@ -1,0 +1,92 @@
+import { z } from "zod"
+
+const publicImage = z.string().trim().max(500).default("").refine((value) => {
+  if (!value) return true
+  if (/^\/api\/(?:site|course)-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value)) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:"
+  } catch {
+    return false
+  }
+}, "Use an HTTPS image URL or an uploaded site image.")
+
+const facebookUrl = z.string().trim().url().max(500).refine((value) => {
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" && (url.hostname === "facebook.com" || url.hostname.endsWith(".facebook.com"))
+  } catch {
+    return false
+  }
+}, "Use an official HTTPS Facebook URL.")
+
+export const instructorProfileSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  nameEn: z.string().trim().min(1).max(120),
+  nameBn: z.string().trim().max(120).default(""),
+  designationEn: z.string().trim().max(160).default(""),
+  designationBn: z.string().trim().max(160).default(""),
+  statementEn: z.string().trim().max(500).default(""),
+  statementBn: z.string().trim().max(500).default(""),
+  imageUrl: publicImage,
+  facebookUrl: z.string().trim().max(500).default("").refine((value) => !value || facebookUrl.safeParse(value).success),
+  email: z.string().trim().max(254).default("").refine((value) => !value || z.string().email().safeParse(value).success),
+  whatsappUrl: z.string().trim().max(500).default("").refine((value) => !value || /^https:\/\/(?:wa\.me|api\.whatsapp\.com)\//i.test(value)),
+  contactConsent: z.boolean().default(false),
+  published: z.boolean().default(false),
+  featured: z.boolean().default(false),
+  order: z.number().int().min(0).max(10000).default(0),
+}).strict()
+
+export const facebookCommunityEntrySchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  externalId: z.string().trim().max(200).default(""),
+  type: z.enum(["PAGE", "GROUP"]),
+  nameEn: z.string().trim().min(1).max(120),
+  nameBn: z.string().trim().max(120).default(""),
+  descriptionEn: z.string().trim().max(500).default(""),
+  descriptionBn: z.string().trim().max(500).default(""),
+  url: facebookUrl,
+  profileImageUrl: publicImage,
+  coverImageUrl: publicImage,
+  followerCount: z.number().int().min(0).max(1000000000).nullable().default(null),
+  memberCount: z.number().int().min(0).max(1000000000).nullable().default(null),
+  statisticsVerifiedAt: z.string().datetime().nullable().default(null),
+  isPrivateGroup: z.boolean().default(false),
+  featured: z.boolean().default(false),
+  enabled: z.boolean().default(false),
+  order: z.number().int().min(0).max(10000).default(0),
+}).strict()
+
+export const instructorProfilesSchema = z.array(instructorProfileSchema).max(100).default([]).superRefine((items, context) => {
+  const slugs = new Set<string>()
+  for (const [index, item] of items.entries()) {
+    if (slugs.has(item.slug)) context.addIssue({ code: "custom", path: [index, "slug"], message: "Instructor profile slugs must be unique." })
+    slugs.add(item.slug)
+  }
+})
+
+export const facebookCommunitySchema = z.array(facebookCommunityEntrySchema).max(100).default([]).superRefine((items, context) => {
+  const ids = new Set<string>()
+  for (const [index, item] of items.entries()) {
+    if (ids.has(item.id)) context.addIssue({ code: "custom", path: [index, "id"], message: "Facebook community entry IDs must be unique." })
+    ids.add(item.id)
+    if (item.isPrivateGroup && item.memberCount !== null) context.addIssue({ code: "custom", path: [index, "memberCount"], message: "Private group membership counts cannot be published." })
+  }
+})
+
+export type InstructorProfile = z.infer<typeof instructorProfileSchema>
+export type FacebookCommunityEntry = z.infer<typeof facebookCommunityEntrySchema>
+
+export function publicInstructorProfiles(profiles: InstructorProfile[]) {
+  return profiles.filter((profile) => profile.published && profile.contactConsent).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order)
+}
+
+export function publicFacebookCommunity(entries: FacebookCommunityEntry[]) {
+  return entries.filter((entry) => entry.enabled && !(entry.type === "GROUP" && entry.isPrivateGroup)).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order).map((entry) => ({
+    ...entry,
+    followerCount: entry.statisticsVerifiedAt && entry.type === "PAGE" ? entry.followerCount : null,
+    memberCount: entry.statisticsVerifiedAt && entry.type === "GROUP" && !entry.isPrivateGroup ? entry.memberCount : null,
+  }))
+}

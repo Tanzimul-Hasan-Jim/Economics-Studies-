@@ -8,8 +8,10 @@ import { YoutubeCommunitySection } from "@/components/youtube-community-section"
 import { useLanguage } from "@/components/language-provider"
 import type { LandingPageSettings } from "@/lib/landing-page"
 import { GeneralNoticeBoardSection, type NoticeCardData } from "@/components/general-notice-board-section"
+import { PublicInstructorCommunity } from "@/components/public-instructor-community"
+import type { FacebookCommunityEntry, InstructorProfile } from "@/lib/public-community"
 
-export function AboutPageView({ about, noticeBoard }: { about: LandingPageSettings["about"]; noticeBoard: { items: NoticeCardData[]; newIndicatorDays: number } | null }) {
+export function AboutPageView({ about, noticeBoard, instructors, facebookCommunity }: { about: LandingPageSettings["about"]; noticeBoard: { items: NoticeCardData[]; newIndicatorDays: number } | null; instructors: InstructorProfile[]; facebookCommunity: FacebookCommunityEntry[] }) {
   const { language } = useLanguage()
   const bn = language === "bn"
   const posts = about.posts.filter((post) => post.published)
@@ -63,6 +65,7 @@ export function AboutPageView({ about, noticeBoard }: { about: LandingPageSettin
       </RevealSection>
       {noticeBoard ? <GeneralNoticeBoardSection items={noticeBoard.items} newIndicatorDays={noticeBoard.newIndicatorDays} /> : null}
       <YoutubeCommunitySection />
+      <PublicInstructorCommunity instructors={instructors} entries={facebookCommunity} />
       <section className="about-reveal grid gap-4 md:grid-cols-2">
         <article className="about-card rounded-3xl border border-cyan-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200"><Target className="h-5 w-5" /></span>

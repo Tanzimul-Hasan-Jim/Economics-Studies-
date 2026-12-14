@@ -7,6 +7,7 @@ import { getHomeNoticeBoard } from "@/lib/general-notice-store"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
+import { publicFacebookCommunity, publicInstructorProfiles } from "@/lib/public-community"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -27,5 +28,5 @@ export default async function AboutPage() {
     { name: isBengali ? "হোম" : "Home", path: "/" },
     { name: isBengali ? "আমাদের সম্পর্কে" : "About", path: "/about" },
   ])
-  return <><StructuredData data={breadcrumbs} /><AboutPageView about={landing.about} noticeBoard={noticeBoard} /></>
+  return <><StructuredData data={breadcrumbs} /><AboutPageView about={landing.about} noticeBoard={noticeBoard} instructors={landing.instructorsEnabled ? publicInstructorProfiles(landing.instructors) : []} facebookCommunity={landing.facebookCommunityEnabled ? publicFacebookCommunity(landing.facebookCommunity) : []} /></>
 }

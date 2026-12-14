@@ -14,6 +14,7 @@ import type { YoutubeChannel } from "@/lib/youtube-community"
 import { YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS, YOUTUBE_CHANNEL_VIDEOS_SYNC_INTERVAL_MS } from "@/lib/youtube-sync-policy"
 import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
 import { HeroShowcase } from "@/components/hero-showcase"
+import { AdminPublicCommunityEditor } from "@/components/admin-public-community-editor"
 import { useLanguage } from "@/components/language-provider"
 import { useOperationFeedback } from "@/components/operation-feedback"
 import { apiOperationError } from "@/lib/api-error"
@@ -372,6 +373,8 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
 
       {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
       {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
+
+      <AdminPublicCommunityEditor settings={settings} updateSettings={updateSettings} />
 
       <Card className="space-y-4 p-5 sm:p-6">
         <div><h3 className="font-bold text-slate-950">{tr("admin.landing.copyTitle")}</h3><p className="mt-1 text-sm text-slate-500">{tr("admin.landing.copyHelp")}</p></div>

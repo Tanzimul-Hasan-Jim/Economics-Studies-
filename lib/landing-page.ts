@@ -2,6 +2,7 @@ import { z } from "zod"
 import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
 import { defaultShowcaseItems, heroShowcaseSchema } from "@/lib/hero-showcase-data"
 import { defaultYoutubeCommunity, normalizeYoutubeCommunitySettings, youtubeCommunitySchema } from "@/lib/youtube-community"
+import { facebookCommunitySchema, instructorProfilesSchema } from "@/lib/public-community"
 export { getDistinctShowcaseItems, getVisibleShowcaseItems, showcaseCategories } from "@/lib/hero-showcase-data"
 export type { HeroShowcaseItem, ShowcaseCategory, ShowcasePanel } from "@/lib/hero-showcase-data"
 
@@ -96,6 +97,10 @@ export const landingPageSchema = z.object({
     published: z.boolean().default(false),
   }).strict()).max(200).default([]),
   youtubeCommunity: youtubeCommunitySchema.optional().transform(normalizeYoutubeCommunitySettings),
+  instructorsEnabled: z.boolean().default(true),
+  facebookCommunityEnabled: z.boolean().default(true),
+  instructors: instructorProfilesSchema,
+  facebookCommunity: facebookCommunitySchema,
   heroShowcase: heroShowcaseSchema,
   localizedContent: z.record(
     z.string().trim().min(1).max(120),
@@ -203,6 +208,10 @@ export const defaultLandingPageSettings: LandingPageSettings = {
   },
   books: [],
   youtubeCommunity: defaultYoutubeCommunity,
+  instructorsEnabled: true,
+  facebookCommunityEnabled: true,
+  instructors: [],
+  facebookCommunity: [],
   heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems },
   localizedContent: {},
   logoUrl: "",

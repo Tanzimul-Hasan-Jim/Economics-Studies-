@@ -6,6 +6,7 @@ import { getPublicCourses } from "@/lib/course-store"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { demoCourses } from "@/lib/demo-courses"
 import { selectIndexableCourses, validSitemapLastModified } from "@/lib/sitemap-policy"
+import { publicInstructorProfiles } from "@/lib/public-community"
 
 // The sitemap depends on live published content. Render it on request so the
 // build never needs production database access and deployments cannot bake a
@@ -24,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ])
   const courses = selectIndexableCourses(allCourses, demoCourses)
   const publicBooks = landingData.books.filter((book) => book.published)
+  const instructors = landingData.instructorsEnabled ? publicInstructorProfiles(landingData.instructors) : []
   return [
     ...staticPages.map((path) => ({ url: `${root}${path}`, changeFrequency: "weekly" as const, priority: path === "/" ? 1 : 0.7 })),
     ...(notices.length > 0 ? [{ url: `${root}/notices`, changeFrequency: "weekly" as const, priority: 0.7 }] : []),
@@ -31,6 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Books are nested in one settings row, whose timestamp cannot identify
     // which book changed. Omit lastmod rather than claim an inaccurate date.
     ...publicBooks.map((book) => ({ url: `${root}/books/${encodeURIComponent(book.id)}`, changeFrequency: "monthly" as const, priority: 0.7 })),
+    ...instructors.map((instructor) => ({ url: `${root}/instructors/${encodeURIComponent(instructor.slug)}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     ...notices.map((notice) => ({ url: `${root}/notices/${encodeURIComponent(notice.slug)}`, lastModified: validSitemapLastModified(notice.updatedAt ?? notice.publishedAt), changeFrequency: "monthly" as const, priority: 0.6 })),
   ]
 }
