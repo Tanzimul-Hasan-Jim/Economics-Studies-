@@ -12,7 +12,7 @@ import { sortStudentLevels } from "@/lib/course-audience"
 import type { ManagedCourse } from "@/lib/course-store"
 import type { YoutubeChannel } from "@/lib/youtube-community"
 import { YOUTUBE_CHANNEL_STATS_SYNC_INTERVAL_MS, YOUTUBE_CHANNEL_VIDEOS_SYNC_INTERVAL_MS } from "@/lib/youtube-sync-policy"
-import { readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
+import { defaultLandingPageSettings, readableTextColor, showcaseCategories, type HeroShowcaseItem, type LandingPageSettings, type LandingSectionId, type ShowcaseCategory } from "@/lib/landing-page"
 import { HeroShowcase } from "@/components/hero-showcase"
 import { AdminPublicCommunityEditor } from "@/components/admin-public-community-editor"
 import { useLanguage } from "@/components/language-provider"
@@ -98,6 +98,7 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [logoUploading, setLogoUploading] = useState(false)
+  const [socialImageUploading, setSocialImageUploading] = useState(false)
   const [showcaseUploadingId, setShowcaseUploadingId] = useState("")
   const [syncingYoutube, setSyncingYoutube] = useState(false)
   const [youtubeSummary, setYoutubeSummary] = useState<{ studentCount: number; courseCount: number } | null>(null)
@@ -275,6 +276,29 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
     }
   }
 
+  async function uploadSocialImage(file?: File) {
+    if (!file || !settings) return
+    setSocialImageUploading(true)
+    setError("")
+    setNotice("")
+    try {
+      const form = new FormData()
+      form.set("file", file)
+      form.set("purpose", "social-share")
+      const response = await fetch("/api/admin/site-images", { method: "POST", body: form })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || tr("admin.socialShare.uploadFailed"))
+      updateSettings((current) => ({ ...current, socialShare: { ...current.socialShare, imageUrl: result.url } }))
+      setNotice(tr("admin.socialShare.uploadedSaveToPublish"))
+      feedback.showSuccess()
+    } catch (cause) {
+      setError(tr("admin.socialShare.uploadFailed"))
+      feedback.showError(cause, { fallback: tr("admin.socialShare.uploadFailed") })
+    } finally {
+      setSocialImageUploading(false)
+    }
+  }
+
   async function uploadShowcaseImage(itemId: string, file?: File) {
     if (!file) return
     setShowcaseUploadingId(itemId)
@@ -375,6 +399,38 @@ export function LandingPageEditor({ courses, enrollments }: { courses: ManagedCo
       {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div> : null}
 
       <AdminPublicCommunityEditor settings={settings} courses={courses} updateSettings={updateSettings} />
+
+      <Card className="space-y-5 p-5 sm:p-6">
+        <div>
+          <h3 className="font-bold text-slate-950">{tr("admin.socialShare.title")}</h3>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{tr("admin.socialShare.help")}</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-medium text-slate-700">{tr("admin.socialShare.titleEn")}
+            <input maxLength={200} className={inputClass} value={settings.socialShare.titleEn} onChange={(event) => updateSettings((current) => ({ ...current, socialShare: { ...current.socialShare, titleEn: event.target.value } }))} />
+          </label>
+          <label className="text-sm font-medium text-slate-700">{tr("admin.socialShare.titleBn")}
+            <input maxLength={200} className={inputClass} value={settings.socialShare.titleBn} onChange={(event) => updateSettings((current) => ({ ...current, socialShare: { ...current.socialShare, titleBn: event.target.value } }))} />
+          </label>
+          <label className="text-sm font-medium text-slate-700">{tr("admin.socialShare.descriptionEn")}
+            <textarea maxLength={300} rows={3} className={inputClass} value={settings.socialShare.descriptionEn} onChange={(event) => updateSettings((current) => ({ ...current, socialShare: { ...current.socialShare, descriptionEn: event.target.value } }))} />
+          </label>
+          <label className="text-sm font-medium text-slate-700">{tr("admin.socialShare.descriptionBn")}
+            <textarea maxLength={300} rows={3} className={inputClass} value={settings.socialShare.descriptionBn} onChange={(event) => updateSettings((current) => ({ ...current, socialShare: { ...current.socialShare, descriptionBn: event.target.value } }))} />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <Image src={settings.socialShare.imageUrl || "/social-share.png"} alt={tr("admin.socialShare.previewAlt")} width={1200} height={630} className="aspect-[1200/630] w-full max-w-xl rounded-xl border border-slate-200 bg-slate-50 object-contain" />
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-violet-300 bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-900">
+              <Upload aria-hidden="true" size={16} />{socialImageUploading ? tr("admin.landing.uploading") : settings.socialShare.imageUrl ? tr("admin.socialShare.replaceImage") : tr("admin.socialShare.uploadImage")}
+              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={socialImageUploading} className="sr-only" onChange={(event) => { void uploadSocialImage(event.target.files?.[0]); event.currentTarget.value = "" }} />
+            </label>
+            <Button type="button" variant="outline" onClick={() => updateSettings((current) => ({ ...current, socialShare: { ...defaultLandingPageSettings.socialShare } }))}>{tr("admin.socialShare.resetDefaults")}</Button>
+          </div>
+        </div>
+        <p className="text-xs leading-5 text-slate-500">{tr("admin.socialShare.imageGuidance")}</p>
+      </Card>
 
       <Card className="space-y-4 p-5 sm:p-6">
         <div><h3 className="font-bold text-slate-950">{tr("admin.landing.copyTitle")}</h3><p className="mt-1 text-sm text-slate-500">{tr("admin.landing.copyHelp")}</p></div>

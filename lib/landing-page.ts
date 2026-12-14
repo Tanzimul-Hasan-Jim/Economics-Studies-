@@ -108,6 +108,20 @@ export const landingPageSchema = z.object({
   ).default({}),
   logoUrl: z.string().trim().max(500).default("")
     .refine((value) => !value || /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value), "Upload a valid site logo image."),
+  socialShare: z.object({
+    imageUrl: z.string().trim().max(500).default("")
+      .refine((value) => !value || /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(value), "Upload a valid social preview image."),
+    titleEn: z.string().trim().max(200).default("BD Economics | Learn Economics • Think Beyond"),
+    titleBn: z.string().trim().max(200).default("বিডি ইকোনমিক্স | অর্থনীতি শিখুন, এগিয়ে যান"),
+    descriptionEn: z.string().trim().max(300).default("Economics courses, video lessons, MCQ practice, and books for students in Bangladesh."),
+    descriptionBn: z.string().trim().max(300).default("বাংলাদেশের শিক্ষার্থীদের জন্য অর্থনীতির কোর্স, ভিডিও ক্লাস, MCQ অনুশীলন ও বই।"),
+  }).default({
+    imageUrl: "",
+    titleEn: "BD Economics | Learn Economics • Think Beyond",
+    titleBn: "বিডি ইকোনমিক্স | অর্থনীতি শিখুন, এগিয়ে যান",
+    descriptionEn: "Economics courses, video lessons, MCQ practice, and books for students in Bangladesh.",
+    descriptionBn: "বাংলাদেশের শিক্ষার্থীদের জন্য অর্থনীতির কোর্স, ভিডিও ক্লাস, MCQ অনুশীলন ও বই।",
+  }),
   catalogFilters: z.object({
     showClassFilter: z.boolean().default(true),
     showLevelFilter: z.boolean().default(true),
@@ -215,6 +229,13 @@ export const defaultLandingPageSettings: LandingPageSettings = {
   heroShowcase: { leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems },
   localizedContent: {},
   logoUrl: "",
+  socialShare: {
+    imageUrl: "",
+    titleEn: "BD Economics | Learn Economics • Think Beyond",
+    titleBn: "বিডি ইকোনমিক্স | অর্থনীতি শিখুন, এগিয়ে যান",
+    descriptionEn: "Economics courses, video lessons, MCQ practice, and books for students in Bangladesh.",
+    descriptionBn: "বাংলাদেশের শিক্ষার্থীদের জন্য অর্থনীতির কোর্স, ভিডিও ক্লাস, MCQ অনুশীলন ও বই।",
+  },
   catalogFilters: {
     showClassFilter: true,
     showLevelFilter: true,
