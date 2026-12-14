@@ -7,15 +7,15 @@ import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { resolveLocalizedField } from "@/lib/i18n/types"
 import { absolutePublicUrl } from "@/lib/seo"
+import { getCourseCatalogMetadata } from "@/lib/public-catalog-seo"
+import { demoCourses } from "@/lib/demo-courses"
+import { selectIndexableCourses } from "@/lib/sitemap-policy"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
-  const title = language === "bn"
-    ? "এইচএসসি, এসএসসি, অনার্স ও মাস্টার্স অর্থনীতি কোর্স | BD Economics"
-    : "HSC, SSC, Honours & Masters Economics Courses | BD Economics"
-  const description = language === "bn"
-    ? "বাংলাদেশের শিক্ষার্থীদের জন্য এইচএসসি, এসএসসি, অনার্স ও মাস্টার্স পর্যায়ের অর্থনীতি কোর্স, MCQ অনুশীলন এবং ভিডিও পাঠ খুঁজুন।"
-    : "Explore economics courses for HSC, SSC, Honours and Masters learners in Bangladesh, with MCQ practice and video lessons."
+  const courses = await getPublicCourses()
+  const indexableCourses = selectIndexableCourses(courses, demoCourses)
+  const { title, description } = getCourseCatalogMetadata(indexableCourses, language)
   const url = publicSiteUrl()
   return {
     title: { absolute: title },
@@ -29,6 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CoursesSeoLayout({ children }: { children: React.ReactNode }) {
   const [courses, settings, cookieStore] = await Promise.all([getPublicCourses(), getLandingPageSettings(), cookies()])
   const language = cookieStore.get("economics-language")?.value === "bn" ? "bn" : "en"
+  const indexableCourses = selectIndexableCourses(courses, demoCourses)
   const siteUrl = publicSiteUrl()
   const orgId = `${siteUrl}/#organization`
   const logo = absolutePublicUrl(settings.logoUrl || "/icon.svg", siteUrl)
@@ -42,7 +43,7 @@ export default async function CoursesSeoLayout({ children }: { children: React.R
     ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),
     ...(sameAs.length ? { sameAs } : {}),
   }
-  const courseItems = courses.slice(0, 20)
+  const courseItems = indexableCourses.slice(0, 20)
   const courseList = {
     "@context": "https://schema.org",
     "@type": "ItemList",

@@ -192,7 +192,7 @@ const en = {
   "auth.signupFailed": "Unable to create your account.",
   "catalog.heroBadge": "Courses by class",
   "catalog.heroTitle": "Find the right course for your class",
-  "catalog.heroDescription": "Explore courses for SSC, HSC, Honours, Masters, and more.",
+  "catalog.heroDescription": "Explore published economics courses and lessons for learners in Bangladesh.",
   "catalog.search": "Search courses, books, or subjects",
   "catalog.searching": "Searching",
   "catalog.finding": "Finding courses…",

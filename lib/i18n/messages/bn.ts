@@ -194,7 +194,7 @@ const bn: Record<keyof typeof en, string> = {
   "auth.signupFailed": "অ্যাকাউন্ট তৈরি করা যায়নি।",
   "catalog.heroBadge": "শ্রেণি অনুযায়ী কোর্স",
   "catalog.heroTitle": "আপনার শ্রেণির উপযোগী কোর্স বেছে নিন",
-  "catalog.heroDescription": "SSC, HSC, Honours, Mastersসহ বিভিন্ন শ্রেণির উপযোগী কোর্স খুঁজে নিন।",
+  "catalog.heroDescription": "বাংলাদেশের শিক্ষার্থীদের জন্য প্রকাশিত অর্থনীতি কোর্স ও পাঠ খুঁজে নিন।",
   "catalog.search": "কোর্স, বই বা বিষয় খুঁজুন",
   "catalog.searching": "অনুসন্ধান চলছে",
   "catalog.finding": "কোর্স খোঁজা হচ্ছে…",

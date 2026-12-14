@@ -107,30 +107,17 @@ export default async function CourseDetailPage({ params }: Params) {
     ...(course.instructor ? { instructor: { "@type": "Person", name: course.instructor } } : {}),
     provider: { "@id": organizationId },
   }
-  const videoSchemas = previewLessons.flatMap((lesson) => {
-    const embedUrl = getYouTubeEmbedUrl(lesson.videoUrl ?? "")
-    if (!embedUrl) return []
-    const videoId = new URL(embedUrl).pathname.split("/").at(-1)
-    if (!videoId) return []
-    return [{
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: `${lesson.moduleTitle} — ${lesson.title}`,
-      description: `${lesson.title} · ${course.title}`,
-      thumbnailUrl: [absolutePublicUrl(lesson.thumbnail, siteUrl) ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`],
-      embedUrl,
-      contentUrl: lesson.videoUrl,
-      publisher: { "@id": organizationId },
-    }]
-  })
+  // lesson.releaseAt is an access date, not the original video publication
+  // date. Do not emit Google VideoObject markup without the real uploadDate.
   const breadcrumbs = breadcrumbJsonLd(siteUrl, [
-    { name: "Courses", path: "/courses" },
+    { name: language === "bn" ? "হোম" : "Home", path: "/" },
+    { name: language === "bn" ? "কোর্স" : "Courses", path: "/courses" },
     { name: course.title, path: `/courses/${encodeURIComponent(course.id)}` },
   ])
 
   return (
     <>
-    <StructuredData data={[courseSchema, breadcrumbs, ...videoSchemas]} />
+    <StructuredData data={[courseSchema, breadcrumbs]} />
     <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pt-7">
       <section className="relative isolate mb-7 bg-transparent text-white before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-[#061a2f]">
         <div className="grid items-center gap-5 px-0 py-5 sm:gap-7 sm:py-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)] lg:py-8">

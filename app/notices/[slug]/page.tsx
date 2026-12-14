@@ -32,8 +32,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "article", title, description, url, publishedTime: isoDate(notice.publishedAt ?? notice.createdAt), modifiedTime: isoDate(notice.updatedAt), images: image ? [{ url: image }] : undefined },
-    twitter: { card: image ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
+    openGraph: { type: "article", title, description, url, siteName: "BD Economics", publishedTime: isoDate(notice.publishedAt ?? notice.createdAt), modifiedTime: isoDate(notice.updatedAt), images: [image || `${publicSiteUrl()}/social-share.png`] },
+    twitter: { card: "summary_large_image", title, description, images: [image || `${publicSiteUrl()}/social-share.png`] },
   }
 }
 
@@ -52,6 +52,7 @@ export default async function NoticeDetailPage({ params }: Params) {
   const documents = notice.attachments.filter((attachment) => attachment.kind === "PDF")
   const article = { "@context": "https://schema.org", "@type": "Article", headline: title, description: summary, datePublished: isoDate(publishedAt), dateModified: isoDate(notice.updatedAt), articleSection: categoryName, mainEntityOfPage: `${publicSiteUrl()}/notices/${notice.slug}`, publisher: { "@type": "Organization", name: "BD Economics", url: publicSiteUrl() } }
   const breadcrumbs = breadcrumbJsonLd(publicSiteUrl(), [
+    { name: language === "bn" ? "হোম" : "Home", path: "/" },
     { name: language === "bn" ? "নোটিশ বোর্ড" : "Notices", path: "/notices" },
     { name: title || "Notice", path: `/notices/${notice.slug}` },
   ])
