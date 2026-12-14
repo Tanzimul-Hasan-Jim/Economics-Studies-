@@ -5,7 +5,11 @@ import { publicSiteUrl } from "@/lib/public-site-url"
 import { getPublicCourses } from "@/lib/course-store"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 
-export const revalidate = 300
+// The sitemap depends on live published content. Render it on request so the
+// build never needs production database access and deployments cannot bake a
+// stale or empty catalog into the static sitemap. Store-level caches remain in
+// place for the underlying public data reads.
+export const dynamic = "force-dynamic"
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const root = publicSiteUrl()

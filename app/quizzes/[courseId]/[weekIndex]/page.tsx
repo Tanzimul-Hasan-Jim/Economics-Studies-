@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react"
 
 import { QuizAttemptForm } from "@/components/quiz-attempt-form"
 import { getCurrentUser } from "@/lib/auth"
+
+export const metadata = { robots: { index: false, follow: false, noarchive: true } }
 import { getCourses } from "@/lib/course-store"
 import { getUserEnrollments } from "@/lib/learning"
 

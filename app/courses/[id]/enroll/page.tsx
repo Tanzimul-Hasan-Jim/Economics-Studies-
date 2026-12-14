@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { cookies } from "next/headers"
@@ -14,6 +15,7 @@ import { getPaymentReviewMode, getPaymentSettings, getStudentPaymentRequest } fr
 import { createServerTranslator } from "@/lib/i18n/server"
 
 export const dynamic = "force-dynamic"
+export const metadata: Metadata = { robots: { index: false, follow: false, noarchive: true } }
 
 export default async function EnrollCoursePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ payment?: string }> }) {
   const [{ id }, query] = await Promise.all([params, searchParams])

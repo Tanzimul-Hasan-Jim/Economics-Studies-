@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation"
 
 import { CourseLeaderboard } from "@/components/course-leaderboard"
 import { getCurrentUser } from "@/lib/auth"
+
+export const metadata = { robots: { index: false, follow: false, noarchive: true } }
 import { getCourseLeaderboard } from "@/lib/leaderboard"
 import { getUserEnrollments } from "@/lib/learning"
 

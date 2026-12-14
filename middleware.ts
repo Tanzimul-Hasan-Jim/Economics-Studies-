@@ -44,6 +44,9 @@ export function middleware(request: NextRequest) {
     ? "Content-Security-Policy"
     : "Content-Security-Policy-Report-Only"
   response.headers.set(headerName, policy)
+  if (process.env.VERCEL_ENV === "preview" || ["preview", "staging"].includes(process.env.APP_ENV?.trim().toLowerCase() ?? "")) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")
+  }
   return response
 }
 

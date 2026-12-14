@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { cookies } from "next/headers"
 import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, CheckCircle, Clock, MessageCircle, Play, PlayCircle, Star, Users } from "lucide-react"
@@ -20,8 +21,31 @@ import { getCourseLearningPlan, getCourseLessons } from "@/lib/learning"
 import { getCourseAssignments } from "@/lib/assignment-store"
 import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
 import { createServerTranslator } from "@/lib/i18n/server"
+import { publicSiteUrl } from "@/lib/public-site-url"
+import { absolutePublicUrl, breadcrumbJsonLd } from "@/lib/seo"
+import { StructuredData } from "@/components/structured-data"
 
-export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
+type Params = { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params
+  const course = (await getPublicCourses()).find((item) => item.id === id)
+  if (!course) return { title: "Course not found", robots: { index: false, follow: false } }
+  const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
+  const title = resolveLocalizedField(course.localized?.title, language, course.title, "Economics course")
+  const description = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription || course.description, "")
+  const url = `${publicSiteUrl()}/courses/${encodeURIComponent(course.id)}`
+  const image = absolutePublicUrl(course.image, publicSiteUrl())
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", title: `${title} | BD Economics`, description, url, siteName: "BD Economics", images: image ? [{ url: image, alt: title }] : [`${publicSiteUrl()}/social-share.png`] },
+    twitter: { card: "summary_large_image", title: `${title} | BD Economics`, description, images: image ? [image] : [`${publicSiteUrl()}/social-share.png`] },
+  }
+}
+
+export default async function CourseDetailPage({ params }: Params) {
   const { id } = await params
   const courses = await getPublicCourses()
   const courseRecord = courses.find((item) => item.id === id)
@@ -63,8 +87,45 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   const courseGroupLink = isEnrolledStudent && course.whatsappGroupUrl && isWhatsAppGroupInviteUrl(course.whatsappGroupUrl)
     ? course.whatsappGroupUrl
     : null
+  const siteUrl = publicSiteUrl()
+  const organizationId = `${siteUrl}/#organization`
+  const courseSchema = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: course.title,
+    description: course.shortDescription || course.description,
+    url: `${siteUrl}/courses/${encodeURIComponent(course.id)}`,
+    ...(course.image && absolutePublicUrl(course.image, siteUrl) ? { image: absolutePublicUrl(course.image, siteUrl) } : {}),
+    ...(course.language ? { inLanguage: course.language } : {}),
+    ...(course.studentLevel ? { educationalLevel: course.studentLevel } : {}),
+    ...(course.category ? { about: { "@type": "Thing", name: course.category } } : {}),
+    ...(course.instructor ? { instructor: { "@type": "Person", name: course.instructor } } : {}),
+    provider: { "@id": organizationId },
+  }
+  const videoSchemas = previewLessons.flatMap((lesson) => {
+    const embedUrl = getYouTubeEmbedUrl(lesson.videoUrl ?? "")
+    if (!embedUrl) return []
+    const videoId = new URL(embedUrl).pathname.split("/").at(-1)
+    if (!videoId) return []
+    return [{
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: `${lesson.moduleTitle} — ${lesson.title}`,
+      description: `${lesson.title} · ${course.title}`,
+      thumbnailUrl: [absolutePublicUrl(lesson.thumbnail, siteUrl) ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`],
+      embedUrl,
+      contentUrl: lesson.videoUrl,
+      publisher: { "@id": organizationId },
+    }]
+  })
+  const breadcrumbs = breadcrumbJsonLd(siteUrl, [
+    { name: "Courses", path: "/courses" },
+    { name: course.title, path: `/courses/${encodeURIComponent(course.id)}` },
+  ])
 
   return (
+    <>
+    <StructuredData data={[courseSchema, breadcrumbs, ...videoSchemas]} />
     <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pt-7">
       <section className="relative isolate mb-7 bg-transparent text-white before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-[#061a2f]">
         <div className="grid items-center gap-5 px-0 py-5 sm:gap-7 sm:py-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)] lg:py-8">
@@ -249,6 +310,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         </div>
       </section>
     </div>
+    </>
   )
 }
 

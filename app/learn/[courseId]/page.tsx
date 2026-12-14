@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation"
 import { CoursePlayer } from "@/components/course-player"
 import { CourseReviews } from "@/components/course-reviews"
 import { getCurrentUser } from "@/lib/auth"
+
+export const metadata = { robots: { index: false, follow: false, noarchive: true } }
 import { getCourseLearningPlan, getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import { getCourses, isWhatsAppGroupInviteUrl } from "@/lib/course-store"
 import { getCourseAssignments } from "@/lib/assignment-store"

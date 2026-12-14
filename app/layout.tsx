@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     default: 'BD Economics',
     template: '%s | BD Economics',
   },
-  description: 'Build practical skills in economics, policy, research, and analytics with expert-led learning.',
+  description: 'BD Economics supports learners across Bangladesh with economics courses, video lessons, MCQ practice, books, and study resources.',
   metadataBase: new URL(publicSiteUrl()),
   icons: {
     icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'BD Economics',
     title: 'BD Economics — Learn Economics • Think Beyond',
-    description: 'Learn economics with clear, structured courses and academic resources.',
+    description: 'Learn economics with structured courses, video lessons, practice, books, and academic resources from BD Economics.',
     images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics — Learn Economics • Think Beyond' }],
   },
   twitter: {

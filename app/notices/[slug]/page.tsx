@@ -10,6 +10,8 @@ import { getPublicNoticeBySlug } from "@/lib/general-notice-store"
 import { createServerTranslator } from "@/lib/i18n/server"
 import type { Language } from "@/lib/i18n/types"
 import { publicSiteUrl } from "@/lib/public-site-url"
+import { breadcrumbJsonLd } from "@/lib/seo"
+import { StructuredData } from "@/components/structured-data"
 
 type Params = { params: Promise<{ slug: string }> }
 async function resolveLanguage(): Promise<Language> { return (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en" }
@@ -49,7 +51,10 @@ export default async function NoticeDetailPage({ params }: Params) {
   const images = notice.attachments.filter((attachment) => attachment.kind === "IMAGE")
   const documents = notice.attachments.filter((attachment) => attachment.kind === "PDF")
   const article = { "@context": "https://schema.org", "@type": "Article", headline: title, description: summary, datePublished: isoDate(publishedAt), dateModified: isoDate(notice.updatedAt), articleSection: categoryName, mainEntityOfPage: `${publicSiteUrl()}/notices/${notice.slug}`, publisher: { "@type": "Organization", name: "BD Economics", url: publicSiteUrl() } }
-  const jsonLd = JSON.stringify(article).replace(/</g, "\\u003c")
+  const breadcrumbs = breadcrumbJsonLd(publicSiteUrl(), [
+    { name: language === "bn" ? "নোটিশ বোর্ড" : "Notices", path: "/notices" },
+    { name: title || "Notice", path: `/notices/${notice.slug}` },
+  ])
   return <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Link href="/notices" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-amber-800 hover:text-amber-950 dark:text-amber-300 dark:hover:text-amber-200"><ArrowLeft className="h-4 w-4" />{t("noticeBoard.back")}</Link><GeneralNoticeShareButton /></div>
     <article className="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950">
@@ -66,6 +71,6 @@ export default async function NoticeDetailPage({ params }: Params) {
         {links.length ? <section aria-labelledby="notice-links-heading"><h2 id="notice-links-heading" className="text-lg font-extrabold text-slate-950 dark:text-white">{t("noticeBoard.relatedLinks")}</h2><div className="mt-3 flex flex-wrap gap-3">{links.map((link, index) => <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-slate-100">{language === "bn" ? link.labelBn || link.labelEn : link.labelEn || link.labelBn}<ExternalLink className="h-3.5 w-3.5" /></a>)}</div></section> : null}
       </div>
     </article>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+    <StructuredData data={[article, breadcrumbs]} />
   </main>
 }
