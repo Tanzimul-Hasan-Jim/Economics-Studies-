@@ -63,6 +63,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
   const books = instructorPublishedBooks(profile, settings.books)
   const freeCourses = instructorFreePreviewCourses(courses)
   const canonical = `${publicSiteUrl()}/instructors/${encodeURIComponent(profile.slug)}`
+  const organizationId = `${publicSiteUrl()}/#organization`
   const structured = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
@@ -70,6 +71,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
     url: canonical,
     mainEntity: {
       "@type": "Person",
+      "@id": `${canonical}#person`,
       name: profile.nameEn,
       ...(profile.nameBn ? { alternateName: profile.nameBn } : {}),
       ...(profile.designationEn ? { jobTitle: profile.designationEn } : {}),
@@ -79,6 +81,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
       ...(qualifications ? { hasCredential: qualifications.split(/\r?\n/).map((credential) => ({ "@type": "EducationalOccupationalCredential", credentialCategory: credential.trim() })).filter((credential) => credential.credentialCategory) } : {}),
       ...(expertise.length ? { knowsAbout: expertise } : {}),
       ...(profile.facebookUrl ? { sameAs: [profile.facebookUrl] } : {}),
+      worksFor: { "@id": organizationId },
       ...(profile.contactConsent && profile.email ? { email: profile.email } : {}),
       ...((courses.length || books.length) ? { subjectOf: [
         ...courses.map((course) => ({ "@type": "Course", name: course.title, url: `${publicSiteUrl()}/courses/${encodeURIComponent(course.id)}` })),

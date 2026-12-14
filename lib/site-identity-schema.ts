@@ -26,7 +26,7 @@ export function buildSiteIdentityJsonLd(input: {
   return [
     {
       "@context": "https://schema.org",
-      "@type": "EducationalOrganization",
+      "@type": ["Organization", "EducationalOrganization"],
       "@id": organizationId,
       name: "BD Economics",
       url: input.siteUrl,

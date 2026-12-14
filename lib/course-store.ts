@@ -10,6 +10,7 @@ import { findLiveClassConflict } from "@/lib/instructor-schedule"
 import { hasChangedAttemptedQuiz } from "@/lib/course-curriculum-integrity"
 import { allowDemoContentFallback } from "@/lib/runtime-safety"
 import { revalidateYoutubeCommunityStatistics } from "@/lib/youtube-community-cache"
+import { selectIndexableCourses } from "@/lib/sitemap-policy"
 
 export type LocalizedCourseContent = {
   version: 1
@@ -211,7 +212,12 @@ async function loadPublicCourses() {
   // Cache the published catalog independent of the current clock. Release-time
   // visibility is applied after the cache read so future-published courses do
   // not remain hidden until the long-lived catalog cache expires.
-  const publicCourses = (await getCourses()).filter((course) => course.published !== false)
+  // Apply the same verified content-quality rule used by the sitemap so
+  // unpublished editor instructions and confirmed fixture copies never reach
+  // public catalogs, detail pages, assistant context, or structured metadata.
+  // Admin APIs continue to use getCourses() and retain the source records for
+  // correction and republishing; this does not alter database content.
+  const publicCourses = selectIndexableCourses(await getCourses(), demoCourses)
   if (!publicCourses.length) return []
 
   const reviewSummaries = await prisma.courseReview.groupBy({
@@ -249,7 +255,7 @@ async function loadPublicCourses() {
   return orderCoursesByFeaturedPosition(ratedCourses)
 }
 
-const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v2"], {
+const getCachedPublicCourses = unstable_cache(loadPublicCourses, ["public-course-catalog-v3"], {
   revalidate: 30 * 24 * 60 * 60,
   tags: ["public-courses"],
 })
