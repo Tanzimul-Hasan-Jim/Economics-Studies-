@@ -8,6 +8,8 @@ import type { Language } from "@/lib/i18n/types"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
+import { getLandingPageSettings } from "@/lib/landing-page-store"
+import { buildSocialPreview } from "@/lib/social-share"
 
 export const dynamic = "force-dynamic"
 
@@ -16,14 +18,17 @@ async function language(): Promise<Language> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [lang, page] = await Promise.all([language(), getPublicNotices({ take: 1 })])
+  const [lang, page, settings] = await Promise.all([language(), getPublicNotices({ take: 1 }), getLandingPageSettings()])
   const t = createServerTranslator(lang)
+  const title = t("noticeBoard.pageTitle")
+  const description = t("noticeBoard.pageDescription")
+  const social = buildSocialPreview(settings, lang, { title, description, url: `${publicSiteUrl()}/notices` })
   return {
-    title: { absolute: t("noticeBoard.pageTitle") },
-    description: t("noticeBoard.pageDescription"),
+    title: { absolute: social.title },
+    description: social.description,
     alternates: { canonical: `${publicSiteUrl()}/notices` },
-    openGraph: { type: "website", title: t("noticeBoard.pageTitle"), description: t("noticeBoard.pageDescription"), url: `${publicSiteUrl()}/notices`, siteName: "BD Economics", images: [{ url: `${publicSiteUrl()}/social-share.png`, alt: "BD Economics" }] },
-    twitter: { card: "summary_large_image", title: t("noticeBoard.pageTitle"), description: t("noticeBoard.pageDescription"), images: [`${publicSiteUrl()}/social-share.png`] },
+    openGraph: social.openGraph,
+    twitter: social.twitter,
     ...(page.settings.enabled && page.total > 0 ? {} : { robots: { index: false, follow: true } }),
   }
 }

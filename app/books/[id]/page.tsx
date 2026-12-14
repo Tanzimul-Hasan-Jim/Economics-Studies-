@@ -11,6 +11,7 @@ import { academicLevelLabel, normalizeAcademicLevel } from "@/lib/academic-level
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { absolutePublicUrl, breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
+import { buildSocialPreview } from "@/lib/social-share"
 
 export const dynamic = "force-dynamic"
 
@@ -24,13 +25,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const title = book.title
   const description = book.description || (language === "bn" ? `${book.category} বিষয়ে ${book.title} বইটি দেখুন।` : `Explore ${book.title}, an economics book in ${book.category}.`)
   const url = `${publicSiteUrl()}/books/${encodeURIComponent(book.id)}`
-  const image = absolutePublicUrl(book.image, publicSiteUrl())
+  const social = buildSocialPreview(await getLandingPageSettings(), language, { title: `${title} | BD Economics`, description, url, image: book.image, imageAlt: title })
   return {
-    title,
-    description,
+    title: { absolute: social.title },
+    description: social.description,
     alternates: { canonical: url },
-    openGraph: { type: "website", title: `${title} | BD Economics`, description, url, siteName: "BD Economics", images: image ? [{ url: image, alt: title }] : [`${publicSiteUrl()}/social-share.png`] },
-    twitter: { card: "summary_large_image", title: `${title} | BD Economics`, description, images: image ? [image] : [`${publicSiteUrl()}/social-share.png`] },
+    openGraph: social.openGraph,
+    twitter: social.twitter,
   }
 }
 

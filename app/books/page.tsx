@@ -10,6 +10,7 @@ import { allowDemoContentFallback } from "@/lib/runtime-safety"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { absolutePublicUrl, breadcrumbJsonLd } from "@/lib/seo"
 import { getBookCatalogMetadata } from "@/lib/public-catalog-seo"
+import { buildSocialPreview } from "@/lib/social-share"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -17,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const books = settings.books.filter((book) => book.published)
   const { title, description } = getBookCatalogMetadata(books, language)
   const url = `${publicSiteUrl()}/books`
-  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [`${publicSiteUrl()}/social-share.png`] }, twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] } }
+  const social = buildSocialPreview(settings, language, { title, description, url })
+  return { title: { absolute: social.title }, description: social.description, alternates: { canonical: url }, openGraph: social.openGraph, twitter: social.twitter }
 }
 
 export const dynamic = "force-dynamic"

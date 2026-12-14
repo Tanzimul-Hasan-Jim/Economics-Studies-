@@ -12,6 +12,7 @@ import { demoCourses } from "@/lib/demo-courses"
 import { selectIndexableCourses } from "@/lib/sitemap-policy"
 import { buildSiteIdentityJsonLd } from "@/lib/site-identity-schema"
 import { publicFacebookCommunity } from "@/lib/public-community"
+import { buildSocialPreview } from "@/lib/social-share"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -19,12 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const indexableCourses = selectIndexableCourses(courses, demoCourses)
   const { title, description } = getCourseCatalogMetadata(indexableCourses, language)
   const url = publicSiteUrl()
+  const social = buildSocialPreview(await getLandingPageSettings(), language, { title, description, url })
   return {
-    title: { absolute: title },
-    description,
+    title: { absolute: social.title },
+    description: social.description,
     alternates: { canonical: url },
-    openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [{ url: `${publicSiteUrl()}/social-share.png`, width: 1200, height: 630, alt: "BD Economics" }] },
-    twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] },
+    openGraph: social.openGraph,
+    twitter: social.twitter,
   }
 }
 

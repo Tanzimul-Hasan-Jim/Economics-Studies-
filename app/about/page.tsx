@@ -8,6 +8,7 @@ import { publicSiteUrl } from "@/lib/public-site-url"
 import { breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
 import { publicFacebookCommunity, publicInstructorProfiles } from "@/lib/public-community"
+import { buildSocialPreview } from "@/lib/social-share"
 
 export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
@@ -16,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "বাংলাদেশে শিক্ষার্থীদের জন্য অর্থনীতি শিক্ষা, আমাদের লক্ষ্য এবং শেখার পদ্ধতি সম্পর্কে জানুন।"
     : "Learn about BD Economics, our mission, and how we support economics learners across Bangladesh."
   const url = `${publicSiteUrl()}/about`
-  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [{ url: `${publicSiteUrl()}/social-share.png`, alt: "BD Economics" }] }, twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] } }
+  const social = buildSocialPreview(await getLandingPageSettings(), language, { title, description, url })
+  return { title: { absolute: social.title }, description: social.description, alternates: { canonical: url }, openGraph: social.openGraph, twitter: social.twitter }
 }
 
 export const dynamic = "force-dynamic"
