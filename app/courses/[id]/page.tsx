@@ -28,6 +28,7 @@ import { demoCourses } from "@/lib/demo-courses"
 import { isKnownSyntheticCourse } from "@/lib/sitemap-policy"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { buildSocialPreview } from "@/lib/social-share"
+import { publicRealInstructorProfiles } from "@/lib/public-community"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -82,13 +83,17 @@ export default async function CourseDetailPage({ params }: Params) {
     .slice(0, 2)
   const previewEmbedUrl = previewLessons[0] ? getYouTubeEmbedUrl(previewLessons[0].videoUrl ?? "") : null
   const previewVideoId = previewEmbedUrl ? new URL(previewEmbedUrl).pathname.split("/").at(-1) : undefined
-  const [enrolledCount, currentUser, routineWeeks, routineLessons, routineAssignments] = await Promise.all([
+  const [enrolledCount, currentUser, routineWeeks, routineLessons, routineAssignments, landingSettings] = await Promise.all([
     getCourseEnrollmentCount(course.id),
     getCurrentUser(),
     getCourseLearningPlan(course.id),
     getCourseLessons(course.id, true),
     getCourseAssignments(course.id),
+    getLandingPageSettings(),
   ])
+  const associatedInstructor = landingSettings.instructorsEnabled
+    ? publicRealInstructorProfiles(landingSettings.instructors).find((profile) => profile.courseIds.includes(course.id)) ?? null
+    : null
   const isEnrolledStudent = currentUser?.role === "STUDENT" &&
     (await getUserEnrollments(currentUser.id)).some((enrollment) => enrollment.courseId === course.id)
   const courseGroupLink = isEnrolledStudent && course.whatsappGroupUrl && isWhatsAppGroupInviteUrl(course.whatsappGroupUrl)
@@ -132,6 +137,7 @@ export default async function CourseDetailPage({ params }: Params) {
             </div>
             <h1 className="text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">{course.title}</h1>
             <p className="mt-3 max-w-2xl whitespace-pre-line text-[13px] leading-5 text-slate-300 sm:text-sm sm:leading-6">{course.description}</p>
+            {associatedInstructor ? <p className="mt-2 text-sm text-slate-300">{language === "bn" ? "শিক্ষক" : "Instructor"}: <Link className="font-semibold text-amber-200 underline decoration-amber-400/60 underline-offset-4 hover:text-amber-100" href={`/instructors/${encodeURIComponent(associatedInstructor.slug)}`}>{language === "bn" && associatedInstructor.nameBn ? associatedInstructor.nameBn : associatedInstructor.nameEn}</Link></p> : null}
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-300 sm:text-sm">
               <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4" /> {course.duration}</span>
               <span className="inline-flex items-center gap-2"><Users className="h-4 w-4" /> {t("course.learnersEnrolled", { count: enrolledCount.toLocaleString(language === "bn" ? "bn-BD" : "en-BD") })}</span>

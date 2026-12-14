@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     siteUrl: publicSiteUrl(),
     logoUrl: logoUrl || '/icon.svg',
     youtubeUrls: settings.youtubeCommunity?.enabled ? settings.youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
-    facebookUrls: publicFacebookCommunity(settings.facebookCommunity).map((entry) => entry.url),
+    facebookUrls: publicFacebookCommunity(settings.facebookCommunity).filter((entry) => !entry.demo && entry.type === 'PAGE' && entry.officiallyVerified).map((entry) => entry.url),
   });
   const themeStyle = {
     '--site-primary': colors.primary,

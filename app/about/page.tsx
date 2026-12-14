@@ -30,5 +30,5 @@ export default async function AboutPage() {
     { name: isBengali ? "হোম" : "Home", path: "/" },
     { name: isBengali ? "আমাদের সম্পর্কে" : "About", path: "/about" },
   ])
-  return <><StructuredData data={breadcrumbs} /><AboutPageView about={landing.about} noticeBoard={noticeBoard} instructors={landing.instructorsEnabled ? publicInstructorProfiles(landing.instructors) : []} facebookCommunity={landing.facebookCommunityEnabled ? publicFacebookCommunity(landing.facebookCommunity) : []} /></>
+  return <><StructuredData data={breadcrumbs} /><AboutPageView about={landing.about} noticeBoard={noticeBoard} instructors={landing.instructorsEnabled ? publicInstructorProfiles(landing.instructors) : []} facebookCommunity={landing.facebookCommunityEnabled ? publicFacebookCommunity(landing.facebookCommunity) : []} communityCopy={landing} /></>
 }

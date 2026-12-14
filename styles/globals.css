@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes instructor-spotlight-enter {
+  from { opacity: 0; transform: translateX(0.5rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.community-instructor-slide { animation: instructor-spotlight-enter 420ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .community-instructor-slide { animation: none; }
+}
+
 @keyframes about-rise-in {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1029,3 +1040,15 @@ html.dark .site-header .site-brand__tagline { color: #d2d9e2 !important; }
 html.dark .site-catalog .course-filter-glass { border-color: #334155 !important; background: #111d2b !important; }
 html.dark .site-catalog .course-card { border-color: #334155; background: #111d2b; }
 html.dark .site-catalog .course-card:hover { border-color: #b99142; }
+@keyframes instructor-spotlight-enter {
+  from { opacity: 0; transform: translateX(0.5rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.community-instructor-slide {
+  animation: instructor-spotlight-enter 420ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-instructor-slide { animation: none; }
+}

@@ -3,13 +3,15 @@ import Image from "next/image"
 import Link from "next/link"
 import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
-import { BookOpen, Facebook, GraduationCap, Mail, MessageCircle, PlayCircle } from "lucide-react"
+import { BookOpen, Facebook, GraduationCap, Linkedin, Mail, MessageCircle, PlayCircle, Youtube } from "lucide-react"
 import { StructuredData } from "@/components/structured-data"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { getPublicCourses } from "@/lib/course-store"
-import { instructorFreePreviewCourses, instructorPublishedBooks, instructorPublishedCourses, publicInstructorProfiles } from "@/lib/public-community"
+import { instructorFreePreviewCourses, instructorPublishedBooks, instructorPublishedCourses, publicRealInstructorProfiles } from "@/lib/public-community"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { buildSocialPreview } from "@/lib/social-share"
+import { ShareProfileButton } from "@/components/share-profile-button"
+import { breadcrumbJsonLd } from "@/lib/seo"
 
 function localized(primary: string, secondary: string, language: "en" | "bn") {
   return language === "bn" ? secondary || primary : primary || secondary
@@ -22,7 +24,7 @@ function listLines(value: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const settings = await getLandingPageSettings()
-  const profile = settings.instructorsEnabled ? publicInstructorProfiles(settings.instructors).find((entry) => entry.slug === slug) ?? null : null
+  const profile = settings.instructorsEnabled ? publicRealInstructorProfiles(settings.instructors).find((entry) => entry.slug === slug) ?? null : null
   if (!profile) notFound()
   const bn = (await cookies()).get("economics-language")?.value === "bn"
   const name = bn ? profile.nameBn || profile.nameEn : profile.nameEn
@@ -46,7 +48,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
   const { slug } = await params
   const [settings, allCourses, cookieStore] = await Promise.all([getLandingPageSettings(), getPublicCourses(), cookies()])
   if (!settings.instructorsEnabled) notFound()
-  const profile = publicInstructorProfiles(settings.instructors).find((item) => item.slug === slug)
+  const profile = publicRealInstructorProfiles(settings.instructors).find((item) => item.slug === slug)
   if (!profile) notFound()
   const language = cookieStore.get("economics-language")?.value === "bn" ? "bn" : "en"
   const bn = language === "bn"
@@ -80,7 +82,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
       ...(institutions ? { alumniOf: institutions.split(/\r?\n/).map((institution) => institution.trim()).filter(Boolean) } : {}),
       ...(qualifications ? { hasCredential: qualifications.split(/\r?\n/).map((credential) => ({ "@type": "EducationalOccupationalCredential", credentialCategory: credential.trim() })).filter((credential) => credential.credentialCategory) } : {}),
       ...(expertise.length ? { knowsAbout: expertise } : {}),
-      ...(profile.facebookUrl ? { sameAs: [profile.facebookUrl] } : {}),
+      ...([profile.facebookUrl, profile.youtubeUrl, profile.linkedInUrl].filter(Boolean).length ? { sameAs: [profile.facebookUrl, profile.youtubeUrl, profile.linkedInUrl].filter(Boolean) } : {}),
       worksFor: { "@id": organizationId },
       ...(profile.contactConsent && profile.email ? { email: profile.email } : {}),
       ...((courses.length || books.length) ? { subjectOf: [
@@ -92,7 +94,7 @@ export default async function InstructorProfilePage({ params }: { params: Promis
   const sectionTitle = (en: string, bnText: string) => bn ? bnText : en
 
   return <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-    <StructuredData data={structured} />
+    <StructuredData data={[structured, breadcrumbJsonLd(publicSiteUrl(), [{ name: bn ? "হোম" : "Home", path: "/" }, { name: bn ? "শিক্ষকবৃন্দ" : "Instructors", path: "/instructors" }, { name, path: `/instructors/${encodeURIComponent(profile.slug)}` }])]} />
     <nav aria-label={bn ? "ব্রেডক্রাম্ব" : "Breadcrumb"} className="mb-6 text-sm text-slate-500"><Link className="hover:text-amber-700" href="/about">{bn ? "পরিচিতি" : "About BD Economics"}</Link><span aria-hidden="true"> / </span><span>{name}</span></nav>
     <article className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="grid sm:grid-cols-[minmax(240px,0.8fr)_1.2fr]">
@@ -107,7 +109,10 @@ export default async function InstructorProfilePage({ params }: { params: Promis
             {profile.facebookUrl ? <a href={profile.facebookUrl} target="_blank" rel="noopener noreferrer" aria-label={`${name} Facebook`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-white"><Facebook className="h-4 w-4" />Facebook</a> : null}
             {profile.email ? <a href={`mailto:${profile.email}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-white"><Mail className="h-4 w-4" />Email</a> : null}
             {profile.whatsappUrl ? <a href={profile.whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-white"><MessageCircle className="h-4 w-4" />WhatsApp</a> : null}
+            {profile.youtubeUrl ? <a href={profile.youtubeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-white"><Youtube className="h-4 w-4" />YouTube</a> : null}
+            {profile.linkedInUrl ? <a href={profile.linkedInUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:text-white"><Linkedin className="h-4 w-4" />LinkedIn</a> : null}
           </div> : null}
+          <div className="mt-4"><ShareProfileButton title={`${name} | BD Economics`} label={sectionTitle("Share Profile", "প্রোফাইল শেয়ার করুন")} copiedLabel={sectionTitle("Link copied", "লিংক কপি হয়েছে")} errorLabel={sectionTitle("Could not share link", "লিংক শেয়ার করা যায়নি")} /></div>
         </div>
       </div>
       <div className="space-y-8 border-t border-slate-100 p-6 dark:border-slate-800 sm:p-9">

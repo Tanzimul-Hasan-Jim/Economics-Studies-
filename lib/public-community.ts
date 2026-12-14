@@ -20,6 +20,14 @@ const facebookUrl = z.string().trim().url().max(500).refine((value) => {
   }
 }, "Use an official HTTPS Facebook URL.")
 
+const optionalSocialUrl = (hosts: string[]) => z.string().trim().max(500).default("").refine((value) => {
+  if (!value) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" && hosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`))
+  } catch { return false }
+})
+
 export const instructorProfileSchema = z.object({
   id: z.string().trim().min(1).max(100),
   slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -45,9 +53,12 @@ export const instructorProfileSchema = z.object({
   bookIds: z.array(z.string().trim().min(1).max(100)).max(200).default([]),
   imageUrl: publicImage,
   facebookUrl: z.string().trim().max(500).default("").refine((value) => !value || facebookUrl.safeParse(value).success),
+  youtubeUrl: optionalSocialUrl(["youtube.com", "youtu.be"]),
+  linkedInUrl: optionalSocialUrl(["linkedin.com"]),
   email: z.string().trim().max(254).default("").refine((value) => !value || z.string().email().safeParse(value).success),
   whatsappUrl: z.string().trim().max(500).default("").refine((value) => !value || /^https:\/\/(?:wa\.me|api\.whatsapp\.com)\//i.test(value)),
   contactConsent: z.boolean().default(false),
+  demo: z.boolean().default(false),
   published: z.boolean().default(false),
   featured: z.boolean().default(false),
   order: z.number().int().min(0).max(10000).default(0),
@@ -68,6 +79,8 @@ export const facebookCommunityEntrySchema = z.object({
   memberCount: z.number().int().min(0).max(1000000000).nullable().default(null),
   statisticsVerifiedAt: z.string().datetime().nullable().default(null),
   isPrivateGroup: z.boolean().default(false),
+  officiallyVerified: z.boolean().default(false),
+  demo: z.boolean().default(false),
   featured: z.boolean().default(false),
   enabled: z.boolean().default(false),
   order: z.number().int().min(0).max(10000).default(0),
@@ -94,12 +107,19 @@ export type InstructorProfile = z.infer<typeof instructorProfileSchema>
 export type FacebookCommunityEntry = z.infer<typeof facebookCommunityEntrySchema>
 
 export function publicInstructorProfiles(profiles: InstructorProfile[]) {
-  return profiles.filter((profile) => profile.published).map((profile) => profile.contactConsent ? profile : {
+  const genuinePublished = profiles.some((profile) => profile.published && !profile.demo)
+  return profiles.filter((profile) => profile.published && (!profile.demo || !genuinePublished)).map((profile) => profile.contactConsent ? profile : {
     ...profile,
     facebookUrl: "",
+    youtubeUrl: "",
+    linkedInUrl: "",
     email: "",
     whatsappUrl: "",
   }).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order)
+}
+
+export function publicRealInstructorProfiles(profiles: InstructorProfile[]) {
+  return publicInstructorProfiles(profiles).filter((profile) => !profile.demo)
 }
 
 type AssociatedCourse = { id: string; published?: boolean; content?: { lessons?: { isPreview?: boolean; videoUrl?: string }[] }[] }
@@ -120,9 +140,15 @@ export function instructorFreePreviewCourses<T extends AssociatedCourse>(courses
 }
 
 export function publicFacebookCommunity(entries: FacebookCommunityEntry[]) {
-  return entries.filter((entry) => entry.enabled && !(entry.type === "GROUP" && entry.isPrivateGroup)).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order).map((entry) => ({
+  const genuinePageExists = entries.some((entry) => entry.enabled && !entry.demo && entry.type === "PAGE")
+  const genuineGroupExists = entries.some((entry) => entry.enabled && !entry.demo && entry.type === "GROUP")
+  return entries.filter((entry) => entry.enabled && !(entry.type === "GROUP" && entry.isPrivateGroup) && (!entry.demo || (entry.type === "PAGE" ? !genuinePageExists : !genuineGroupExists))).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order).map((entry) => ({
     ...entry,
     followerCount: entry.statisticsVerifiedAt && entry.type === "PAGE" ? entry.followerCount : null,
     memberCount: entry.statisticsVerifiedAt && entry.type === "GROUP" && !entry.isPrivateGroup ? entry.memberCount : null,
   }))
+}
+
+export function featuredFacebookPage(entries: FacebookCommunityEntry[]) {
+  return entries.find((entry) => entry.enabled && entry.type === "PAGE" && entry.featured) ?? null
 }

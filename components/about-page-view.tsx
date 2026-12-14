@@ -11,7 +11,7 @@ import { GeneralNoticeBoardSection, type NoticeCardData } from "@/components/gen
 import { PublicInstructorCommunity } from "@/components/public-instructor-community"
 import type { FacebookCommunityEntry, InstructorProfile } from "@/lib/public-community"
 
-export function AboutPageView({ about, noticeBoard, instructors, facebookCommunity }: { about: LandingPageSettings["about"]; noticeBoard: { items: NoticeCardData[]; newIndicatorDays: number } | null; instructors: InstructorProfile[]; facebookCommunity: FacebookCommunityEntry[] }) {
+export function AboutPageView({ about, noticeBoard, instructors, facebookCommunity, communityCopy }: { about: LandingPageSettings["about"]; noticeBoard: { items: NoticeCardData[]; newIndicatorDays: number } | null; instructors: InstructorProfile[]; facebookCommunity: FacebookCommunityEntry[]; communityCopy: Pick<LandingPageSettings, "instructorsIntroEn" | "instructorsIntroBn" | "facebookCommunityIntroEn" | "facebookCommunityIntroBn" | "instructorCarousel"> }) {
   const { language } = useLanguage()
   const bn = language === "bn"
   const posts = about.posts.filter((post) => post.published)
@@ -63,9 +63,9 @@ export function AboutPageView({ about, noticeBoard, instructors, facebookCommuni
           </div>
         </div>
       </RevealSection>
-      {noticeBoard ? <GeneralNoticeBoardSection items={noticeBoard.items} newIndicatorDays={noticeBoard.newIndicatorDays} /> : null}
+      <PublicInstructorCommunity mode="instructors" instructors={instructors} entries={[]} copy={{ ...communityCopy.instructorCarousel, instructorsIntroEn: communityCopy.instructorsIntroEn, instructorsIntroBn: communityCopy.instructorsIntroBn, facebookIntroEn: communityCopy.facebookCommunityIntroEn, facebookIntroBn: communityCopy.facebookCommunityIntroBn }} />
       <YoutubeCommunitySection />
-      <PublicInstructorCommunity instructors={instructors} entries={facebookCommunity} />
+      <PublicInstructorCommunity mode="facebook" instructors={[]} entries={facebookCommunity} copy={{ ...communityCopy.instructorCarousel, instructorsIntroEn: communityCopy.instructorsIntroEn, instructorsIntroBn: communityCopy.instructorsIntroBn, facebookIntroEn: communityCopy.facebookCommunityIntroEn, facebookIntroBn: communityCopy.facebookCommunityIntroBn }} />
       <section className="about-reveal grid gap-4 md:grid-cols-2">
         <article className="about-card rounded-3xl border border-cyan-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200"><Target className="h-5 w-5" /></span>
@@ -82,6 +82,7 @@ export function AboutPageView({ about, noticeBoard, instructors, facebookCommuni
         <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.valuesEyebrow}</p><h2 id="values-heading" className="mt-1 text-2xl font-black text-slate-950 dark:text-white sm:text-3xl">{copy.valuesTitle}</h2></div>
         {about.values.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{about.values.map((value, index) => <article key={value.title} style={{ animationDelay: `${index * 90}ms` }} className="about-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"><h3 className="font-extrabold text-slate-950 dark:text-white">{bn && value.titleBn ? value.titleBn : value.title}</h3><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{bn && value.descriptionBn ? value.descriptionBn : value.description}</p></article>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-slate-500">{copy.valuesEmpty}</p>}
       </section>
+      {noticeBoard ? <GeneralNoticeBoardSection items={noticeBoard.items} newIndicatorDays={noticeBoard.newIndicatorDays} /> : null}
       <section className="about-reveal" aria-labelledby="updates-heading">
         <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.updatesEyebrow}</p><h2 id="updates-heading" className="mt-1 text-2xl font-black text-slate-950 dark:text-white sm:text-3xl">{copy.updatesTitle}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">{copy.updatesDescription}</p></div>
         {posts.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{posts.map((post, index) => <article key={post.id} style={{ animationDelay: `${index * 110}ms` }} className="about-card flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">

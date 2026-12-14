@@ -94,11 +94,13 @@ test("admin settings publish a complete instructor profile and verified communit
     expect(saved.ok(), await saved.text()).toBeTruthy()
 
     await page.goto("/about", { waitUntil: "networkidle" })
-    await expect(page.getByRole("heading", { name: "Meet Our Instructors" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Meet the Minds Behind BD Economics" })).toBeVisible()
     await expect(page.getByText("QA Instructor Profile", { exact: true }).first()).toBeVisible()
-    await expect(page.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", `/instructors/${slug}`)
-    await expect(page.getByRole("heading", { name: "Facebook Community" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "View Full Profile" })).toHaveAttribute("href", `/instructors/${slug}`)
+  await expect(page.getByRole("heading", { name: "Stay Connected. Keep Learning." })).toBeVisible()
     await expect(page.getByText("QA Economics Page", { exact: true })).toBeVisible()
+  await expect(page.getByText("Sample Economics Instructor (DEMO)", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("Demo Official Facebook Page (DEMO)", { exact: true })).toHaveCount(0)
 
     await page.goto(`/instructors/${slug}`, { waitUntil: "networkidle" })
     await expect(page.getByRole("heading", { name: "QA Instructor Profile" })).toBeVisible()
@@ -111,6 +113,9 @@ test("admin settings publish a complete instructor profile and verified communit
     await expect(page.locator('a[href*="facebook.com/qa-instructor"]')).toHaveCount(0)
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/instructors/${slug}$`))
     await expect(page.locator('script[type="application/ld+json"]')).toContainText('"@type":"ProfilePage"')
+
+    await page.goto("/books/qa-book-hsc", { waitUntil: "networkidle" })
+    await expect(page.getByRole("link", { name: /Meet the instructor associated with this book/ })).toHaveAttribute("href", `/instructors/${slug}`)
 
     const permitted = await save({ ...draft, instructors: draft.instructors.map((item: { id: string }) => item.id === instructor.id ? { ...item, contactConsent: true } : item) })
     expect(permitted.ok(), await permitted.text()).toBeTruthy()

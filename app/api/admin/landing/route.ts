@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
 import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
-import { publicFacebookCommunity, publicInstructorProfiles } from "@/lib/public-community"
+import { publicFacebookCommunity, publicRealInstructorProfiles } from "@/lib/public-community"
 import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
@@ -46,6 +46,7 @@ export async function PUT(request: Request) {
   revalidatePath("/books/[id]", "page")
   revalidatePath("/courses/[id]", "page")
   revalidatePath("/instructors/[slug]", "page")
+  revalidatePath("/instructors")
   revalidatePath("/notices/[slug]", "page")
   revalidatePath("/about")
   revalidatePath("/assistant")
@@ -53,12 +54,13 @@ export async function PUT(request: Request) {
   revalidatePath("/api/catalog-settings")
   const next = parsed.data
   const urls = new Set<string>()
-  const oldInstructors = new Map(publicInstructorProfiles(current.instructors).map((profile) => [profile.slug, profile]))
-  const nextInstructors = new Map(publicInstructorProfiles(next.instructors).map((profile) => [profile.slug, profile]))
+  const oldInstructors = new Map(publicRealInstructorProfiles(current.instructors).map((profile) => [profile.slug, profile]))
+  const nextInstructors = new Map(publicRealInstructorProfiles(next.instructors).map((profile) => [profile.slug, profile]))
   const changedInstructorSlugs = [...new Set([...oldInstructors.keys(), ...nextInstructors.keys()])]
     .filter((slug) => JSON.stringify(oldInstructors.get(slug)) !== JSON.stringify(nextInstructors.get(slug)))
   if (changedInstructorSlugs.length) {
     urls.add("/about")
+    urls.add("/instructors")
     for (const slug of changedInstructorSlugs) {
       const path = `/instructors/${encodeURIComponent(slug)}`
       urls.add(path)
@@ -67,6 +69,11 @@ export async function PUT(request: Request) {
   }
   if (JSON.stringify(current.about) !== JSON.stringify(next.about)
     || current.instructorsEnabled !== next.instructorsEnabled
+    || current.instructorsIntroEn !== next.instructorsIntroEn
+    || current.instructorsIntroBn !== next.instructorsIntroBn
+    || JSON.stringify(current.instructorCarousel) !== JSON.stringify(next.instructorCarousel)
+    || current.facebookCommunityIntroEn !== next.facebookCommunityIntroEn
+    || current.facebookCommunityIntroBn !== next.facebookCommunityIntroBn
     || current.facebookCommunityEnabled !== next.facebookCommunityEnabled
     || JSON.stringify(publicFacebookCommunity(current.facebookCommunity)) !== JSON.stringify(publicFacebookCommunity(next.facebookCommunity))
     || JSON.stringify(current.youtubeCommunity) !== JSON.stringify(next.youtubeCommunity)) urls.add("/about")

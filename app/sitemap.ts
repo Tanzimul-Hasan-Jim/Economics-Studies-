@@ -6,7 +6,7 @@ import { getPublicCourses } from "@/lib/course-store"
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { demoCourses } from "@/lib/demo-courses"
 import { selectIndexableCourses, validSitemapLastModified } from "@/lib/sitemap-policy"
-import { publicInstructorProfiles } from "@/lib/public-community"
+import { publicRealInstructorProfiles } from "@/lib/public-community"
 
 // The sitemap depends on live published content. Render it on request so the
 // build never needs production database access and deployments cannot bake a
@@ -25,9 +25,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ])
   const courses = selectIndexableCourses(allCourses, demoCourses)
   const publicBooks = landingData.books.filter((book) => book.published)
-  const instructors = landingData.instructorsEnabled ? publicInstructorProfiles(landingData.instructors) : []
+  const instructors = landingData.instructorsEnabled ? publicRealInstructorProfiles(landingData.instructors) : []
   return [
-    ...staticPages.map((path) => ({ url: `${root}${path}`, changeFrequency: "weekly" as const, priority: path === "/" ? 1 : 0.7 })),
+    ...[...staticPages, ...(instructors.length ? ["/instructors"] : [])].map((path) => ({ url: `${root}${path}`, changeFrequency: "weekly" as const, priority: path === "/" ? 1 : 0.7 })),
     ...(notices.length > 0 ? [{ url: `${root}/notices`, changeFrequency: "weekly" as const, priority: 0.7 }] : []),
     ...courses.map((course) => ({ url: `${root}/courses/${encodeURIComponent(course.id)}`, lastModified: validSitemapLastModified(course.artworkVersion), changeFrequency: "weekly" as const, priority: 0.8 })),
     // Books are nested in one settings row, whose timestamp cannot identify

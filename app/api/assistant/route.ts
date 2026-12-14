@@ -17,7 +17,7 @@ import { getAssistantContextNeeds } from "@/lib/assistant-context-policy"
 import { assistantLanguageInstruction, resolveAssistantLanguage } from "@/lib/assistant-language"
 import { getAssistantApiKey, getAssistantModel } from "@/lib/assistant-runtime"
 import { buildAssistantBrandIdentityAnswer, isHistoricalBrandChannelQuestion } from "@/lib/assistant-brand-identity"
-import { publicFacebookCommunity, publicInstructorProfiles } from "@/lib/public-community"
+import { publicFacebookCommunity, publicRealInstructorProfiles } from "@/lib/public-community"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -142,8 +142,8 @@ async function getStudyContext(userId: string | undefined, role: "STUDENT" | "AD
       localizedContent: landingPage.localizedContent,
       showcase: [...showcaseItems, ...rightItems].map((item) => ({ category: item.category, title: item.title, description: item.description, actionLabel: item.actionLabel, actionUrl: item.actionUrl })),
       youtubeCommunity: landingPage.youtubeCommunity.channels.filter((channel) => channel.enabled).map(({ name, url }) => ({ name, url })),
-      instructors: landingPage.instructorsEnabled ? publicInstructorProfiles(landingPage.instructors).map((instructor) => ({ name: instructor.nameEn, nameBn: instructor.nameBn, designation: instructor.designationEn, designationBn: instructor.designationBn, statement: instructor.statementEn, statementBn: instructor.statementBn, profileUrl: `/instructors/${encodeURIComponent(instructor.slug)}`, facebookUrl: instructor.facebookUrl || null, email: instructor.email || null, whatsappUrl: instructor.whatsappUrl || null })) : [],
-      facebookCommunity: landingPage.facebookCommunityEnabled ? publicFacebookCommunity(landingPage.facebookCommunity).map((entry) => ({ type: entry.type, name: entry.nameEn, nameBn: entry.nameBn, description: entry.descriptionEn, descriptionBn: entry.descriptionBn, url: entry.url, followerCount: entry.followerCount, memberCount: entry.memberCount })) : [],
+      instructors: landingPage.instructorsEnabled ? publicRealInstructorProfiles(landingPage.instructors).map((instructor) => ({ name: instructor.nameEn, nameBn: instructor.nameBn, designation: instructor.designationEn, designationBn: instructor.designationBn, statement: instructor.statementEn, statementBn: instructor.statementBn, profileUrl: `/instructors/${encodeURIComponent(instructor.slug)}`, facebookUrl: instructor.facebookUrl || null, email: instructor.email || null, whatsappUrl: instructor.whatsappUrl || null })) : [],
+      facebookCommunity: landingPage.facebookCommunityEnabled ? publicFacebookCommunity(landingPage.facebookCommunity).filter((entry) => !entry.demo).map((entry) => ({ type: entry.type, name: entry.nameEn, nameBn: entry.nameBn, description: entry.descriptionEn, descriptionBn: entry.descriptionBn, url: entry.url })) : [],
     }
   })() : undefined
   return {
