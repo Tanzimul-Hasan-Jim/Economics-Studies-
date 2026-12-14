@@ -1,5 +1,5 @@
 import crypto from "crypto"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { z } from "zod"
 import { isGoogleDriveImageShareLink } from "@/lib/google-drive"
 
@@ -13,6 +13,7 @@ import { getCourseCalendarDayGap, getCourseDurationWeeksBetween } from "@/lib/co
 import { parseGoogleDriveFileId, verifyPublicDriveFile } from "@/lib/google-drive"
 import { formatLiveClassConflict, normalizeRoutineTimeRange, routineScheduleChanged, shouldValidateRoutineTimeRange } from "@/lib/instructor-schedule"
 import { synchronizeCourseText } from "@/lib/course-text"
+import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
 
@@ -253,6 +254,7 @@ export async function POST(request: Request) {
   } catch (error) {
     notificationWarning = error instanceof Error ? error.message : "Course saved, but email notifications failed."
   }
+  if (course.published) after(() => submitIndexNowUrls(["/", `/courses/${encodeURIComponent(course.id)}`]))
   return NextResponse.json({ ...course, notificationWarning, copiedAssignmentCount: saved.copiedAssignmentCount }, { status: 201 })
 }
 
@@ -322,6 +324,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     notificationWarning = error instanceof Error ? error.message : "Course saved, but email notifications failed."
   }
+  if (existing.published || allCourses[index].published) after(() => submitIndexNowUrls(["/", `/courses/${encodeURIComponent(existing.id)}`]))
   return NextResponse.json({ ...allCourses[index], notificationWarning })
 }
 
@@ -333,8 +336,10 @@ export async function DELETE(request: Request) {
   const { searchParams } = new URL(request.url)
   const id = searchParams.get("id")
   if (!id) return NextResponse.json({ error: "Course id is required." }, { status: 400 })
-  if (!(await getCourses()).some((course) => course.id === id && course.ownerId === user.id)) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  const existing = (await getCourses()).find((course) => course.id === id && course.ownerId === user.id)
+  if (!existing) return NextResponse.json({ error: "Course not found." }, { status: 404 })
   const deleted = await deleteOwnedCourse(id, user.id)
   if (!deleted) return NextResponse.json({ error: "Course not found." }, { status: 404 })
+  if (existing.published) after(() => submitIndexNowUrls(["/", `/courses/${encodeURIComponent(existing.id)}`]))
   return NextResponse.json({ success: true })
 }

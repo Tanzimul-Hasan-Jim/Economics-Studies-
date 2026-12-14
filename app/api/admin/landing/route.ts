@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/auth"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
 import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
+import { publicFacebookCommunity, publicInstructorProfiles } from "@/lib/public-community"
+import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
 
@@ -30,6 +32,7 @@ export async function PUT(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid landing page settings.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   }
+  const current = await getLandingPageSettings()
 
   try {
     await saveLandingPageSettings(parsed.data)
@@ -42,5 +45,25 @@ export async function PUT(request: Request) {
   revalidatePath("/books")
   revalidatePath("/books/[id]", "page")
   revalidatePath("/api/catalog-settings")
+  const next = parsed.data
+  const urls = new Set<string>()
+  const oldInstructors = new Map(publicInstructorProfiles(current.instructors).map((profile) => [profile.slug, profile]))
+  const nextInstructors = new Map(publicInstructorProfiles(next.instructors).map((profile) => [profile.slug, profile]))
+  const changedInstructorSlugs = [...new Set([...oldInstructors.keys(), ...nextInstructors.keys()])]
+    .filter((slug) => JSON.stringify(oldInstructors.get(slug)) !== JSON.stringify(nextInstructors.get(slug)))
+  if (changedInstructorSlugs.length) {
+    urls.add("/about")
+    for (const slug of changedInstructorSlugs) urls.add(`/instructors/${encodeURIComponent(slug)}`)
+  }
+  if (JSON.stringify(current.about) !== JSON.stringify(next.about)
+    || current.instructorsEnabled !== next.instructorsEnabled
+    || current.facebookCommunityEnabled !== next.facebookCommunityEnabled
+    || JSON.stringify(publicFacebookCommunity(current.facebookCommunity)) !== JSON.stringify(publicFacebookCommunity(next.facebookCommunity))
+    || JSON.stringify(current.youtubeCommunity) !== JSON.stringify(next.youtubeCommunity)) urls.add("/about")
+  if (current.logoUrl !== next.logoUrl) {
+    urls.add("/")
+    urls.add("/about")
+  }
+  if (urls.size) after(() => submitIndexNowUrls([...urls]))
   return NextResponse.json(parsed.data)
 }

@@ -1,12 +1,13 @@
 import crypto from "node:crypto"
 import { Prisma } from "@prisma/client"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
 import { generalNoticeInputSchema } from "@/lib/general-notices"
 import { getAdminNoticePage, invalidateGeneralNotices } from "@/lib/general-notice-store"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { prisma } from "@/lib/prisma"
+import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
 
@@ -71,6 +72,9 @@ export async function POST(request: Request) {
       return created
     })
     invalidateGeneralNotices()
+    if (notice.status === "PUBLISHED" && (!notice.scheduledAt || notice.scheduledAt <= now)) {
+      after(() => submitIndexNowUrls(["/notices", `/notices/${encodeURIComponent(notice.slug)}`]))
+    }
     return NextResponse.json({ notice }, { status: 201 })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ error: "A notice with this URL already exists. Try saving again." }, { status: 409 })

@@ -23,18 +23,18 @@ export function getCourseCatalogMetadata(courses: readonly { studentLevel: strin
 
   if (language === "bn") {
     return {
-      title: levelText ? `${levelText} অর্থনীতি কোর্স | BD Economics` : "বাংলাদেশে অর্থনীতি কোর্স | BD Economics",
+      title: levelText ? `BD Economics | ${levelText} অর্থনীতি কোর্স` : "BD Economics | বাংলাদেশে অর্থনীতি শিক্ষা",
       description: levelText
-        ? `বাংলাদেশের ${levelText} শিক্ষার্থীদের জন্য প্রকাশিত অর্থনীতি কোর্সের পাঠ, কোর্সের বিবরণ ও ভর্তি-তথ্য দেখুন।`
-        : "বাংলাদেশে অর্থনীতি শেখার জন্য প্রকাশিত কোর্স, পাঠ্যক্রম ও ভর্তি-তথ্য দেখুন।",
+        ? `BD Economics বাংলাদেশের ${levelText} শিক্ষার্থীদের জন্য অর্থনীতি শেখার অনলাইন প্ল্যাটফর্ম। প্রকাশিত কোর্স, পাঠ, অনুশীলন ও ভর্তির তথ্য দেখুন।`
+        : "BD Economics বাংলাদেশের শিক্ষার্থীদের জন্য অর্থনীতি শেখার অনলাইন প্ল্যাটফর্ম—কোর্স, ভিডিও পাঠ, MCQ অনুশীলন ও বই দেখুন।",
     }
   }
 
   return {
-    title: levelText ? `${levelText} Economics Courses | BD Economics` : "Economics Courses in Bangladesh | BD Economics",
+    title: levelText ? `BD Economics | ${levelText} Economics Courses` : "BD Economics | Economics Courses in Bangladesh",
     description: levelText
-      ? `Browse published economics courses for ${levelText} learners in Bangladesh. Review course outlines, lessons and enrollment details.`
-      : "Browse published economics courses in Bangladesh, with course outlines, lessons and enrollment details.",
+      ? `BD Economics is an online economics learning platform for ${levelText} students in Bangladesh. Browse published courses, video lessons, practice and enrollment details.`
+      : "BD Economics is an economics learning platform for students in Bangladesh, with published courses, video lessons, MCQ practice, books and study resources.",
   }
 }
 

@@ -3,7 +3,6 @@ import { cookies } from "next/headers"
 
 import { StructuredData } from "@/components/structured-data"
 import { getPublicCourses } from "@/lib/course-store"
-import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { resolveLocalizedField } from "@/lib/i18n/types"
 import { absolutePublicUrl } from "@/lib/seo"
@@ -27,22 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CoursesSeoLayout({ children }: { children: React.ReactNode }) {
-  const [courses, settings, cookieStore] = await Promise.all([getPublicCourses(), getLandingPageSettings(), cookies()])
+  const [courses, cookieStore] = await Promise.all([getPublicCourses(), cookies()])
   const language = cookieStore.get("economics-language")?.value === "bn" ? "bn" : "en"
   const indexableCourses = selectIndexableCourses(courses, demoCourses)
   const siteUrl = publicSiteUrl()
   const orgId = `${siteUrl}/#organization`
-  const logo = absolutePublicUrl(settings.logoUrl || "/icon.svg", siteUrl)
-  const sameAs = settings.youtubeCommunity?.channels.filter((channel) => channel.enabled).map((channel) => channel.url) ?? []
-  const organization = {
-    "@type": "Organization",
-    "@id": orgId,
-    name: "BD Economics",
-    alternateName: "Economics Studies",
-    url: siteUrl,
-    ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),
-    ...(sameAs.length ? { sameAs } : {}),
-  }
   const courseItems = indexableCourses.slice(0, 20)
   const courseList = {
     "@context": "https://schema.org",
@@ -61,19 +49,8 @@ export default async function CoursesSeoLayout({ children }: { children: React.R
       },
     })),
   }
-  const website = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "@id": `${siteUrl}/#website`,
-    name: "BD Economics",
-    alternateName: "Economics Studies",
-    url: siteUrl,
-    inLanguage: ["en-BD", "bn-BD"],
-    publisher: { "@id": orgId },
-  }
-
   return <>
-    <StructuredData data={[{ "@context": "https://schema.org", ...organization }, website, courseList]} />
+    <StructuredData data={courseList} />
     <noscript>
       <section className="mx-auto max-w-6xl px-4 py-6" aria-label={language === "bn" ? "প্রকাশিত কোর্স" : "Published courses"}>
         <h1>{language === "bn" ? "বাংলাদেশে অর্থনীতি শেখার কোর্স" : "Economics courses for learners in Bangladesh"}</h1>

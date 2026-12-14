@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth"
 import { generalNoticeInputSchema } from "@/lib/general-notices"
@@ -8,6 +8,7 @@ import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
 import { deleteStoredObject } from "@/lib/object-storage"
 import { prisma } from "@/lib/prisma"
 import { removeStoredAsset } from "@/lib/stored-assets"
+import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
 
@@ -68,6 +69,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     })
     await cleanOrphanedNoticeFiles(existing.attachments.map((attachment) => attachment.storageKey).filter((key): key is string => Boolean(key)), input.attachments.map((attachment) => `general-notices/${attachment.url.split("/").at(-1)}`))
     invalidateGeneralNotices()
+    const visibleBefore = existing.status === "PUBLISHED" && (!existing.scheduledAt || existing.scheduledAt <= now) && (!existing.expiresAt || existing.expiresAt > now)
+    const visibleAfter = input.status === "PUBLISHED" && (!scheduledAt || scheduledAt <= now) && (!input.expiresAt || new Date(input.expiresAt) > now)
+    if (visibleBefore || visibleAfter) after(() => submitIndexNowUrls(["/notices", `/notices/${encodeURIComponent(existing.slug)}`]))
     return NextResponse.json({ success: true })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return NextResponse.json({ error: "Notice not found." }, { status: 404 })
@@ -85,9 +89,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: error.message }, { status: error.status })
   }
   if (!/^[0-9a-f-]{36}$/i.test(id) || typeof body.value !== "object" || body.value === null || (body.value as { action?: string }).action !== "archive") return NextResponse.json({ error: "Choose a valid archive action." }, { status: 400 })
+  const existing = await prisma.generalNotice.findUnique({ where: { id }, select: { slug: true, status: true } })
+  if (!existing) return NextResponse.json({ error: "Notice not found." }, { status: 404 })
   const result = await prisma.generalNotice.updateMany({ where: { id }, data: { status: "ARCHIVED", isPinned: false } })
   if (!result.count) return NextResponse.json({ error: "Notice not found." }, { status: 404 })
   invalidateGeneralNotices()
+  if (existing.status === "PUBLISHED") after(() => submitIndexNowUrls(["/notices", `/notices/${encodeURIComponent(existing.slug)}`]))
   return NextResponse.json({ success: true })
 }
 
@@ -101,6 +108,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   await prisma.generalNotice.delete({ where: { id } })
   await cleanOrphanedNoticeFiles(existing.attachments.map((attachment) => attachment.storageKey).filter((key): key is string => Boolean(key)))
   invalidateGeneralNotices()
+  if (existing.status === "PUBLISHED") after(() => submitIndexNowUrls(["/notices", `/notices/${encodeURIComponent(existing.slug)}`]))
   return NextResponse.json({ success: true })
 }
 

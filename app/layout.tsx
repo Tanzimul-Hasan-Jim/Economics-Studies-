@@ -13,13 +13,16 @@ import { LanguageProvider } from '@/components/language-provider';
 import { OperationFeedbackProvider } from '@/components/operation-feedback';
 import type { Language } from '@/lib/i18n/types';
 import { publicSiteUrl } from '@/lib/public-site-url';
+import { buildSiteIdentityJsonLd } from '@/lib/site-identity-schema';
+import { publicFacebookCommunity } from '@/lib/public-community';
+import { StructuredData } from '@/components/structured-data';
 
 export const metadata: Metadata = {
   title: {
     default: 'BD Economics',
     template: '%s | BD Economics',
   },
-  description: 'BD Economics supports learners across Bangladesh with economics courses, video lessons, MCQ practice, books, and study resources.',
+  description: 'BD Economics is a Bangladesh-based economics learning platform for students, with structured courses, video lessons, MCQ practice, books, and study resources.',
   metadataBase: new URL(publicSiteUrl()),
   icons: {
     icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
@@ -28,9 +31,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'BD Economics',
-    title: 'BD Economics — Learn Economics • Think Beyond',
-    description: 'Learn economics with structured courses, video lessons, practice, books, and academic resources from BD Economics.',
-    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics — Learn Economics • Think Beyond' }],
+    title: 'BD Economics | Learn Economics \u2022 Think Beyond',
+    description: 'Economics courses, video lessons, MCQ practice, and books for students in Bangladesh.',
+    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics | Learn Economics \u2022 Think Beyond' }],
   },
   twitter: {
     card: 'summary_large_image',
@@ -45,7 +48,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const requestCsp = (await headers()).get('Content-Security-Policy') ?? '';
   const nonce = requestCsp.match(/'nonce-([^']+)'/)?.[1];
   const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
-  const { colors, logoUrl, footer } = await getLandingPageSettings();
+  const settings = await getLandingPageSettings();
+  const { colors, logoUrl, footer } = settings;
+  const siteIdentity = buildSiteIdentityJsonLd({
+    siteUrl: publicSiteUrl(),
+    logoUrl: logoUrl || '/icon.svg',
+    youtubeUrls: settings.youtubeCommunity.enabled ? settings.youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
+    facebookUrls: publicFacebookCommunity(settings.facebookCommunity).map((entry) => entry.url),
+  });
   const themeStyle = {
     '--site-primary': colors.primary,
     '--site-primary-soft': `color-mix(in srgb, ${colors.primary} 10%, white)`,
@@ -82,6 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <LanguageProvider initialLanguage={initialLanguage}>
           <OperationFeedbackProvider>
           <div className="relative min-h-screen overflow-x-clip">
+            <StructuredData data={siteIdentity} />
             <div aria-hidden="true" className="site-page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[42rem]" />
             <SiteHeader logoUrl={logoUrl} />
             <main>{children}</main>

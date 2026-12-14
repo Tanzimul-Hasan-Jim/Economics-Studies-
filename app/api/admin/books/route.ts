@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
 import { isAcademicLevel } from "@/lib/academic-level"
 import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
+import { submitIndexNowUrls } from "@/lib/indexnow"
 
 export const dynamic = "force-dynamic"
 
@@ -46,5 +47,17 @@ export async function PUT(request: Request) {
   revalidatePath("/books")
   revalidatePath("/books/[id]", "page")
   revalidatePath("/api/catalog-settings")
+  const previousById = new Map(current.books.map((book) => [book.id, book]))
+  const nextById = new Map(savedBooks.map((book) => [book.id, book]))
+  const changedIds = new Set([...previousById.keys(), ...nextById.keys()])
+  const changedBooks = [...changedIds].filter((id) => JSON.stringify(previousById.get(id)) !== JSON.stringify(nextById.get(id)))
+  if (changedBooks.length > 0) {
+    const urls = ["/books", ...changedBooks.flatMap((id) => {
+      const oldBook = previousById.get(id)
+      const newBook = nextById.get(id)
+      return oldBook?.published || newBook?.published ? [`/books/${encodeURIComponent(id)}`] : []
+    })]
+    after(() => submitIndexNowUrls(urls))
+  }
   return NextResponse.json({ books: savedBooks.map((book) => ({ ...book, needsAcademicLevelReview: !isAcademicLevel(book.level) })) })
 }
