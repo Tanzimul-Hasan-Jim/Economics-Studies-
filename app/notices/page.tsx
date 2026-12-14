@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const lang = await language()
   const t = createServerTranslator(lang)
   return {
-    title: t("noticeBoard.pageTitle"),
+    title: { absolute: t("noticeBoard.pageTitle") },
     description: t("noticeBoard.pageDescription"),
     alternates: { canonical: `${publicSiteUrl()}/notices` },
     openGraph: { type: "website", title: t("noticeBoard.pageTitle"), description: t("noticeBoard.pageDescription"), url: `${publicSiteUrl()}/notices` },

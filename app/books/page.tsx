@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "বাংলাদেশের SSC, HSC, অনার্স ও মাস্টার্স শিক্ষার্থীদের জন্য প্রকাশিত অর্থনীতি বিষয়ক বই ও PDF নোট দেখুন।"
     : "Browse published economics books and PDF study notes for SSC, HSC, Honours and Masters learners in Bangladesh."
   const url = `${publicSiteUrl()}/books`
-  return { title, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [`${publicSiteUrl()}/social-share.png`] }, twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] } }
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [`${publicSiteUrl()}/social-share.png`] }, twitter: { card: "summary_large_image", title, description, images: [`${publicSiteUrl()}/social-share.png`] } }
 }
 
 export const dynamic = "force-dynamic"

@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     : "Explore economics courses for HSC, SSC, Honours and Masters learners in Bangladesh, with MCQ practice and video lessons."
   const url = `${publicSiteUrl()}/courses`
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: url },
     openGraph: { type: "website", title, description, url, siteName: "BD Economics", images: [{ url: `${publicSiteUrl()}/social-share.png`, width: 1200, height: 630, alt: "BD Economics" }] },

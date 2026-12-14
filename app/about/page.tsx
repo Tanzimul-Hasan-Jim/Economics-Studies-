@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "বাংলাদেশে শিক্ষার্থীদের জন্য অর্থনীতি শিক্ষা, আমাদের লক্ষ্য এবং শেখার পদ্ধতি সম্পর্কে জানুন।"
     : "Learn about BD Economics, our mission, and how we support economics learners across Bangladesh."
   const url = `${publicSiteUrl()}/about`
-  return { title, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics" }, twitter: { card: "summary", title, description } }
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { type: "website", title, description, url, siteName: "BD Economics" }, twitter: { card: "summary", title, description } }
 }
 
 export const dynamic = "force-dynamic"

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { cookies } from "next/headers"
+import type { Metadata } from "next"
 
 import { PrintCertificate } from "@/components/print-certificate"
 import { getCurrentUser } from "@/lib/auth"
@@ -9,6 +10,8 @@ import { getCourses } from "@/lib/course-store"
 import { getCourseLessons, getUserEnrollments } from "@/lib/learning"
 import en from "@/lib/i18n/messages/en"
 import bn from "@/lib/i18n/messages/bn"
+
+export const metadata: Metadata = { robots: { index: false, follow: false, noarchive: true } }
 
 export default async function CertificatePage({
   params,
