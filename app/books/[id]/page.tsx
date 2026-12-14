@@ -19,7 +19,7 @@ type Params = { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params
   const book = (await getLandingPageSettings()).books.find((item) => item.id === id && item.published)
-  if (!book) return { title: "Book not found", robots: { index: false, follow: false } }
+  if (!book) notFound()
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
   const title = book.title
   const description = book.description || (language === "bn" ? `${book.category} বিষয়ে ${book.title} বইটি দেখুন।` : `Explore ${book.title}, an economics book in ${book.category}.`)

@@ -17,7 +17,10 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    return [{ source: '/', destination: '/courses', permanent: true }]
+    return [
+      { source: '/', destination: '/courses', permanent: true },
+      { source: '/home', destination: '/about', permanent: true },
+    ]
   },
   async headers() {
     return [{

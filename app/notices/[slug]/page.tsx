@@ -23,7 +23,7 @@ function isoDate(value: Date | string) { return new Date(value).toISOString() }
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const [{ slug }, language] = await Promise.all([params, resolveLanguage()])
   const notice = await getPublicNoticeBySlug(slug)
-  if (!notice) return { title: "Notice unavailable | BD Economics", robots: { index: false, follow: false } }
+  if (!notice) notFound()
   const title = (language === "bn" ? notice.titleBn || notice.titleEn : notice.titleEn || notice.titleBn) ?? ""
   const description = (language === "bn" ? notice.summaryBn || notice.summaryEn : notice.summaryEn || notice.summaryBn) ?? ""
   const url = `${publicSiteUrl()}/notices/${notice.slug}`

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { legacyPublicRedirect } from "@/lib/legacy-public-redirect"
 
 function originFor(envValue: string | undefined, protocols: string[]) {
   try {
@@ -32,6 +33,14 @@ function makeCsp(nonce: string) {
 }
 
 export function middleware(request: NextRequest) {
+  const legacyLocation = legacyPublicRedirect(
+    request.nextUrl.hostname,
+    request.method,
+    request.nextUrl.pathname,
+    request.nextUrl.search,
+  )
+  if (legacyLocation) return NextResponse.redirect(legacyLocation, 308)
+
   const nonce = btoa(crypto.randomUUID())
   const policy = makeCsp(nonce)
   const requestHeaders = new Headers(request.headers)
