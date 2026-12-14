@@ -16,18 +16,25 @@ function normalizeKnownBookLevels(settings: LandingPageSettings): LandingPageSet
   }
 }
 
-async function loadLandingPageSettings(): Promise<LandingPageSettings> {
+async function loadLandingPageData(): Promise<{ settings: LandingPageSettings; updatedAt: Date | null }> {
   const config = await prisma.landingPageConfiguration.findUnique({ where: { id: 1 } })
-  return config ? normalizeKnownBookLevels(landingPageSchema.parse(config.settings)) : defaultLandingPageSettings
+  return config
+    ? { settings: normalizeKnownBookLevels(landingPageSchema.parse(config.settings)), updatedAt: config.updatedAt }
+    : { settings: defaultLandingPageSettings, updatedAt: null }
 }
 
-const getCachedLandingPageSettings = unstable_cache(loadLandingPageSettings, ["public-landing-settings-v4"], {
+const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-landing-settings-v5"], {
   revalidate: 30 * 24 * 60 * 60,
   tags: ["landing-settings"],
 })
 
 export async function getLandingPageSettings(): Promise<LandingPageSettings> {
-  return getCachedLandingPageSettings()
+  return (await getCachedLandingPageData()).settings
+}
+
+/** Cached settings and their database row timestamp for accurate sitemap lastmod. */
+export function getLandingPageSitemapData() {
+  return getCachedLandingPageData()
 }
 
 export async function saveLandingPageSettings(settings: LandingPageSettings): Promise<LandingPageSettings> {

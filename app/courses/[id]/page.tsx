@@ -24,6 +24,8 @@ import { createServerTranslator } from "@/lib/i18n/server"
 import { publicSiteUrl } from "@/lib/public-site-url"
 import { absolutePublicUrl, breadcrumbJsonLd } from "@/lib/seo"
 import { StructuredData } from "@/components/structured-data"
+import { demoCourses } from "@/lib/demo-courses"
+import { isKnownSyntheticCourse } from "@/lib/sitemap-policy"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -31,6 +33,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params
   const course = (await getPublicCourses()).find((item) => item.id === id)
   if (!course) return { title: "Course not found", robots: { index: false, follow: false } }
+  if (isKnownSyntheticCourse(course, demoCourses)) {
+    return { title: course.title, robots: { index: false, follow: true } }
+  }
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
   const title = resolveLocalizedField(course.localized?.title, language, course.title, "Economics course")
   const description = resolveLocalizedField(course.localized?.shortDescription, language, course.shortDescription || course.description, "")
