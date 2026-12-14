@@ -30,10 +30,17 @@ Updated: 2026-12-14 (Asia/Dhaka)
 
 ## Exact next step after interruption
 
-1. Run `git status --short`, inspect this diff, and confirm no credentials or production data are staged.
-2. Commit only the instructor/community/AI-context additions and this checkpoint.
-3. Push/merge under the existing owner authorization; wait for Vercel Production Ready.
-4. Smoke-test `https://bdeconomics.com/about`, `/sitemap.xml`, `/instructors/nonexistent-test-profile` (expected 404), and existing AI Tutor responses. Do not create production instructor/community entries.
-5. Report deployment results and all blockers above; do not claim Gemini quota enforcement, Meta API sync, capacity certification, or commercial GO.
+## Current Production deployment
+
+- Commits: `7207af0` (community/profile support), `f0e3a05` (missing profile metadata 404), `5750689` (stop empty route streaming).
+- Latest commit `5750689637a29fd39a2c7182115b9ae39d98529a` is pushed to `main`; Vercel Production deployment `dpl_CdMvBm2izUbdGgAG1Mrk8QUCntQF` is Ready and aliases include `bdeconomics.com` and `www.bdeconomics.com`.
+- Live smoke: `/`, `/about`, `/sitemap.xml`, `/robots.txt`, `/assistant`, `/api/assistant` all HTTP 200; XML sitemap parses (13 URLs). Unknown instructor, course, book and notice slugs return HTTP 404 after removing the empty streaming boundaries.
+- Read-only public stats still report 3 currently enrolled students, 6 published courses, and verified YouTube channel stats (20,000 subscribers, 271 videos); no data writes were made.
+- No real instructor/Facebook entries were added, so the public sections stay hidden and sitemap profile URL count stays zero until administrators add consented/published records.
+
+## Exact next step after interruption
+
+1. No remaining local code verification is pending for this deployment; do not alter Production content without an administrator's verified source/consent.
+2. Owner actions are listed under “Still blocked / not verified” above. Never claim Gemini quota enforcement, Meta API sync, capacity certification, full offline DB inventory, portable disaster recovery completion, or commercial GO until verified.
 
 - Removed the two empty global/course loading boundaries to prevent early HTTP 200 commits; production build and 114 unit tests passed. Verify dynamic unknown-detail HTTP status live. This may defer first-byte response until the server render completes; no visual loader was removed because both boundaries rendered null.
