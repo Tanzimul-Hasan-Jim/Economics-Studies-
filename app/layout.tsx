@@ -50,10 +50,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialLanguage: Language = locale === 'bn' ? 'bn' : 'en';
   const settings = await getLandingPageSettings();
   const { colors, logoUrl, footer } = settings;
+  const youtubeCommunity = settings.youtubeCommunity;
   const siteIdentity = buildSiteIdentityJsonLd({
     siteUrl: publicSiteUrl(),
     logoUrl: logoUrl || '/icon.svg',
-    youtubeUrls: settings.youtubeCommunity.enabled ? settings.youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
+    youtubeUrls: youtubeCommunity?.enabled ? youtubeCommunity.channels.filter((channel) => channel.enabled).map((channel) => channel.url) : [],
     facebookUrls: publicFacebookCommunity(settings.facebookCommunity).map((entry) => entry.url),
   });
   const themeStyle = {
