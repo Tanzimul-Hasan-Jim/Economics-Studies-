@@ -3,48 +3,27 @@ import { unstable_cache } from "next/cache"
 
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { prisma } from "@/lib/prisma"
+import { getPublicCourses } from "@/lib/course-store"
+import { activeStudentAccountCountWhere } from "@/lib/youtube-community-counts"
 
 export const dynamic = "force-dynamic"
 
-const getVerifiedEnrollmentCount = unstable_cache(async () => {
-  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
-    SELECT COUNT(DISTINCT e.user_id)::int AS count
-    FROM enrollments e
-    INNER JOIN users u ON u.id = e.user_id
-    INNER JOIN courses c ON c.id = e.course_id
-    WHERE u.role = 'STUDENT'
-      AND u.account_status = 'APPROVED'
-      AND (u.suspended_until IS NULL OR u.suspended_until <= NOW())
-      AND c.published = TRUE
-      AND (c.publish_at IS NULL OR c.publish_at <= NOW())
-      AND COALESCE(LOWER(c.data->>'isDemo'), 'false') <> 'true'
-      AND COALESCE(LOWER(c.data->>'synthetic'), 'false') <> 'true'
-  `
-  return rows[0]?.count ?? 0
-}, ["youtube-community-unique-enrollment-count-v1"], {
+const getRegisteredStudentCount = unstable_cache(async () => prisma.user.count({
+  where: activeStudentAccountCountWhere(new Date()),
+}), ["youtube-community-registered-student-count-v1"], {
   revalidate: 900,
   tags: ["youtube-community-statistics"],
 })
 
-const getPublishedCourseCount = unstable_cache(async () => {
-  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
-    SELECT COUNT(*)::int AS count
-    FROM courses c
-    WHERE c.published = TRUE
-      AND (c.publish_at IS NULL OR c.publish_at <= NOW())
-      AND COALESCE(LOWER(c.data->>'isDemo'), 'false') <> 'true'
-      AND COALESCE(LOWER(c.data->>'synthetic'), 'false') <> 'true'
-  `
-  return rows[0]?.count ?? 0
-}, ["youtube-community-published-course-count-v1"], {
+const getPublishedCourseCount = unstable_cache(async () => (await getPublicCourses()).length, ["youtube-community-public-course-count-v1"], {
   revalidate: 900,
-  tags: ["youtube-community-statistics"],
+  tags: ["youtube-community-statistics", "public-courses"],
 })
 
 export async function GET() {
   const [{ youtubeCommunity }, studentCount, courseCount] = await Promise.all([
     getLandingPageSettings(),
-    getVerifiedEnrollmentCount(),
+    getRegisteredStudentCount(),
     getPublishedCourseCount(),
   ])
   const visibility = youtubeCommunity.statisticsVisibility

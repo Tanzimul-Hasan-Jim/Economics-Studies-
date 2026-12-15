@@ -1465,7 +1465,7 @@ const bn: Record<keyof typeof en, string> = {
   "youtube.communityTitle": "শ্রেণিকক্ষের বাইরেও শিখুন অর্থনীতি",
   "youtube.communityDescription": "অধ্যায়ভিত্তিক পাঠ, MCQ সমাধান, গুরুত্বপূর্ণ গণিত ও পরীক্ষার প্রস্তুতি—YouTube-এ আমাদের সঙ্গে থাকুন।",
   "youtube.subscribers": "সাবস্ক্রাইবার",
-  "youtube.enrolledStudents": "ভর্তি হওয়া শিক্ষার্থী",
+  "youtube.enrolledStudents": "নিবন্ধিত শিক্ষার্থী",
   "youtube.publishedCourses": "প্রকাশিত কোর্স",
   "youtube.videoCount": "টি ভিডিও",
   "youtube.subscribe": "YouTube-এ Subscribe করুন",

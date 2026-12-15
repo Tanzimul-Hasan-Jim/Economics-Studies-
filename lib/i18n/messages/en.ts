@@ -1463,7 +1463,7 @@ const en = {
   "youtube.communityTitle": "Learn Economics Beyond the Classroom",
   "youtube.communityDescription": "Chapter-based lessons, MCQ solutions, important mathematics, and exam preparation—join us on YouTube.",
   "youtube.subscribers": "subscribers",
-  "youtube.enrolledStudents": "enrolled students",
+  "youtube.enrolledStudents": "registered students",
   "youtube.publishedCourses": "published courses",
   "youtube.videoCount": "videos",
   "youtube.subscribe": "Subscribe on YouTube",
