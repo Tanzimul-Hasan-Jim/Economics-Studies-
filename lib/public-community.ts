@@ -107,8 +107,7 @@ export type InstructorProfile = z.infer<typeof instructorProfileSchema>
 export type FacebookCommunityEntry = z.infer<typeof facebookCommunityEntrySchema>
 
 export function publicInstructorProfiles(profiles: InstructorProfile[]) {
-  const genuinePublished = profiles.some((profile) => profile.published && !profile.demo)
-  return profiles.filter((profile) => profile.published && (!profile.demo || !genuinePublished)).map((profile) => profile.contactConsent ? profile : {
+  return profiles.filter((profile) => profile.published && !profile.demo).map((profile) => profile.contactConsent ? profile : {
     ...profile,
     facebookUrl: "",
     youtubeUrl: "",
@@ -140,9 +139,7 @@ export function instructorFreePreviewCourses<T extends AssociatedCourse>(courses
 }
 
 export function publicFacebookCommunity(entries: FacebookCommunityEntry[]) {
-  const genuinePageExists = entries.some((entry) => entry.enabled && !entry.demo && entry.type === "PAGE")
-  const genuineGroupExists = entries.some((entry) => entry.enabled && !entry.demo && entry.type === "GROUP")
-  return entries.filter((entry) => entry.enabled && !(entry.type === "GROUP" && entry.isPrivateGroup) && (!entry.demo || (entry.type === "PAGE" ? !genuinePageExists : !genuineGroupExists))).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order).map((entry) => ({
+  return entries.filter((entry) => entry.enabled && !entry.demo && !(entry.type === "GROUP" && entry.isPrivateGroup)).sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order).map((entry) => ({
     ...entry,
     followerCount: entry.statisticsVerifiedAt && entry.type === "PAGE" ? entry.followerCount : null,
     memberCount: entry.statisticsVerifiedAt && entry.type === "GROUP" && !entry.isPrivateGroup ? entry.memberCount : null,
