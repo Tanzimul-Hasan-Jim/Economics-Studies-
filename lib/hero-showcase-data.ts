@@ -59,16 +59,94 @@ export const defaultShowcaseItems: HeroShowcaseItem[] = [
   { id: "default-important-update-1", category: "important-update", panel: "right", type: "text", order: 40, enabled: true, status: "published", startsAt: null, endsAt: null, title: { en: "Choose a course for your next goal", bn: "পরবর্তী লক্ষ্যে কোর্স বেছে নিন" }, description: { en: "Explore study paths and find the right next step for you.", bn: "পড়াশোনার পথগুলো দেখুন, নিজের জন্য পরবর্তী ধাপটি বেছে নিন।" }, imageUrl: "", actionLabel: { en: "", bn: "" }, actionUrl: "/courses" },
 ]
 
-export const heroShowcaseSchema = z.object({
+const heroShowcaseBaseSchema = z.object({
   leftIntervalSeconds: z.number().int().min(3).max(120).default(8),
   rightIntervalSeconds: z.number().int().min(3).max(120).default(11),
   leftAutoRotate: z.boolean().default(true),
   rightAutoRotate: z.boolean().default(true),
   items: z.array(showcaseItemSchema).max(100).default(defaultShowcaseItems),
 }).default({ leftIntervalSeconds: 8, rightIntervalSeconds: 11, leftAutoRotate: true, rightAutoRotate: true, items: defaultShowcaseItems })
-  .superRefine((showcase, context) => {
+
+// Per-item requirements are enforced by showcaseItemSchema. Sparse legacy
+// collections remain readable so an administrator can repair them.
+const heroShowcaseReadBaseSchema = heroShowcaseBaseSchema
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+function localized(value: unknown) {
+  const source = record(value)
+  return {
+    en: typeof source.en === "string" ? source.en : "",
+    bn: typeof source.bn === "string" ? source.bn : "",
+  }
+}
+
+/** Normalize legacy database JSON for safe rendering without changing writes. */
+export function normalizeHeroShowcaseForRead(value: unknown) {
+  const source = record(value)
+  if (value === undefined || value === null || Array.isArray(value) || typeof value !== "object") {
+    return heroShowcaseReadBaseSchema.parse(undefined)
+  }
+
+  const rawItems = Array.isArray(source.items) ? source.items : source.items === undefined || source.items === null
+    ? defaultShowcaseItems
+    : []
+  const items = rawItems.flatMap((raw, index) => {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return []
+    const item = record(raw)
+    const fallback = defaultShowcaseItems[index % defaultShowcaseItems.length]
+    const type = item.type === "image" ? "image" : "text"
+    const title = localized(item.title)
+    const description = localized(item.description)
+    const actionLabel = localized(item.actionLabel)
+    const rawImageUrl = typeof item.imageUrl === "string" ? item.imageUrl : ""
+    const imageUrl = /^\/api\/site-images\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(rawImageUrl) || /^\/showcase\/[a-z0-9-]+\.(?:jpg|png|webp)$/i.test(rawImageUrl) ? rawImageUrl : ""
+    const rawActionUrl = typeof item.actionUrl === "string" ? item.actionUrl : "/courses"
+    const actionUrl = rawActionUrl.startsWith("/") && !rawActionUrl.startsWith("//") || (() => { try { return new URL(rawActionUrl).protocol === "https:" } catch { return false } })() ? rawActionUrl : "/courses"
+    const hasRequiredContent = type === "image"
+      ? Boolean(imageUrl)
+      : Boolean(title.en.trim() && title.bn.trim() && description.en.trim() && description.bn.trim())
+    const status = item.status === "draft" || item.status === "published" ? item.status : "draft"
+    const category = showcaseCategories.includes(item.category as ShowcaseCategory) ? item.category as ShowcaseCategory : fallback.category
+    const panel = item.panel === "left" || item.panel === "right" || item.panel === "both" ? item.panel : fallback.panel
+    const order = typeof item.order === "number" && Number.isInteger(item.order) && item.order >= 0 && item.order <= 1000 ? item.order : (index + 1) * 10
+    const validDate = (candidate: unknown) => typeof candidate === "string" && !Number.isNaN(Date.parse(candidate)) ? new Date(candidate).toISOString() : null
+    return [{
+      id: typeof item.id === "string" && item.id.trim() ? item.id : `legacy-showcase-item-${index + 1}`,
+      category,
+      panel,
+      type,
+      order,
+      enabled: typeof item.enabled === "boolean" ? item.enabled && hasRequiredContent : false,
+      status: hasRequiredContent ? status : "draft",
+      startsAt: validDate(item.startsAt),
+      endsAt: validDate(item.endsAt),
+      title,
+      description,
+      imageUrl,
+      actionLabel,
+      actionUrl,
+    }]
+  })
+
+  return heroShowcaseReadBaseSchema.parse({
+    leftIntervalSeconds: typeof source.leftIntervalSeconds === "number" ? source.leftIntervalSeconds : undefined,
+    rightIntervalSeconds: typeof source.rightIntervalSeconds === "number" ? source.rightIntervalSeconds : undefined,
+    leftAutoRotate: typeof source.leftAutoRotate === "boolean" ? source.leftAutoRotate : undefined,
+    rightAutoRotate: typeof source.rightAutoRotate === "boolean" ? source.rightAutoRotate : undefined,
+    items,
+  })
+}
+
+export const heroShowcaseReadSchema = z.preprocess(normalizeHeroShowcaseForRead, heroShowcaseReadBaseSchema)
+
+export const heroShowcaseSchema = z.preprocess(normalizeHeroShowcaseForRead, heroShowcaseBaseSchema.superRefine((showcase, context) => {
     const eligible = showcase.items.filter((item) => item.enabled && item.status === "published")
     if (eligible.filter((item) => item.panel === "left" || item.panel === "both").length < 2) context.addIssue({ code: "custom", path: ["items"], message: "Publish at least two enabled showcase items for the left panel." })
     if (eligible.filter((item) => item.panel === "right" || item.panel === "both").length < 2) context.addIssue({ code: "custom", path: ["items"], message: "Publish at least two enabled showcase items for the right panel." })
-  })
+  }))
 

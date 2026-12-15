@@ -11,6 +11,7 @@ import { CatalogPageEditor } from "@/components/catalog-page-editor"
 import { AdminBooksEditor } from "@/components/admin-books-editor"
 import { AdminBookOrders } from "@/components/admin-book-orders"
 import { LandingPageEditor } from "@/components/landing-page-editor"
+import { AdminModuleErrorBoundary } from "@/components/admin-module-error-boundary"
 import { AdminAboutEditor } from "@/components/admin-about-editor"
 import { ProfileEditor } from "@/components/admin-profile-editor"
 import { CourseScheduleEditor } from "@/components/course-schedule-editor"
@@ -1204,7 +1205,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           {tab === "generalNotices" ? <AdminGeneralNoticeBoard /> : null}
 
           {tab === "catalog" ? <CatalogPageEditor /> : null}
-          {tab === "showcase" ? <LandingPageEditor courses={data.courses} enrollments={data.enrollments} /> : null}
+          {tab === "showcase" ? <AdminModuleErrorBoundary key={tab}><LandingPageEditor courses={data.courses} enrollments={data.enrollments} /></AdminModuleErrorBoundary> : null}
           {tab === "about" ? <AdminAboutEditor /> : null}
           {tab === "profile" ? <ProfileEditor /> : null}
         </>

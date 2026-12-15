@@ -5,7 +5,7 @@ import { CalendarDays, GraduationCap, Megaphone, Sparkles } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { useLanguage } from "@/components/language-provider"
-import { getDistinctShowcaseItems, getVisibleShowcaseItems, type HeroShowcaseItem, type ShowcaseCategory } from "@/lib/landing-page"
+import { getDistinctShowcaseItems, getVisibleShowcaseItems, normalizeHeroShowcaseForRead, type HeroShowcaseItem, type ShowcaseCategory } from "@/lib/landing-page"
 
 const categoryLabels: Record<ShowcaseCategory, { en: string; bn: string; icon: typeof Sparkles }> = {
   "course-highlight": { en: "Course Highlights", bn: "কোর্সের বিশেষত্ব", icon: Sparkles },
@@ -59,15 +59,16 @@ function RotatingPanel({ items, interval, autoRotate, language, side }: { items:
   </article>
 }
 
-export function HeroShowcase({ showcase, preview = false }: { showcase: { items: HeroShowcaseItem[]; leftIntervalSeconds: number; rightIntervalSeconds: number; leftAutoRotate: boolean; rightAutoRotate: boolean }; preview?: boolean }) {
+export function HeroShowcase({ showcase, preview = false }: { showcase: unknown; preview?: boolean }) {
   const { language } = useLanguage()
+  const safeShowcase = normalizeHeroShowcaseForRead(showcase)
   const now = new Date()
   const visible = (side: "left" | "right") => preview
-    ? showcase.items.filter((item) => (item.panel === side || item.panel === "both") && (item.type === "image" ? Boolean(item.imageUrl) : Boolean(item.title[language].trim() && item.description[language].trim()))).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-    : getVisibleShowcaseItems(showcase.items, side, now)
+    ? safeShowcase.items.filter((item) => (item.panel === side || item.panel === "both") && (item.type === "image" ? Boolean(item.imageUrl) : Boolean(item.title[language].trim() && item.description[language].trim()))).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    : getVisibleShowcaseItems(safeShowcase.items, side, now)
   const available = getDistinctShowcaseItems(visible("left"), visible("right"))
   return <div className="hero-showcase-grid">
-    <RotatingPanel items={available.left} interval={showcase.leftIntervalSeconds} autoRotate={showcase.leftAutoRotate} language={language} side="left" />
-    <RotatingPanel items={available.right} interval={showcase.rightIntervalSeconds} autoRotate={showcase.rightAutoRotate} language={language} side="right" />
+    <RotatingPanel items={available.left} interval={safeShowcase.leftIntervalSeconds} autoRotate={safeShowcase.leftAutoRotate} language={language} side="left" />
+    <RotatingPanel items={available.right} interval={safeShowcase.rightIntervalSeconds} autoRotate={safeShowcase.rightAutoRotate} language={language} side="right" />
   </div>
 }

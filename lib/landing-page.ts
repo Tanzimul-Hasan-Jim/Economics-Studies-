@@ -1,10 +1,10 @@
 import { z } from "zod"
 import { resolveLocalizedField, type Language } from "@/lib/i18n/types"
-import { defaultShowcaseItems, heroShowcaseSchema } from "@/lib/hero-showcase-data"
+import { defaultShowcaseItems, heroShowcaseReadSchema, heroShowcaseSchema } from "@/lib/hero-showcase-data"
 import { defaultYoutubeCommunity, normalizeYoutubeCommunitySettings, youtubeCommunitySchema } from "@/lib/youtube-community"
 import { facebookCommunitySchema, instructorProfilesSchema } from "@/lib/public-community"
 import { defaultSocialShareSettings, socialShareSettingsSchema } from "@/lib/social-share-settings"
-export { getDistinctShowcaseItems, getVisibleShowcaseItems, showcaseCategories } from "@/lib/hero-showcase-data"
+export { getDistinctShowcaseItems, getVisibleShowcaseItems, normalizeHeroShowcaseForRead, showcaseCategories } from "@/lib/hero-showcase-data"
 export type { HeroShowcaseItem, ShowcaseCategory, ShowcasePanel } from "@/lib/hero-showcase-data"
 
 export function readableTextColor(hex: string) {
@@ -192,6 +192,9 @@ export const landingPageSchema = z.object({
     closing: z.boolean(),
   }),
 })
+
+/** Read schema for database JSON written by older deployments. Write APIs keep landingPageSchema strict. */
+export const landingPageReadSchema = landingPageSchema.extend({ heroShowcase: heroShowcaseReadSchema })
 
 export type LandingPageSettings = z.infer<typeof landingPageSchema>
 

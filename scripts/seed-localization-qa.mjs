@@ -20,9 +20,13 @@ function extractLiteral(source, marker, opener) {
   throw new Error(`Could not parse default test data: ${marker}`)
 }
 const showcaseSource = fs.readFileSync(new URL("../lib/hero-showcase-data.ts", import.meta.url), "utf8")
+const youtubeSource = fs.readFileSync(new URL("../lib/youtube-community.ts", import.meta.url), "utf8")
+const socialSource = fs.readFileSync(new URL("../lib/social-share-settings.ts", import.meta.url), "utf8")
 const defaultShowcaseItems = vm.runInNewContext(extractLiteral(showcaseSource, "export const defaultShowcaseItems: HeroShowcaseItem[] =", "["))
+const defaultYoutubeCommunity = vm.runInNewContext(`(${extractLiteral(youtubeSource, "export const defaultYoutubeCommunity: YoutubeCommunity =", "{")})`)
+const defaultSocialShareSettings = vm.runInNewContext(`(${extractLiteral(socialSource, "export const defaultSocialShareSettings =", "{")})`)
 const levelDefaults = vm.runInNewContext(`(${extractLiteral(landingSource, "const studentLevelSelectorDefaults =", "{")})`)
-const defaultLandingPageSettings = vm.runInNewContext(`(${extractLiteral(landingSource, "export const defaultLandingPageSettings: LandingPageSettings =", "{")})`, { defaultShowcaseItems, studentLevelSelectorDefaults: levelDefaults })
+const defaultLandingPageSettings = vm.runInNewContext(`(${extractLiteral(landingSource, "export const defaultLandingPageSettings: LandingPageSettings =", "{")})`, { defaultShowcaseItems, studentLevelSelectorDefaults: levelDefaults, defaultYoutubeCommunity, defaultSocialShareSettings })
 
 const url = new URL(process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:55432/economics_studies_test")
 if (!new Set(["127.0.0.1", "localhost", "::1", "[::1]"]).has(url.hostname) || !/test/i.test(url.pathname)) {
