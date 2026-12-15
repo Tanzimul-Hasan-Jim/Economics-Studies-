@@ -101,8 +101,8 @@ export default async function InstructorProfilePage({ params }: { params: Promis
         {profile.imageUrl ? <div className="relative min-h-72 bg-slate-900"><Image unoptimized src={profile.imageUrl} alt={name + (designation ? ` — ${designation}` : "")} fill sizes="(max-width: 640px) 100vw, 40vw" className="object-cover" /></div> : null}
         <div className="flex flex-col justify-center p-6 sm:p-9">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">{sectionTitle("BD Economics Instructor", "BD Economics-এর শিক্ষক")}</p>
-          <h1 className="mt-3 text-3xl font-black text-slate-950 dark:text-white">{profile.nameEn}</h1>
-          {profile.nameBn ? <p lang="bn" className="mt-1 text-xl font-semibold text-slate-700 dark:text-slate-200">{profile.nameBn}</p> : null}
+          <h1 className="mt-3 text-3xl font-black text-slate-950 dark:text-white">{name}</h1>
+          {profile.nameBn && language !== "bn" ? <p lang="bn" className="mt-1 text-xl font-semibold text-slate-700 dark:text-slate-200">{profile.nameBn}</p> : null}
           {designation ? <p className="mt-3 text-base font-semibold text-slate-600 dark:text-slate-300">{designation}</p> : null}
           {statement ? <p className="mt-5 leading-7 text-slate-700 dark:text-slate-200">{statement}</p> : null}
           {profile.contactConsent ? <div className="mt-6 flex flex-wrap gap-3">

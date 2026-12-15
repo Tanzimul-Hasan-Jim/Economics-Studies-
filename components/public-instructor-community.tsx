@@ -10,8 +10,8 @@ import { featuredFacebookPage } from "@/lib/public-community"
 
 type Copy = { instructorsIntroEn: string; instructorsIntroBn: string; facebookIntroEn: string; facebookIntroBn: string; autoPlay: boolean; intervalSeconds: number }
 
-function SafeImage({ src, alt, className }: { src: string; alt: string; className: string }) {
-  if (!src) return <div aria-hidden="true" className={`${className} flex items-center justify-center bg-gradient-to-br from-[#0a192b] via-slate-800 to-amber-950 text-amber-300`}><UsersRound className="h-12 w-12" /></div>
+function SafeImage({ src, alt, className, fallbackText }: { src: string; alt: string; className: string; fallbackText: string }) {
+  if (!src) return <div role="img" aria-label={alt} className={`absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_50%_25%,rgba(212,175,87,0.2),transparent_55%),linear-gradient(145deg,#0a192b,#101e31_58%,#33260f)] px-5 text-center text-amber-200 ${className}`}><span aria-hidden="true" className="grid h-20 w-20 place-items-center rounded-full border border-amber-300/40 bg-white/[0.06] shadow-inner shadow-amber-100/10"><UsersRound className="h-10 w-10" /></span><span className="max-w-xs text-sm font-semibold text-white">{alt}</span><span className="text-xs text-slate-300">{fallbackText}</span></div>
   return <Image unoptimized src={src} alt={alt} fill sizes="(max-width: 768px) 92vw, 38vw" className={className} />
 }
 
@@ -81,7 +81,7 @@ function InstructorSection({ instructors, copy }: { instructors: InstructorProfi
     <div role="region" aria-roledescription={multiple ? t("carousel", "ক্যারোসেল") : undefined} aria-label={t("Instructor spotlight", "শিক্ষক পরিচিতি")} tabIndex={multiple ? 0 : undefined} onKeyDown={multiple ? onKeyDown : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null }} onTouchEnd={onTouchEnd} className="overflow-hidden rounded-[1.75rem] border border-amber-200/70 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-slate-700 dark:bg-slate-900">
       <div key={active.id} className="community-instructor-slide grid min-h-[20rem] sm:grid-cols-[minmax(240px,0.78fr)_1.22fr]">
         <div className="relative min-h-64 bg-slate-950 sm:min-h-[22rem]">
-          <SafeImage src={active.imageUrl} alt={`${name}${designation ? ` — ${designation}` : ""}`} className="object-cover" />
+          <SafeImage src={active.imageUrl} alt={`${name}${designation ? ` — ${designation}` : ""}`} fallbackText={t("Profile photo not provided", "প্রোফাইল ছবি দেওয়া হয়নি")} className="object-cover" />
           {active.demo ? <span className="absolute left-4 top-4 rounded-full border border-amber-300/60 bg-slate-950/85 px-3 py-1 text-xs font-bold text-amber-200">{t("DEMO PREVIEW", "ডেমো প্রিভিউ")}</span> : null}
         </div>
         <div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
@@ -126,7 +126,7 @@ function FacebookSection({ entries, copy }: { entries: FacebookCommunityEntry[];
   const [expanded, setExpanded] = useState(false)
   const featured = featuredFacebookPage(entries)
   const remaining = entries.filter((entry) => entry.id !== featured?.id)
-  const types = new Set(remaining.map((entry) => entry.type))
+  const types = new Set(entries.map((entry) => entry.type))
   const showFilters = types.size > 1
   const filtered = useMemo(() => remaining.filter((entry) => filter === "ALL" || entry.type === filter), [filter, remaining])
   const visible = expanded ? filtered : filtered.slice(0, 4)
@@ -138,7 +138,7 @@ function FacebookSection({ entries, copy }: { entries: FacebookCommunityEntry[];
     const description = bn ? entry.descriptionBn || entry.descriptionEn : entry.descriptionEn || entry.descriptionBn
     const image = entry.profileImageUrl || entry.coverImageUrl
     return <article key={entry.id} data-nosnippet={entry.demo ? "true" : undefined} className={`overflow-hidden rounded-2xl border border-amber-200/60 bg-white/90 dark:border-slate-700 dark:bg-slate-900/80 ${primary ? "grid sm:grid-cols-[minmax(120px,0.24fr)_1fr]" : "flex h-full flex-col"}`}>
-      <div className={`relative flex items-center justify-center bg-[#0b1929] text-[#d9ad5a] ${primary ? "min-h-36 sm:min-h-40" : "h-28"}`}>{image ? <SafeImage src={image} alt={t(`${name} Facebook ${entry.type === "PAGE" ? "Page" : "Group"}`, `${name} Facebook ${entry.type === "PAGE" ? "পেজ" : "গ্রুপ"}`)} className="object-cover" /> : <Facebook aria-hidden="true" className="h-10 w-10" />}{entry.demo ? <span className="absolute left-3 top-3 rounded-full bg-slate-950/90 px-2.5 py-1 text-[11px] font-bold text-amber-200">{t("DEMO", "ডেমো")}</span> : null}</div>
+      <div className={`relative flex items-center justify-center bg-[#0b1929] text-[#d9ad5a] ${primary ? "min-h-36 sm:min-h-40" : "h-28"}`}>{image ? <SafeImage src={image} alt={t(`${name} Facebook ${entry.type === "PAGE" ? "Page" : "Group"}`, `${name} Facebook ${entry.type === "PAGE" ? "পেজ" : "গ্রুপ"}`)} fallbackText={t("Profile photo not provided", "প্রোফাইল ছবি দেওয়া হয়নি")} className="object-cover" /> : <Facebook aria-hidden="true" className="h-10 w-10" />}{entry.demo ? <span className="absolute left-3 top-3 rounded-full bg-slate-950/90 px-2.5 py-1 text-[11px] font-bold text-amber-200">{t("DEMO", "ডেমো")}</span> : null}</div>
       <div className={`flex min-w-0 flex-1 flex-col p-4 ${primary ? "justify-center sm:p-6" : ""}`}><div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300"><span>{entry.type === "PAGE" ? t("Facebook Page", "Facebook পেজ") : t("Facebook Group", "Facebook গ্রুপ")}</span>{primary && entry.officiallyVerified && !entry.demo ? <span className="inline-flex items-center gap-1 normal-case tracking-normal text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{t("Official Page", "অফিশিয়াল পেজ")}</span> : null}</div><h3 className="mt-1 text-lg font-bold text-slate-950 dark:text-white">{name}</h3>{description ? <p className="mt-2 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p> : null}<div className="mt-4">{entry.demo ? <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-500 dark:border-slate-700">{t("Preview only — link not configured", "শুধু প্রিভিউ — লিংক সেট করা নেই")}</span> : <a href={entry.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/70 px-3 text-sm font-bold text-slate-800 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-100 dark:hover:bg-slate-800">{entry.type === "PAGE" ? t("Visit Facebook Page", "Facebook পেজ দেখুন") : t("Join Facebook Group", "Facebook গ্রুপে যোগ দিন")}<ExternalLink aria-hidden="true" className="h-4 w-4" /></a>}</div></div>
     </article>
   }
