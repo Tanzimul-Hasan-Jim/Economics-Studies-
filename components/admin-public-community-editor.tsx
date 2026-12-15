@@ -1,12 +1,14 @@
 "use client"
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
 import { useLanguage } from "@/components/language-provider"
 import type { LandingPageSettings } from "@/lib/landing-page"
 import type { FacebookCommunityEntry, InstructorProfile } from "@/lib/public-community"
 import type { ManagedCourse } from "@/lib/course-store"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 import { PublicInstructorCommunity } from "@/components/public-instructor-community"
 import { demoFacebookCommunity, demoInstructor } from "@/lib/public-community-demo"
 
@@ -20,6 +22,8 @@ export function AdminPublicCommunityEditor({ settings, courses, updateSettings }
   const { language } = useLanguage()
   const [uploading, setUploading] = useState("")
   const [uploadError, setUploadError] = useState("")
+  const [uploadSuccess, setUploadSuccess] = useState("")
+  const [brokenPreviews, setBrokenPreviews] = useState<Record<string, boolean>>({})
   const [previewMode, setPreviewMode] = useState<"zero" | "one" | "multiple">("multiple")
   const [previewViewport, setPreviewViewport] = useState<"mobile" | "tablet" | "desktop">("desktop")
   const bn = language === "bn"
@@ -82,10 +86,31 @@ export function AdminPublicCommunityEditor({ settings, courses, updateSettings }
   const previewCopy = { autoPlay: true, intervalSeconds: settings.instructorCarousel.intervalSeconds, instructorsIntroEn: settings.instructorsIntroEn, instructorsIntroBn: settings.instructorsIntroBn, facebookIntroEn: settings.facebookCommunityIntroEn, facebookIntroBn: settings.facebookCommunityIntroBn }
   const field = (label: string, value: string, onChange: (value: string) => void, props: { type?: string; required?: boolean; placeholder?: string } = {}) => <label className="block min-w-0 text-sm font-medium text-slate-700 dark:text-slate-200">{label}<input className={input} type={props.type ?? "text"} required={props.required} value={value} placeholder={props.placeholder} onChange={(event) => onChange(event.target.value)} /></label>
   const textAreaField = (label: string, value: string, onChange: (value: string) => void, maxLength: number) => <label className="block min-w-0 text-sm font-medium text-slate-700 dark:text-slate-200">{label}<textarea className={`${input} min-h-24 resize-y`} maxLength={maxLength} value={value} onChange={(event) => onChange(event.target.value)} /></label>
-  const imageField = (label: string, value: string, onChange: (value: string) => void, key: string) => <label className="block min-w-0 text-sm font-medium text-slate-700 dark:text-slate-200">{label}<input className={input} type="url" value={value} placeholder="https://… or upload below" onChange={(event) => onChange(event.target.value)} /><input className="mt-2 block w-full text-xs" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploading)} aria-label={t("Upload image", "ছবি আপলোড করুন")} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (file) void uploadImage(file, key, onChange) }} /></label>
+  const imageField = (label: string, value: string, onChange: (value: string) => void, key: string, onRemove?: () => void) => {
+    const previewUrl = googleDriveImageUrlFromShareLink(value) ?? value
+    const previewUnavailable = Boolean(value && brokenPreviews[key])
+    return <div className="min-w-0 sm:col-span-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+      <label className="block">{label}<input className={input} type="text" inputMode="url" value={value} placeholder={t("Paste an image URL or Google Drive share link", "ছবির URL বা Google Drive শেয়ার লিংক দিন")} onChange={(event) => { setUploadSuccess(""); setBrokenPreviews((current) => ({ ...current, [key]: false })); onChange(event.target.value) }} /></label>
+      <div className="mt-2 grid min-h-24 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/50">
+        <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-center text-[10px] leading-4 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+          {value && !previewUnavailable ? <Image unoptimized src={previewUrl} alt={t("Selected instructor or community image preview", "নির্বাচিত শিক্ষক বা কমিউনিটির ছবির প্রিভিউ")} width={80} height={80} onError={() => setBrokenPreviews((current) => ({ ...current, [key]: true }))} className="h-20 w-20 object-cover" /> : <span className="px-1">{previewUnavailable ? t("Preview unavailable", "প্রিভিউ দেখা যাচ্ছে না") : t("Photo preview", "ছবির প্রিভিউ")}</span>}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <p className="break-all text-xs leading-5 text-slate-500 dark:text-slate-400">{value || t("Drive links must be shared with anyone who has the link.", "Drive লিংকটি ‘Anyone with the link’ হিসেবে শেয়ার করতে হবে।")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:border-amber-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-amber-500 dark:border-slate-700 dark:text-slate-200">{uploading === key ? t("Uploading photo…", "ছবি আপলোড হচ্ছে…") : t("Choose and upload photo", "ছবি বেছে আপলোড করুন")}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploading)} aria-label={t("Upload image", "ছবি আপলোড করুন")} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadImage(file, key, onChange) }} /></label>
+            {value && onRemove ? <Button type="button" variant="outline" onClick={onRemove}>{t("Remove photo", "ছবি সরান")}</Button> : null}
+          </div>
+          {previewUnavailable ? <p role="status" className="text-xs font-medium text-amber-800 dark:text-amber-300">{t("Check that the image URL is public, or upload the image here.", "ছবির লিংকটি সবার জন্য উন্মুক্ত কি না দেখুন, অথবা এখানেই ছবি আপলোড করুন।")}</p> : null}
+          {uploadSuccess === key ? <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{t("Photo uploaded. Click Save and publish to save the profile.", "ছবি আপলোড হয়েছে। প্রোফাইলে রাখতে ‘Save and publish’ চাপুন।")}</p> : null}
+        </div>
+      </div>
+    </div>
+  }
   async function uploadImage(file: File, key: string, onChange: (url: string) => void) {
     setUploading(key)
     setUploadError("")
+    setUploadSuccess("")
     try {
       const form = new FormData()
       form.set("file", file)
@@ -94,6 +119,7 @@ export function AdminPublicCommunityEditor({ settings, courses, updateSettings }
       const result = await response.json()
       if (!response.ok || typeof result.url !== "string") throw new Error(result.error || t("Image upload failed.", "ছবি আপলোড করা যায়নি।"))
       onChange(result.url)
+      setUploadSuccess(key)
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : t("Image upload failed.", "ছবি আপলোড করা যায়নি।"))
     } finally {
@@ -114,8 +140,7 @@ export function AdminPublicCommunityEditor({ settings, courses, updateSettings }
         {field(t("English full name", "ইংরেজি পূর্ণ নাম"), person.nameEn, (nameEn) => setInstructor(person.id, { nameEn }), { required: true })}
         {field(t("Bengali full name", "বাংলা পূর্ণ নাম"), person.nameBn, (nameBn) => setInstructor(person.id, { nameBn }))}
         {field(t("Public profile URL slug", "প্রোফাইল URL স্লাগ"), person.slug, (slug) => setInstructor(person.id, { slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, "-") }), { required: true, placeholder: "instructor-name" })}
-        {imageField(t("Profile photo URL", "প্রোফাইল ছবির URL"), person.imageUrl, (imageUrl) => setInstructor(person.id, { imageUrl }), `instructor-${person.id}`)}
-        {person.imageUrl ? <Button type="button" variant="outline" onClick={() => setInstructor(person.id, { imageUrl: "" })}>{t("Remove photo", "ছবি সরান")}</Button> : null}
+        {imageField(t("Profile photo URL", "প্রোফাইল ছবির URL"), person.imageUrl, (imageUrl) => setInstructor(person.id, { imageUrl }), `instructor-${person.id}`, () => setInstructor(person.id, { imageUrl: "" }))}
         {field(t("Designation (English)", "পদবি (ইংরেজি)"), person.designationEn, (designationEn) => setInstructor(person.id, { designationEn }))}
         {field(t("Designation (Bengali)", "পদবি (বাংলা)"), person.designationBn, (designationBn) => setInstructor(person.id, { designationBn }))}
         {field(t("Short statement (English)", "সংক্ষিপ্ত পরিচিতি (ইংরেজি)"), person.statementEn, (statementEn) => setInstructor(person.id, { statementEn }))}

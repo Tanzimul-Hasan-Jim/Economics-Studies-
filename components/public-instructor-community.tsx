@@ -7,12 +7,16 @@ import { ArrowDownRight, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, Face
 import { useLanguage } from "@/components/language-provider"
 import type { FacebookCommunityEntry, InstructorProfile } from "@/lib/public-community"
 import { featuredFacebookPage } from "@/lib/public-community"
+import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
 
 type Copy = { instructorsIntroEn: string; instructorsIntroBn: string; facebookIntroEn: string; facebookIntroBn: string; autoPlay: boolean; intervalSeconds: number }
 
 function SafeImage({ src, alt, className, fallbackText }: { src: string; alt: string; className: string; fallbackText: string }) {
-  if (!src) return <div role="img" aria-label={alt} className={`absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_50%_25%,rgba(212,175,87,0.2),transparent_55%),linear-gradient(145deg,#0a192b,#101e31_58%,#33260f)] px-5 text-center text-amber-200 ${className}`}><span aria-hidden="true" className="grid h-20 w-20 place-items-center rounded-full border border-amber-300/40 bg-white/[0.06] shadow-inner shadow-amber-100/10"><UsersRound className="h-10 w-10" /></span><span className="max-w-xs text-sm font-semibold text-white">{alt}</span><span className="text-xs text-slate-300">{fallbackText}</span></div>
-  return <Image unoptimized src={src} alt={alt} fill sizes="(max-width: 768px) 92vw, 38vw" className={className} />
+  const [unavailable, setUnavailable] = useState(false)
+  useEffect(() => setUnavailable(false), [src])
+  const imageSrc = googleDriveImageUrlFromShareLink(src) ?? src
+  if (!src || unavailable) return <div role="img" aria-label={`${alt}. ${fallbackText}`} className={`absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_50%_25%,rgba(212,175,87,0.2),transparent_55%),linear-gradient(145deg,#0a192b,#101e31_58%,#33260f)] px-5 text-center text-amber-200 ${className}`}><span aria-hidden="true" className="grid h-20 w-20 place-items-center rounded-full border border-amber-300/40 bg-white/[0.06] shadow-inner shadow-amber-100/10"><UsersRound className="h-10 w-10" /></span><span className="max-w-xs text-sm font-semibold text-white">{alt}</span><span className="text-xs text-slate-300">{fallbackText}</span></div>
+  return <Image unoptimized src={imageSrc} alt={alt} fill sizes="(max-width: 768px) 92vw, 38vw" onError={() => setUnavailable(true)} className={className} />
 }
 
 function InstructorSection({ instructors, copy }: { instructors: InstructorProfile[]; copy: Copy }) {
