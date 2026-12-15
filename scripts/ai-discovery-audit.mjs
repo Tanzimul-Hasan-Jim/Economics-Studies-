@@ -48,6 +48,36 @@ function walkJsonLd(value, types = []) {
   return types
 }
 
+export function collectJsonLdEntities(value, entities = []) {
+  if (Array.isArray(value)) {
+    value.forEach((child) => collectJsonLdEntities(child, entities))
+    return entities
+  }
+  if (!value || typeof value !== "object") return entities
+  const rawTypes = typeof value["@type"] === "string" ? [value["@type"]] : value["@type"]
+  if (Array.isArray(rawTypes) && rawTypes.some((type) => typeof type === "string")) {
+    const entity = {
+      types: rawTypes.filter((type) => typeof type === "string"),
+      id: typeof value["@id"] === "string" ? value["@id"] : "",
+      name: typeof value.name === "string" ? value.name : "",
+      url: typeof value.url === "string" ? value.url : "",
+      sameAs: Array.isArray(value.sameAs) ? value.sameAs.filter((link) => typeof link === "string") : [],
+      publisherId: typeof value.publisher?.["@id"] === "string" ? value.publisher["@id"] : "",
+    }
+    entities.push(entity)
+  }
+  for (const child of Object.values(value)) collectJsonLdEntities(child, entities)
+  return entities
+}
+
+function isOfficialSocialUrl(value) {
+  try {
+    const url = new URL(value)
+    const officialHost = ["youtube.com", "youtu.be", "facebook.com"].some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`))
+    return url.protocol === "https:" && officialHost && !url.username && !url.password
+  } catch { return false }
+}
+
 function hasUnexplainedLegacyBrand(title, description) {
   const remaining = `${title} ${description}`
     .replace(/\bEconomics\s+Studies\s+Publication\b/gi, "")
@@ -80,11 +110,14 @@ export function inspectPageHtml(html, pageUrl) {
   const canonicalTag = html.match(/<link\b(?=[^>]*\brel\s*=\s*["']?canonical\b)[^>]*>/i)?.[0]
   const canonical = canonicalTag ? getAttribute(canonicalTag, "href") : ""
   const structuredData = []
+  const structuredEntities = []
   const invalidStructuredData = []
   const jsonLdPattern = /<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
   for (const match of html.matchAll(jsonLdPattern)) {
     try {
-      structuredData.push(...walkJsonLd(JSON.parse(match[1])))
+      const parsed = JSON.parse(match[1])
+      structuredData.push(...walkJsonLd(parsed))
+      structuredEntities.push(...collectJsonLdEntities(parsed))
     } catch {
       invalidStructuredData.push("Invalid JSON-LD block")
     }
@@ -116,6 +149,7 @@ export function inspectPageHtml(html, pageUrl) {
     },
     twitterCard: meta.get("twitter:card") ?? "",
     structuredData,
+    structuredEntities,
     invalidStructuredData,
     legacyBrandInMetadata: hasUnexplainedLegacyBrand(title, meta.get("description") ?? ""),
     publicKnowledgeSignals: findPublicKnowledgeSignals(html),
@@ -277,6 +311,23 @@ export async function runAudit({
   const entityTypes = rootPage?.structuredData ?? []
   const hasOrganization = entityTypes.some((type) => ["Organization", "EducationalOrganization"].includes(type))
   checks.push(issue("organization-entity-schema", "medium", hasOrganization, hasOrganization ? "Homepage includes Organization/EducationalOrganization JSON-LD" : "Homepage Organization/EducationalOrganization JSON-LD was not detected", entityTypes))
+  const organization = rootPage?.structuredEntities?.find((entity) => entity.types.some((type) => ["Organization", "EducationalOrganization"].includes(type)))
+  const website = rootPage?.structuredEntities?.find((entity) => entity.types.includes("WebSite"))
+  const isCanonicalRoot = (value) => {
+    try {
+      const url = new URL(value)
+      return url.origin === origin && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash && !url.username && !url.password
+    } catch { return false }
+  }
+  const identityValid = organization?.name === "BD Economics" && isCanonicalRoot(organization.url)
+  checks.push(issue("organization-brand-identity", "high", identityValid, identityValid ? "Organization JSON-LD names BD Economics at the canonical root" : "Organization JSON-LD is missing the expected BD Economics name or canonical root URL"))
+  const websitePublisherValid = website?.name === "BD Economics" && isCanonicalRoot(website.url) && Boolean(organization?.id) && website.publisherId === organization.id
+  checks.push(issue("website-publisher-relationship", "medium", websitePublisherValid, websitePublisherValid ? "WebSite publisher points to the matching Organization @id" : "WebSite name, URL, or publisher @id does not match the Organization entity"))
+  const sameAsLinks = organization?.sameAs ?? []
+  const unverifiedHosts = sameAsLinks.filter((link) => !isOfficialSocialUrl(link))
+  checks.push(issue("organization-sameas-hosts", "medium", unverifiedHosts.length === 0,
+    unverifiedHosts.length ? "Organization sameAs contains a URL outside the approved HTTPS social hosts" : sameAsLinks.length ? `Organization sameAs uses ${sameAsLinks.length} HTTPS YouTube/Facebook link(s); ownership still needs administrator confirmation` : "No sameAs profile links are published; add none until official account ownership is verified",
+    unverifiedHosts))
 
   const sampleLinks = new Set()
   for (const page of pages) {
@@ -314,8 +365,13 @@ export async function runAudit({
         const { response, text } = await readUrl(url, fetcher)
         const htmlPage = /text\/html/i.test(response.headers?.get?.("content-type") ?? "") || /<html\b/i.test(text.slice(0, 2000))
         const page = response.status === 200 && htmlPage ? inspectPageHtml(text, response.url || url) : null
-        const metadataOk = !htmlPage || Boolean(page?.title && page.description && page.canonicalSameOrigin && samePublicPath(page.canonical, url) && !/\bnoindex\b/i.test(page.robots))
-        results.push({ url: response.url || url, status: response.status, ok: response.status === 200 && metadataOk, htmlPage, metadataOk, knowledgeSignals: page?.publicKnowledgeSignals ?? [], legacyBrandInMetadata: page?.legacyBrandInMetadata ?? false })
+        const path = new URL(url).pathname
+        const requiredEntity = /^\/courses\/[^/]+\/?$/i.test(path) ? "Course"
+          : /^\/books\/[^/]+\/?$/i.test(path) ? "Book"
+            : /^\/instructors\/[^/]+\/?$/i.test(path) ? "Person" : ""
+        const entityTypeOk = !requiredEntity || page?.structuredData.includes(requiredEntity)
+        const metadataOk = !htmlPage || Boolean(page?.title && page.description && page.canonicalSameOrigin && samePublicPath(page.canonical, url) && !/\bnoindex\b/i.test(page.robots) && entityTypeOk)
+        results.push({ url: response.url || url, status: response.status, ok: response.status === 200 && metadataOk, htmlPage, metadataOk, requiredEntity, entityTypeOk, structuredData: page?.structuredData ?? [], knowledgeSignals: page?.publicKnowledgeSignals ?? [], legacyBrandInMetadata: page?.legacyBrandInMetadata ?? false })
       } catch (error) {
         results.push({ url, status: 0, ok: false, error: error instanceof Error ? error.message : String(error) })
       }
