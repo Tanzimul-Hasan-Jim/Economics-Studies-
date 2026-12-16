@@ -33,6 +33,8 @@ export const instructorProfileSchema = z.object({
   slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   nameEn: z.string().trim().min(1).max(120),
   nameBn: z.string().trim().max(120).default(""),
+  alternateNamesEn: z.string().trim().max(600).default(""),
+  alternateNamesBn: z.string().trim().max(600).default(""),
   designationEn: z.string().trim().max(160).default(""),
   designationBn: z.string().trim().max(160).default(""),
   statementEn: z.string().trim().max(500).default(""),

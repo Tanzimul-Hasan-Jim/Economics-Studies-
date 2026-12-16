@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type TouchEvent } from "react"
 import { ArrowDownRight, ArrowLeft, ArrowRight, BookOpenCheck, BriefcaseBusiness, CheckCircle2, ExternalLink, Facebook, GraduationCap, Linkedin, Mail, MessageCircle, Pause, Play, Youtube } from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
+import { instructorImageAlt } from "@/lib/instructor-seo"
 import type { FacebookCommunityEntry, InstructorProfile } from "@/lib/public-community"
 import { featuredFacebookPage } from "@/lib/public-community"
 import { googleDriveImageUrlFromShareLink } from "@/lib/google-drive"
@@ -91,7 +92,7 @@ function InstructorSection({ instructors, copy }: { instructors: InstructorProfi
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(226,185,90,0.13),transparent_34%),radial-gradient(ellipse_at_0%_100%,rgba(143,163,203,0.08),transparent_38%)] dark:bg-[radial-gradient(ellipse_at_100%_0%,rgba(226,185,90,0.13),transparent_38%),radial-gradient(ellipse_at_0%_100%,rgba(72,103,161,0.13),transparent_40%)]" />
       <div key={active.id} className="community-instructor-slide relative z-10 grid grid-cols-[6.5rem_minmax(0,1fr)] md:grid-cols-[minmax(14rem,0.72fr)_minmax(0,1.28fr)]">
         <div className="relative row-span-1 min-h-40 overflow-hidden bg-[#0b1929] md:row-span-2 md:min-h-[24rem]">
-          <SafeImage compact src={active.imageUrl} alt={`${name}${designation ? ` — ${designation}` : ""}`} fallbackText={t("Portrait not provided", "ছবি দেওয়া হয়নি")} className="object-cover object-[center_20%]" />
+          <SafeImage compact src={active.imageUrl} alt={instructorImageAlt(active, language)} fallbackText={t("Portrait not provided", "ছবি দেওয়া হয়নি")} className="object-cover object-[center_20%]" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#07111f]/65 to-transparent md:h-24" />
           {active.demo ? <span className="absolute left-4 top-4 rounded-full border border-amber-300/60 bg-slate-950/85 px-3 py-1 text-xs font-bold text-amber-200">{t("DEMO PREVIEW", "ডেমো প্রিভিউ")}</span> : null}
         </div>

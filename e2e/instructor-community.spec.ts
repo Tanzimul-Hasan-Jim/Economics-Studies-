@@ -48,6 +48,8 @@ test("admin settings publish a complete instructor profile and verified communit
     slug,
     nameEn: "QA Instructor Profile",
     nameBn: "কিউএ শিক্ষক পরিচিতি",
+    alternateNamesEn: "QA Economics Teacher",
+    alternateNamesBn: "কিউএ অর্থনীতি শিক্ষক",
     designationEn: "Economics Instructor",
     designationBn: "অর্থনীতি শিক্ষক",
     statementEn: "Synthetic local QA profile summary.",
@@ -165,6 +167,7 @@ test("admin settings publish a complete instructor profile and verified communit
 
     await page.goto(`/instructors/${slug}`, { waitUntil: "domcontentloaded" })
     await expect(page.getByRole("heading", { name: "QA Instructor Profile" })).toBeVisible()
+    await expect(page.getByText(/QA Economics Teacher · কিউএ অর্থনীতি শিক্ষক/)).toBeVisible()
     await expect(page.getByRole("heading", { name: "Academic qualifications" })).toBeVisible()
     await expect(page.getByText("Synthetic QA qualification")).toBeVisible()
     await expect(page.locator('a[href="/courses/qa-course-ssc"]')).toBeVisible()
@@ -177,6 +180,8 @@ test("admin settings publish a complete instructor profile and verified communit
       const parsed = JSON.parse(text) as Array<{ "@type"?: string }> | { "@type"?: string }
       return (Array.isArray(parsed) ? parsed : [parsed]).some((item) => item?.["@type"] === "ProfilePage")
     })).toBeTruthy()
+    expect(jsonLd.join(" ")).toContain(`/instructors/${slug}#person`)
+    expect(jsonLd.join(" ")).toContain("QA Economics Teacher")
 
     await page.goto("/books/qa-book-hsc", { waitUntil: "domcontentloaded" })
     await expect(page.getByRole("link", { name: /Meet the instructor associated with this book/ })).toHaveAttribute("href", `/instructors/${slug}`)

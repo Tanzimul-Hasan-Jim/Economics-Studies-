@@ -12,6 +12,7 @@ import { publicSiteUrl } from "@/lib/public-site-url"
 import { buildSocialPreview } from "@/lib/social-share"
 import { ShareProfileButton } from "@/components/share-profile-button"
 import { breadcrumbJsonLd } from "@/lib/seo"
+import { buildInstructorProfileJsonLd, instructorAlternateNames, instructorImageAlt, instructorPublicImageUrl } from "@/lib/instructor-seo"
 
 function localized(primary: string, secondary: string, language: "en" | "bn") {
   return language === "bn" ? secondary || primary : primary || secondary
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${name}${role ? ` — ${role}` : ""} | BD Economics`
   const description = (biography || statement || role || (bn ? `BD Economics-এর শিক্ষক ${name}-এর পেশাগত পরিচিতি।` : `Professional profile of ${name}, an instructor at BD Economics.`)).slice(0, 300)
   const canonical = `${publicSiteUrl()}/instructors/${encodeURIComponent(profile.slug)}`
-  const social = buildSocialPreview(settings, bn ? "bn" : "en", { title, description, url: canonical, image: profile.imageUrl, imageAlt: name, type: "profile" })
+  const social = buildSocialPreview(settings, bn ? "bn" : "en", { title, description, url: canonical, image: profile.imageUrl, imageAlt: instructorImageAlt(profile, bn ? "bn" : "en"), type: "profile" })
   return {
     title: { absolute: social.title }, description: social.description,
     alternates: { canonical },
@@ -65,32 +66,19 @@ export default async function InstructorProfilePage({ params }: { params: Promis
   const books = instructorPublishedBooks(profile, settings.books)
   const freeCourses = instructorFreePreviewCourses(courses)
   const canonical = `${publicSiteUrl()}/instructors/${encodeURIComponent(profile.slug)}`
-  const organizationId = `${publicSiteUrl()}/#organization`
-  const structured = {
-    "@context": "https://schema.org",
-    "@type": "ProfilePage",
-    name: `${name} | BD Economics`,
-    url: canonical,
-    mainEntity: {
-      "@type": "Person",
-      "@id": `${canonical}#person`,
-      name: profile.nameEn,
-      ...(profile.nameBn ? { alternateName: profile.nameBn } : {}),
-      ...(profile.designationEn ? { jobTitle: profile.designationEn } : {}),
-      ...(biography || statement ? { description: biography || statement } : {}),
-      ...(profile.imageUrl ? { image: /^https:\/\//i.test(profile.imageUrl) ? profile.imageUrl : `${publicSiteUrl()}${profile.imageUrl}` } : {}),
-      ...(institutions ? { alumniOf: institutions.split(/\r?\n/).map((institution) => institution.trim()).filter(Boolean) } : {}),
-      ...(qualifications ? { hasCredential: qualifications.split(/\r?\n/).map((credential) => ({ "@type": "EducationalOccupationalCredential", credentialCategory: credential.trim() })).filter((credential) => credential.credentialCategory) } : {}),
-      ...(expertise.length ? { knowsAbout: expertise } : {}),
-      ...([profile.facebookUrl, profile.youtubeUrl, profile.linkedInUrl].filter(Boolean).length ? { sameAs: [profile.facebookUrl, profile.youtubeUrl, profile.linkedInUrl].filter(Boolean) } : {}),
-      worksFor: { "@id": organizationId },
-      ...(profile.contactConsent && profile.email ? { email: profile.email } : {}),
-      ...((courses.length || books.length) ? { subjectOf: [
-        ...courses.map((course) => ({ "@type": "Course", name: course.title, url: `${publicSiteUrl()}/courses/${encodeURIComponent(course.id)}` })),
-        ...books.map((book) => ({ "@type": "Book", name: book.title, url: `${publicSiteUrl()}/books/${encodeURIComponent(book.id)}` })),
-      ] } : {}),
-    },
-  }
+  const structured = buildInstructorProfileJsonLd({
+    profile,
+    canonicalUrl: canonical,
+    siteUrl: publicSiteUrl(),
+    language,
+    description: biography || statement,
+    institutions,
+    qualifications,
+    expertise,
+    courses: courses.map(({ id, title }) => ({ id, title })),
+    books: books.map(({ id, title }) => ({ id, title })),
+  })
+  const alternateNames = instructorAlternateNames(profile)
   const sectionTitle = (en: string, bnText: string) => bn ? bnText : en
 
   return <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
@@ -98,11 +86,13 @@ export default async function InstructorProfilePage({ params }: { params: Promis
     <nav aria-label={bn ? "ব্রেডক্রাম্ব" : "Breadcrumb"} className="mb-6 text-sm text-slate-500"><Link className="hover:text-amber-700" href="/about">{bn ? "পরিচিতি" : "About BD Economics"}</Link><span aria-hidden="true"> / </span><span>{name}</span></nav>
     <article className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="grid sm:grid-cols-[minmax(240px,0.8fr)_1.2fr]">
-        {profile.imageUrl ? <div className="relative min-h-72 bg-slate-900"><Image unoptimized src={profile.imageUrl} alt={name + (designation ? ` — ${designation}` : "")} fill sizes="(max-width: 640px) 100vw, 40vw" className="object-cover" /></div> : null}
+        {profile.imageUrl ? <div className="relative min-h-72 bg-slate-900"><Image unoptimized src={instructorPublicImageUrl(profile.imageUrl, publicSiteUrl()) ?? profile.imageUrl} alt={instructorImageAlt(profile, language)} fill sizes="(max-width: 640px) 100vw, 40vw" className="object-cover" /></div> : null}
         <div className="flex flex-col justify-center p-6 sm:p-9">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">{sectionTitle("BD Economics Instructor", "BD Economics-এর শিক্ষক")}</p>
           <h1 className="mt-3 text-3xl font-black text-slate-950 dark:text-white">{name}</h1>
-          {profile.nameBn && language !== "bn" ? <p lang="bn" className="mt-1 text-xl font-semibold text-slate-700 dark:text-slate-200">{profile.nameBn}</p> : null}
+          {language === "bn" && profile.nameEn ? <p lang="en" className="mt-1 text-lg font-semibold text-slate-700 dark:text-slate-200">{profile.nameEn}</p> : null}
+          {language === "en" && profile.nameBn ? <p lang="bn" className="mt-1 text-xl font-semibold text-slate-700 dark:text-slate-200">{profile.nameBn}</p> : null}
+          {alternateNames.length ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-400"><span className="font-semibold">{sectionTitle("Also known as", "এ নামেও পরিচিত")}: </span>{alternateNames.join(" · ")}</p> : null}
           {designation ? <p className="mt-3 text-base font-semibold text-slate-600 dark:text-slate-300">{designation}</p> : null}
           {statement ? <p className="mt-5 leading-7 text-slate-700 dark:text-slate-200">{statement}</p> : null}
           {profile.contactConsent || profile.youtubeUrl ? <div className="mt-6 flex flex-wrap gap-3">

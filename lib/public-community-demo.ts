@@ -8,6 +8,8 @@ export const demoInstructor: InstructorProfile = {
   slug: "sample-instructor-demo",
   nameEn: "Sample Economics Instructor (DEMO)",
   nameBn: "নমুনা অর্থনীতি শিক্ষক (ডেমো)",
+  alternateNamesEn: "",
+  alternateNamesBn: "",
   designationEn: "Sample designation — replace before publishing",
   designationBn: "নমুনা পদবি — প্রকাশের আগে পরিবর্তন করুন",
   statementEn: sampleText,
