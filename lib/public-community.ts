@@ -111,7 +111,6 @@ export function publicInstructorProfiles(profiles: InstructorProfile[]) {
   return profiles.filter((profile) => profile.published && (!profile.demo || !hasGenuineInstructor)).map((profile) => profile.contactConsent ? profile : {
     ...profile,
     facebookUrl: "",
-    youtubeUrl: "",
     linkedInUrl: "",
     email: "",
     whatsappUrl: "",

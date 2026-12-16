@@ -25,7 +25,7 @@ async function loadLandingPageData(): Promise<{ settings: LandingPageSettings; u
     : { settings: defaultLandingPageSettings, updatedAt: null }
 }
 
-const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-landing-settings-v7"], {
+const getCachedLandingPageData = unstable_cache(loadLandingPageData, ["public-landing-settings-v8"], {
   revalidate: 30 * 24 * 60 * 60,
   tags: ["landing-settings"],
 })
