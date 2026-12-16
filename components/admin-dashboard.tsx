@@ -45,8 +45,9 @@ type Assignment = { id: string; title: string; description: string; courseId: st
 type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentName: string; answer?: string; fileName?: string; fileSize?: number; fileUrl?: string; submittedAt: string; marks: number | null; rawMarks?: number | null; isLate?: boolean; latePenaltyPercent?: number; feedback: string }
 type Enrollment = { userId: string; courseId: string; studentName: string; studentEmail: string; courseTitle: string; completedLessonCount: number; totalLessonCount: number; progressPercent: number }
 type EnrollmentRemoval = { id: string; userId: string; studentName: string; studentEmail: string; courseId: string; courseTitle: string; removedByName: string; message: string; removedAt: string }
-type Instructor = { id: string; name: string; email: string; createdAt: string }
-type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[]; enrollmentRemovals: EnrollmentRemoval[] }
+type Instructor = { id: string; name: string; email: string; createdAt: string; accountStatus: "PENDING" | "APPROVED" | "REJECTED" }
+type AdminAccountResponse = { accounts: Instructor[]; mainAdminUserId: string; activeAdminCount: number; activeInstructorProfileCount: number }
+type DashboardData = { courses: ManagedCourse[]; students: Student[]; instructors: Instructor[]; mainAdminUserId: string; activeAdminCount: number; activeInstructorProfileCount: number; assignments: Assignment[]; submissions: Submission[]; enrollments: Enrollment[]; enrollmentRemovals: EnrollmentRemoval[] }
 type CourseDraft = {
   title: string; studentLevel: string; whatsappGroupUrl: string; category: string; level: "Beginner" | "Intermediate" | "Advanced"
   type: "Live" | "Hybrid" | "Recorded"; language: string; description: string
@@ -247,11 +248,12 @@ function RoutineTimeRangeFields({ value, onChange, label, help, startLabel, endL
   </fieldset>
 }
 
-export function AdminDashboard({ adminName }: { adminName: string }) {
+export function AdminDashboard({ adminName, isMainAdmin }: { adminName: string; isMainAdmin: boolean }) {
   const { language, t } = useLanguage()
+  const ui = (english: string, bengali: string) => language === "bn" ? bengali : english
   const feedback = useOperationFeedback()
   const [tab, setTab] = useState<"courses" | "books" | "catalog" | "showcase" | "about" | "assignments" | "questions" | "students" | "instructors" | "payments" | "security" | "notices" | "generalNotices" | "profile">("courses")
-  const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
+  const [data, setData] = useState<DashboardData>({ courses: [], students: [], instructors: [], mainAdminUserId: "", activeAdminCount: 0, activeInstructorProfileCount: 0, assignments: [], submissions: [], enrollments: [], enrollmentRemovals: [] })
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -281,26 +283,27 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab")
-    if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "about" || requestedTab === "security" || requestedTab === "notices" || requestedTab === "generalNotices") setTab(requestedTab)
-  }, [])
+    if (requestedTab === "instructors" && isMainAdmin) setTab(requestedTab)
+    else if (requestedTab === "questions" || requestedTab === "payments" || requestedTab === "books" || requestedTab === "showcase" || requestedTab === "about" || requestedTab === "security" || requestedTab === "notices" || requestedTab === "generalNotices") setTab(requestedTab)
+  }, [isMainAdmin])
 
   const load = useCallback(async () => {
     setError("")
-    const [courses, students, instructors, assignmentData, enrollmentData] = await Promise.all([
+    const [courses, students, accounts, assignmentData, enrollmentData] = await Promise.all([
       api<ManagedCourse[]>("/api/admin/courses"),
       api<Student[]>("/api/admin/students"),
-      api<Instructor[]>("/api/admin/instructors"),
+      isMainAdmin ? api<AdminAccountResponse>("/api/admin/instructors") : Promise.resolve({ accounts: [], mainAdminUserId: "", activeAdminCount: 0, activeInstructorProfileCount: 0 }),
       api<{ assignments: Assignment[]; submissions: Submission[] }>("/api/assignments"),
       api<{ enrollments: Enrollment[]; removals: EnrollmentRemoval[] }>("/api/admin/enrollments?include=removals"),
     ])
-    setData({ courses, students, instructors, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments: enrollmentData.enrollments, enrollmentRemovals: enrollmentData.removals })
+    setData({ courses, students, instructors: accounts.accounts, mainAdminUserId: accounts.mainAdminUserId, activeAdminCount: accounts.activeAdminCount, activeInstructorProfileCount: accounts.activeInstructorProfileCount, assignments: assignmentData.assignments, submissions: assignmentData.submissions, enrollments: enrollmentData.enrollments, enrollmentRemovals: enrollmentData.removals })
     setGrades(Object.fromEntries(assignmentData.submissions.map((item) => [item.id, { marks: item.rawMarks == null ? item.marks === null ? "" : String(item.marks) : String(item.rawMarks), feedback: item.feedback }])))
     if (courses[0]) {
       setAssignmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
       setEnrollmentDraft((current) => current.courseId ? current : { ...current, courseId: courses[0].id })
     }
     if (students[0]) setEnrollmentDraft((current) => current.userId ? current : { ...current, userId: students[0].id })
-  }, [])
+  }, [isMainAdmin])
 
   useEffect(() => {
     load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Unable to load admin data."))
@@ -727,6 +730,17 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     }, t("admin.instructors.created"))
   }
 
+  async function setAdminStatus(instructor: Instructor, accountStatus: "APPROVED" | "REJECTED") {
+    const action = accountStatus === "REJECTED" ? ui("Deactivate this administrator? Their courses will be transferred to you and their sessions revoked.", "এই অ্যাডমিনকে নিষ্ক্রিয় করবেন? তাঁর কোর্স আপনার কাছে যাবে এবং সব সেশন বাতিল হবে।") : ui("Approve this administrator account?", "এই অ্যাডমিন অ্যাকাউন্ট অনুমোদন করবেন?")
+    if (!window.confirm(action)) return
+    await runAction(() => api("/api/admin/instructors", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: instructor.id, accountStatus }) }), accountStatus === "REJECTED" ? ui("Administrator access revoked.", "অ্যাডমিনের প্রবেশাধিকার বাতিল হয়েছে।") : ui("Administrator approved.", "অ্যাডমিন অনুমোদিত হয়েছে।"))
+  }
+
+  async function removeInstructor(instructor: Instructor) {
+    if (!window.confirm(ui(`Remove access for ${instructor.name}? Their account will be retained for history, courses transferred, and credentials revoked.`, `${instructor.name}-এর প্রবেশাধিকার সরাবেন? ইতিহাসের জন্য অ্যাকাউন্ট থাকবে, কোর্স স্থানান্তর হবে এবং সেশন/রিসেট টোকেন বাতিল হবে।`))) return
+    await runAction(() => api("/api/admin/instructors", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: instructor.id }) }), ui("Administrator access removed safely.", "অ্যাডমিনের প্রবেশাধিকার নিরাপদে সরানো হয়েছে।"))
+  }
+
   async function uploadStudentPicture(studentId: string, file?: File) {
     if (!file) return
     const form = new FormData()
@@ -872,7 +886,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
     { id: "assignments" as const, label: t("admin.tab.assignments"), icon: ClipboardList },
     { id: "questions" as const, label: t("admin.tab.questions"), icon: MessageCircle },
     { id: "students" as const, label: t("admin.tab.students"), icon: Users },
-    { id: "instructors" as const, label: t("admin.tab.instructors"), icon: GraduationCap },
+    ...(isMainAdmin ? [{ id: "instructors" as const, label: t("admin.tab.instructors"), icon: GraduationCap }] : []),
     { id: "payments" as const, label: t("admin.tab.payments"), icon: CreditCard },
     { id: "security" as const, label: t("admin.tab.security"), icon: ShieldAlert },
     { id: "notices" as const, label: t("admin.tab.notices"), icon: Megaphone },
@@ -886,6 +900,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
         <div>
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-cyan-800"><ShieldCheck className="h-4 w-4" /> {t("admin.secureWorkspace")}</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{t("admin.welcome", { name: adminName })}</h1>
+          {isMainAdmin ? <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-50 px-3 py-1 text-xs font-extrabold text-[#071b36]"><ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />{ui("Main Instructor · Super Admin", "প্রধান শিক্ষক · সুপার অ্যাডমিন")}</span> : null}
           <p className="mt-1 text-slate-600">{t("admin.description")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -1185,11 +1200,22 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
               </Card>
               <Card className="p-5 sm:p-6">
                 <h2 className="text-xl font-bold">{t("admin.instructors.accounts", { count: data.instructors.length })}</h2>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{ui(`Active admins: ${data.activeAdminCount}`, `সক্রিয় অ্যাডমিন: ${data.activeAdminCount}`)}</span>
+                  <span className="rounded-full bg-cyan-50 px-3 py-1.5 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">{ui(`Published instructor profiles: ${data.activeInstructorProfileCount}`, `প্রকাশিত শিক্ষক প্রোফাইল: ${data.activeInstructorProfileCount}`)}</span>
+                </div>
                 <div className="mt-4 space-y-2">
                   {data.instructors.map((instructor) => (
-                    <div key={instructor.id} className="rounded-lg border border-slate-100 p-3">
-                      <p className="text-sm font-semibold">{instructor.name}</p>
-                      <p className="truncate text-xs text-slate-500">{instructor.email}</p>
+                    <div key={instructor.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{instructor.name}{instructor.id.toLowerCase() === data.mainAdminUserId.toLowerCase() ? <span className="rounded-full border border-amber-400 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-[#071b36]">{ui("Main Instructor · Super Admin", "প্রধান শিক্ষক · সুপার অ্যাডমিন")}</span> : null}</p>
+                        <p className="truncate text-xs text-slate-500">{instructor.email}</p>
+                        <p className="mt-1 text-xs font-semibold">{instructor.accountStatus === "APPROVED" ? ui("Active", "সক্রিয়") : instructor.accountStatus === "PENDING" ? ui("Pending", "অপেক্ষমাণ") : ui("Deactivated", "নিষ্ক্রিয়")}</p>
+                      </div>
+                      {instructor.id.toLowerCase() !== data.mainAdminUserId.toLowerCase() ? <div className="flex flex-wrap gap-2">
+                        {instructor.accountStatus !== "APPROVED" ? <Button type="button" variant="outline" disabled={busy} onClick={() => void setAdminStatus(instructor, "APPROVED")}>{ui("Approve", "অনুমোদন")}</Button> : <Button type="button" variant="outline" disabled={busy} onClick={() => void setAdminStatus(instructor, "REJECTED")}>{ui("Deactivate", "নিষ্ক্রিয় করুন")}</Button>}
+                        <Button type="button" variant="outline" disabled={busy} className="border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300" onClick={() => void removeInstructor(instructor)}><Trash2 className="mr-1.5 h-4 w-4" />{ui("Remove access", "প্রবেশাধিকার সরান")}</Button>
+                      </div> : null}
                     </div>
                   ))}
                 </div>

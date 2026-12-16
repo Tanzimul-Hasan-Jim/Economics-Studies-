@@ -52,6 +52,9 @@ export async function POST(request: Request) {
     if (session.status === "suspended") {
       return NextResponse.json({ error: "This account is temporarily suspended.", errorCode: "ACCOUNT_SUSPENDED", suspensionAppealRequired: true, appealPending: false, suspendedUntil: session.suspendedUntil.toISOString() }, { status: 423 })
     }
+    if (session.status === "inactive") {
+      return NextResponse.json({ error: "Invalid email or password.", errorCode: "INVALID_CREDENTIALS" }, { status: 401 })
+    }
     if (session.status !== "created") return NextResponse.json({ error: "Unable to create a sign-in session.", errorCode: "SIGN_IN_UNAVAILABLE" }, { status: 500 })
 
     if (!validDeviceId) cookieStore.set("economics_device", deviceId, {

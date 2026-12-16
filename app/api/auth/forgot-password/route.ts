@@ -2,7 +2,6 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { getUserByEmail } from "@/lib/auth"
 import { sendPasswordResetEmail, smtpConfigured } from "@/lib/email"
 import { issuePasswordReset } from "@/lib/password-reset"
 import { boundedJsonError, readBoundedJson } from "@/lib/request-guards"
@@ -28,14 +27,14 @@ export async function POST(request: Request) {
   if (!smtpConfigured()) return NextResponse.json({ error: "Password recovery email is not configured yet. Please contact the site administrator." }, { status: 503 })
 
   try {
-    const user = await getUserByEmail(parsed.data.email)
-    if (user) {
-      const token = await issuePasswordReset(user.email)
+    const email = parsed.data.email.toLowerCase()
+    const token = await issuePasswordReset(email)
+    if (token) {
       const baseUrl = process.env.SITE_URL?.trim() || new URL(request.url).origin
       const resetUrl = new URL(`/reset-password?token=${encodeURIComponent(token)}`, baseUrl).toString()
-      await sendPasswordResetEmail(user.email, resetUrl)
+      await sendPasswordResetEmail(email, resetUrl)
     } else {
-      // Keep timing similar so the response does not reveal whether an account exists.
+      // Keep timing similar for missing, pending, or rejected accounts.
       await new Promise((resolve) => setTimeout(resolve, 120 + crypto.randomInt(80)))
     }
     return NextResponse.json({ message: genericMessage })

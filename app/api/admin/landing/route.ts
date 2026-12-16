@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/auth"
+import { canManageAdminAccounts } from "@/lib/main-admin-policy"
 import { landingPageSchema } from "@/lib/landing-page"
 import { getLandingPageSettings, saveLandingPageSettings } from "@/lib/landing-page-store"
 import { InvalidBookAcademicLevelError } from "@/lib/book-academic-level-policy"
@@ -24,8 +25,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
+  const currentUser = await getCurrentUser()
+  if (!currentUser) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
+  if (currentUser.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: 403 })
 
   const body: unknown = await request.json().catch(() => null)
   const parsed = landingPageSchema.safeParse(body)
@@ -33,6 +35,9 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid landing page settings.", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 })
   }
   const current = await getLandingPageSettings()
+  if (JSON.stringify(current.instructors) !== JSON.stringify(parsed.data.instructors) && !canManageAdminAccounts(currentUser.id)) {
+    return NextResponse.json({ error: "Only the Main Admin can manage instructor profiles." }, { status: 403 })
+  }
 
   try {
     await saveLandingPageSettings(parsed.data)

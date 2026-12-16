@@ -1,6 +1,7 @@
 ﻿import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
+import { isAccountAuthenticationAllowed } from '@/lib/auth-access-policy';
 import { prisma } from '@/lib/prisma';
 import { getSessionPolicy } from '@/lib/session-policy';
 
@@ -95,8 +96,9 @@ export async function createUserSession(userId: string, deviceId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const now = new Date();
-    const account = await tx.user.findUnique({ where: { id: userId }, select: { suspendedUntil: true, role: true } });
+    const account = await tx.user.findUnique({ where: { id: userId }, select: { suspendedUntil: true, role: true, accountStatus: true } });
     if (!account) return { status: 'missing' as const };
+    if (!isAccountAuthenticationAllowed(account)) return { status: 'inactive' as const };
     if (account.role === 'STUDENT' && account.suspendedUntil && account.suspendedUntil > now) {
       return { status: 'suspended' as const, suspendedUntil: account.suspendedUntil };
     }
@@ -145,6 +147,7 @@ export async function getUserBySessionToken(token?: string): Promise<Authenticat
   });
   if (!session) return null;
   if (session.expiresAt <= new Date()) return null;
+  if (!isAccountAuthenticationAllowed(session.user)) return null;
   if (session.user.role === 'STUDENT' && session.user.suspendedUntil && session.user.suspendedUntil > new Date()) return null;
   return {
     id: session.user.id,

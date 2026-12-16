@@ -8,6 +8,7 @@ import { AdminDashboard } from "@/components/admin-dashboard"
 import { AdminLessonQuestionNotifier } from "@/components/admin-lesson-question-notifier"
 import { AdminPaymentRequestNotifier } from "@/components/admin-payment-request-notifier"
 import { getCurrentUser } from "@/lib/auth"
+import { isMainAdminUser } from "@/lib/main-admin-policy"
 import en from "@/lib/i18n/messages/en"
 import bn from "@/lib/i18n/messages/bn"
 
@@ -28,6 +29,6 @@ export default async function AdminPage() {
         <Link href="/admin/preview/courses"><Eye className="mr-2 h-4 w-4" />{language["admin.previewStudentView"]}</Link>
       </Button>
     </div>
-    <AdminDashboard adminName={user.name} />
+    <AdminDashboard adminName={user.name} isMainAdmin={isMainAdminUser(user.id)} />
   </>
 }
