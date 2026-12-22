@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic"
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const root = publicSiteUrl()
   // The root renders the course catalog; /courses remains available as a legacy URL.
-  const staticPages = ["/", "/about", "/books", "/assistant"]
+  const staticPages = ["/", "/about", "/books", "/assistant", "/developer/md-tanzimul-hasan-jim"]
   const [notices, allCourses, landingData] = await Promise.all([
     getPublicNoticeSitemapRows(),
     getPublicCourses(),

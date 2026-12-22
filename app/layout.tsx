@@ -19,10 +19,10 @@ import { publicFacebookCommunity } from '@/lib/public-community';
 
 export const metadata: Metadata = {
   title: {
-    default: 'BD Economics',
+    default: 'BD Economics | SSC, HSC, Honours & Masters Economics',
     template: '%s | BD Economics',
   },
-  description: 'BD Economics is a Bangladesh-based economics learning platform for students, with structured courses, video lessons, MCQ practice, books, and study resources.',
+  description: 'Learn Economics in Bangladesh with BD Economics. Explore SSC, HSC, Honours and Masters courses, video lessons, books, MCQ practice and exam preparation resources.',
   metadataBase: new URL(publicSiteUrl()),
   icons: {
     icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
@@ -31,12 +31,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'BD Economics',
-    title: 'BD Economics | Learn Economics \u2022 Think Beyond',
-    description: 'Economics courses, video lessons, MCQ practice, and books for students in Bangladesh.',
-    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics | Learn Economics \u2022 Think Beyond' }],
+    title: 'BD Economics | SSC, HSC, Honours & Masters Economics',
+    description: 'Learn Economics in Bangladesh with BD Economics. Explore SSC, HSC, Honours and Masters courses, video lessons, books, MCQ practice and exam preparation resources.',
+    images: [{ url: '/social-share.png', width: 1200, height: 630, alt: 'BD Economics | SSC, HSC, Honours & Masters Economics' }],
   },
   twitter: {
     card: 'summary_large_image',
+    title: 'BD Economics | SSC, HSC, Honours & Masters Economics',
+    description: 'Learn Economics in Bangladesh with BD Economics. Explore SSC, HSC, Honours and Masters courses, video lessons, books, MCQ practice and exam preparation resources.',
     images: ['/social-share.png'],
   },
 }

@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const language = (await cookies()).get("economics-language")?.value === "bn" ? "bn" : "en"
   const title = language === "bn" ? "আমাদের সম্পর্কে | BD Economics" : "About BD Economics"
   const description = language === "bn"
-    ? "বাংলাদেশে শিক্ষার্থীদের জন্য অর্থনীতি শিক্ষা, আমাদের লক্ষ্য এবং শেখার পদ্ধতি সম্পর্কে জানুন।"
-    : "Learn about BD Economics, our mission, and how we support economics learners across Bangladesh."
+    ? `বাংলাদেশে শিক্ষার্থীদের জন্য অর্থনীতি শিক্ষা, আমাদের লক্ষ্য এবং শেখার পদ্ধতি সম্পর্কে জানুন। প্রযুক্তি ও উন্নয়নে সহ-প্রতিষ্ঠাতা ${developerProfile.name} কাজ করেন।`
+    : `Learn about BD Economics, our mission, and how we support economics learners across Bangladesh. Technology and development are led by co-founder ${developerProfile.name}.`
   const url = `${publicSiteUrl()}/about`
   const social = buildSocialPreview(await getLandingPageSettings(), language, { title, description, url })
   return { title: { absolute: social.title }, description: social.description, alternates: { canonical: url }, openGraph: social.openGraph, twitter: social.twitter }
