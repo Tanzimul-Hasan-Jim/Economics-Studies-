@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { AboutPageView } from "@/components/about-page-view"
+import { developerProfile } from "@/lib/developer-profile"
 
 import { getLandingPageSettings } from "@/lib/landing-page-store"
 import { getHomeNoticeBoard } from "@/lib/general-notice-store"

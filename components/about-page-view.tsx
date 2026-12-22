@@ -1,7 +1,8 @@
 "use client"
 
 import Image from "next/image"
-import { ArrowRight, BookOpenCheck, Lightbulb, Target, UsersRound } from "lucide-react"
+import Link from "next/link"
+import { ArrowRight, BookOpenCheck, ExternalLink, Github, Lightbulb, Target, UsersRound } from "lucide-react"
 
 import { RevealSection } from "@/components/reveal-section"
 import { YoutubeCommunitySection } from "@/components/youtube-community-section"
@@ -89,6 +90,34 @@ export function AboutPageView({ about, noticeBoard, instructors, facebookCommuni
           <div className="relative h-40 overflow-hidden bg-slate-200 dark:bg-slate-800"><Image src={index % 3 === 0 ? "/showcase/library-study.jpg" : index % 3 === 1 ? "/showcase/modern-classroom.jpg" : "/showcase/study-books.jpg"} alt="" fill sizes="(max-width: 768px) 90vw, 30vw" className="object-cover transition duration-700 hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 to-transparent" /></div>
           <div className="flex flex-1 flex-col p-5 sm:p-6"><div className="flex items-center justify-between gap-3 text-xs font-bold"><span className="rounded-full bg-cyan-50 px-3 py-1.5 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">{bn && post.categoryBn ? post.categoryBn : post.category}</span><time className="text-slate-500 dark:text-slate-400">{post.date}</time></div><h3 className="mt-4 text-lg font-black leading-snug text-slate-950 dark:text-white">{bn && post.titleBn ? post.titleBn : post.title}</h3><p className="mt-2 text-sm font-medium leading-6 text-slate-700 dark:text-slate-200">{bn && post.excerptBn ? post.excerptBn : post.excerpt}</p><p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-300">{bn && post.bodyBn ? post.bodyBn : post.body}</p><span className="mt-5 inline-flex items-center gap-1 text-xs font-bold text-cyan-800 dark:text-cyan-300">{copy.brand}<ArrowRight className="h-3.5 w-3.5" /></span></div>
         </article>)}</div> : <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-slate-500">{copy.postsEmpty}</p>}
+      </section>
+      <section className="about-reveal rounded-3xl border border-[#D4AF57]/30 bg-white p-6 shadow-sm dark:bg-slate-900 sm:p-8" aria-labelledby="developer-heading">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8B6818] dark:text-[#E5C36E]">{bn ? "প্রযুক্তি ও উন্নয়ন" : "Technology & Development"}</p>
+        <div className="mt-4 grid items-center gap-5 sm:grid-cols-[auto_1fr]">
+          {developerProfile.photoPath ? (
+            <Image src={developerProfile.photoPath} alt={developerProfile.photoAlt} width={112} height={112} className="h-24 w-24 rounded-2xl object-cover sm:h-28 sm:w-28" />
+          ) : (
+            <div role="img" aria-label={developerProfile.name} className="grid h-24 w-24 place-items-center rounded-2xl border border-[#D4AF57]/50 bg-[#D4AF57]/15 font-serif text-3xl font-bold text-[#8B6818] dark:text-[#F1D58C] sm:h-28 sm:w-28">TH</div>
+          )}
+          <div className="min-w-0">
+            <h2 id="developer-heading" className="text-xl font-black text-slate-950 dark:text-white sm:text-2xl">{developerProfile.name}</h2>
+            <p className="mt-1 text-sm font-semibold text-[#8B6818] dark:text-[#E5C36E]">
+              {bn ? "Economics Studies-এর সহ-প্রতিষ্ঠাতা এবং BD Economics-এর ডিজাইনার ও ডেভেলপার" : "Co-Founder of Economics Studies and Designer & Developer of BD Economics"}
+            </p>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">{developerProfile.biography[language]}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <a href={developerProfile.facebookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 text-blue-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] dark:text-blue-300" aria-label={`${developerProfile.name} on Facebook`}>
+                <ExternalLink aria-hidden="true" className="h-4 w-4" />Facebook
+              </a>
+              <a href={developerProfile.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 text-slate-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] dark:text-slate-200" aria-label={`${developerProfile.name} on GitHub`}>
+                <Github aria-hidden="true" className="h-4 w-4" />GitHub
+              </a>
+              <Link href={developerProfile.profilePath} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0B1929] px-4 py-2 text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] dark:bg-[#D4AF57] dark:text-[#0B1929] dark:hover:bg-[#E5C36E]">
+                {bn ? "সম্পূর্ণ প্রোফাইল দেখুন" : "View Full Profile"}<ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   )

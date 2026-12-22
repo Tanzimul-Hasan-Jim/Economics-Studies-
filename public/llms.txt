@@ -1,0 +1,14 @@
+# BD Economics
+
+> BD Economics is an online educational platform supporting economics learners in Bangladesh. Its public learning scope includes SSC, HSC, Honours and Masters levels.
+
+- Official website: https://bdeconomics.com/
+- Public course catalog: https://bdeconomics.com/courses
+- Public books: https://bdeconomics.com/books
+- About BD Economics and Economics Studies: https://bdeconomics.com/about
+- Public developer profile: https://bdeconomics.com/developer/md-tanzimul-hasan-jim
+- Developer: Md Tanzimul Hasan Jim, Co-Founder of Economics Studies and Designer & Developer of BD Economics.
+- Facebook: https://www.facebook.com/tanzimul.hasan.18169/
+- GitHub: https://github.com/Tanzimul-Hasan-Jim
+
+Public course and book availability changes over time. Use the live catalogs for current published items. Private account information, paid materials, assessment answer keys and student records are not public.

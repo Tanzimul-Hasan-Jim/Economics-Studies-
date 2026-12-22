@@ -23,7 +23,7 @@ export function PersonalAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const [busy, setBusy] = useState(false)
-  const [availability, setAvailability] = useState<"checking" | "ready" | "unavailable">("checking")
+  const [availability, setAvailability] = useState<"checking" | "ready" | "local" | "unavailable">("checking")
   const [error, setError] = useState("")
   const conversationEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -48,7 +48,7 @@ export function PersonalAssistant() {
       .then(async (response) => {
         if (!response.ok) throw new Error(t("assistant.availabilityError"))
         const result = await response.json()
-        if (active) setAvailability(result.available ? "ready" : "unavailable")
+        if (active) setAvailability(result.available ? (result.providerConfigured ? "ready" : "local") : "unavailable")
       })
       .catch(() => { if (active) setAvailability("unavailable") })
       .finally(() => window.clearTimeout(timeoutId))
@@ -102,6 +102,9 @@ export function PersonalAssistant() {
   return (
     <div className="assistant-workspace min-h-[calc(100dvh-128px)] bg-[#f5f7fc] text-[#18243a] dark:bg-[#0b1020] dark:text-[#f1f5ff]">
       <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
+        {availability === "local" ? <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-100">
+          {language === "bn" ? "AI Tutor-এর BD Economics পরিচিতি-সংক্রান্ত যাচাইকৃত উত্তর চালু আছে। সাধারণ AI উত্তর এখন সাময়িকভাবে অনুপলভ্য।" : "Verified BD Economics identity answers are available. General AI answers are temporarily unavailable."}
+        </div> : null}
         {availability === "unavailable" ? <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-100">
           <strong>{t("assistant.unavailableTitle")}</strong> {t("assistant.unavailableDetail")}
         </div> : null}

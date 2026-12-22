@@ -1,0 +1,20 @@
+export const developerProfile = {
+  name: "Md Tanzimul Hasan Jim",
+  alternateNames: ["Md Tanzimul Hasan", "Tanzimul Hasan Jim"],
+  roles: ["Co-Founder of Economics Studies", "Designer & Developer of BD Economics", "Web Developer"],
+  facebookUrl: "https://www.facebook.com/tanzimul.hasan.18169/",
+  githubUrl: "https://github.com/Tanzimul-Hasan-Jim",
+  profileUrl: "https://bdeconomics.com/developer/md-tanzimul-hasan-jim",
+  profilePath: "/developer/md-tanzimul-hasan-jim",
+  personId: "https://bdeconomics.com/developer/md-tanzimul-hasan-jim#person",
+  organizationId: "https://bdeconomics.com/#economics-studies",
+  websiteId: "https://bdeconomics.com/#website",
+  photoPath: null as string | null,
+  photoTargetPath: "public/images/developer/md-tanzimul-hasan-jim.webp",
+  photoAlt: "Md Tanzimul Hasan Jim, Co-Founder of Economics Studies and Developer of BD Economics",
+  biography: {
+    en: "Md Tanzimul Hasan Jim is the Co-Founder of Economics Studies and the designer and developer of BD Economics, an online educational platform supporting economics learners in Bangladesh.",
+    bn: "Md Tanzimul Hasan Jim হলেন Economics Studies-এর সহ-প্রতিষ্ঠাতা এবং BD Economics-এর ওয়েবসাইট ডিজাইনার ও ডেভেলপার। বাংলাদেশের শিক্ষার্থীদের অর্থনীতি শেখার জন্য তৈরি এই অনলাইন শিক্ষা প্ল্যাটফর্মের প্রযুক্তিগত উন্নয়নে তিনি কাজ করছেন।",
+  },
+  projectDescription: "BD Economics is an online educational platform supporting economics learners in Bangladesh.",
+} as const

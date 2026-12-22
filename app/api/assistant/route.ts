@@ -25,17 +25,15 @@ export const runtime = "nodejs"
 export async function GET() {
   const configured = Boolean(getAssistantApiKey())
   let rateLimitReady = false
-  if (configured) {
-    try {
-      const rows = await prisma.$queryRaw<Array<{ ready: boolean }>>`
-        SELECT to_regclass('public.rate_limit_buckets') IS NOT NULL AS ready
-      `
-      rateLimitReady = rows[0]?.ready === true
-    } catch {
-      rateLimitReady = false
-    }
+  try {
+    const rows = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT to_regclass('public.rate_limit_buckets') IS NOT NULL AS ready
+    `
+    rateLimitReady = rows[0]?.ready === true
+  } catch {
+    rateLimitReady = false
   }
-  return NextResponse.json({ available: configured && rateLimitReady }, {
+  return NextResponse.json({ available: rateLimitReady, providerConfigured: configured }, {
     headers: { "Cache-Control": "no-store" },
   })
 }

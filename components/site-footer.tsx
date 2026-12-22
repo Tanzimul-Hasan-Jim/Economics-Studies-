@@ -2,12 +2,14 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ArrowUpRight, Copy, Mail, Phone } from "lucide-react"
+import Image from "next/image"
+import { ArrowUpRight, Copy, ExternalLink, Mail, Phone } from "lucide-react"
 
 import { useLanguage } from "@/components/language-provider"
 import { SiteBrand } from "@/components/site-brand"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { developerProfile } from "@/lib/developer-profile"
 
 const footerLinks = [
   ["footer.courses", "/courses"],
@@ -18,7 +20,7 @@ const developerEmail = "mdtanzimulhasan100@gmail.com"
 const developerPhone = "+8801540107646"
 
 export function SiteFooter({ logoUrl = "", showDeveloperCredit = true }: { logoUrl?: string; showDeveloperCredit?: boolean }) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [copied, setCopied] = useState<"email" | "phone" | null>(null)
   const [copyFailed, setCopyFailed] = useState(false)
   const currentYear = new Date().getFullYear()
@@ -86,19 +88,23 @@ export function SiteFooter({ logoUrl = "", showDeveloperCredit = true }: { logoU
               <Dialog>
                 <DialogTrigger asChild>
                   <button type="button" className="rounded-sm font-semibold text-[#D4AF57] underline-offset-4 transition hover:text-[#F1D58C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57] focus-visible:ring-offset-2 focus-visible:ring-offset-[#101a2e]">
-                    {t("developer.name")}
+                    {developerProfile.name}
                   </button>
                 </DialogTrigger>
                 <DialogContent closeLabel={t("developer.close")} className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md gap-5 overflow-y-auto rounded-2xl border border-[#D4AF57]/35 bg-[#F8F7F4] p-5 text-[#0B1929] shadow-2xl dark:bg-[#111d2b] dark:text-slate-100 sm:p-6">
                   <DialogHeader className="pr-8 text-left">
                     <div className="flex items-center gap-3">
-                      <div role="img" aria-label="TH" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#D4AF57]/60 bg-[#D4AF57] font-serif text-lg font-black text-[#0B1929] shadow-sm">TH</div>
+                  {developerProfile.photoPath ? (
+                    <Image src={developerProfile.photoPath} alt={developerProfile.photoAlt} width={48} height={48} className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <div role="img" aria-label={developerProfile.name} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#D4AF57]/60 bg-[#D4AF57] font-serif text-lg font-black text-[#0B1929] shadow-sm">TH</div>
+                  )}
                       <div className="min-w-0">
-                        <DialogTitle className="break-words font-serif text-xl font-bold leading-tight text-[#0B1929] dark:text-white">{t("developer.name")}</DialogTitle>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t("developer.professionalTitle")}</p>
+                        <DialogTitle className="break-words font-serif text-xl font-bold leading-tight text-[#0B1929] dark:text-white">{developerProfile.name}</DialogTitle>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{language === "bn" ? "Economics Studies-এর সহ-প্রতিষ্ঠাতা · BD Economics-এর ডিজাইনার ও ডেভেলপার" : developerProfile.roles.slice(0, 2).join(" · ")}</p>
                       </div>
                     </div>
-                    <DialogDescription className="pt-1 text-slate-600 dark:text-slate-300">{t("developer.contactDescription")}</DialogDescription>
+                    <DialogDescription className="pt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{developerProfile.biography[language]}</DialogDescription>
                   </DialogHeader>
 
                   <div className="space-y-3">
@@ -134,8 +140,22 @@ export function SiteFooter({ logoUrl = "", showDeveloperCredit = true }: { logoU
                       <a href={`tel:${developerPhone}`}><Phone aria-hidden="true" className="mr-1.5 h-4 w-4 shrink-0" />{t("developer.callMe")}</a>
                     </Button>
                   </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-[#8B6818] dark:text-[#F1D58C]">
+                    <a href={developerProfile.facebookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                      <ExternalLink aria-hidden="true" className="h-4 w-4" />Facebook
+                    </a>
+                    <a href={developerProfile.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                      <ExternalLink aria-hidden="true" className="h-4 w-4" />GitHub
+                    </a>
+                    <Link href={developerProfile.profilePath} className="inline-flex min-h-10 items-center gap-1.5 rounded underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                      {language === "bn" ? "সম্পূর্ণ প্রোফাইল দেখুন" : "View Full Profile"}
+                    </Link>
+                  </div>
                 </DialogContent>
               </Dialog>
+              <Link href={developerProfile.profilePath} className="break-words font-semibold text-[#D4AF57] underline-offset-4 transition hover:text-[#F1D58C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF57]">
+                {language === "bn" ? "প্রোফাইল" : "View Profile"}
+              </Link>
             </span>
           ) : null}
         </div>
