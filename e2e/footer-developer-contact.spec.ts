@@ -26,7 +26,7 @@ test("shared footer shows a dynamic year and an accessible, responsive developer
       const copyrightText = language === "bn" ? `© ${thisYear} Economics Studies. সর্বস্বত্ব সংরক্ষিত।` : `© ${thisYear} Economics Studies. All rights reserved.`
       const copyright = page.locator(".site-footer span").filter({ hasText: copyrightText })
       await expect(copyright).toBeVisible()
-      const trigger = page.locator(".site-footer").getByRole("button", { name: "Md Tanzimul Hasan" })
+      const trigger = page.locator(".site-footer").getByRole("button", { name: "Md Tanzimul Hasan Jim" })
 
       for (const width of widths) {
         await page.setViewportSize({ width, height: 800 })

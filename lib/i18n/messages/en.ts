@@ -122,7 +122,7 @@ const en = {
   "appInstall.close": "Close app installation guide",
   "developer.contactTitle": "Developer contact profile",
   "developer.contactDescription": "Contact the developer directly using the options below.",
-  "developer.name": "Md Tanzimul Hasan",
+  "developer.name": "Md Tanzimul Hasan Jim",
   "developer.professionalTitle": "Full Stack Web Developer",
   "developer.email": "Email",
   "developer.phone": "Phone",

@@ -124,7 +124,7 @@ const bn: Record<keyof typeof en, string> = {
   "appInstall.close": "অ্যাপ ইনস্টল নির্দেশনা বন্ধ করুন",
   "developer.contactTitle": "ডেভেলপারের যোগাযোগের তথ্য",
   "developer.contactDescription": "নিচের মাধ্যমগুলোতে সরাসরি ডেভেলপারের সঙ্গে যোগাযোগ করুন।",
-  "developer.name": "Md Tanzimul Hasan",
+  "developer.name": "Md Tanzimul Hasan Jim",
   "developer.professionalTitle": "ফুল স্ট্যাক ওয়েব ডেভেলপার",
   "developer.email": "ইমেইল",
   "developer.phone": "ফোন",
